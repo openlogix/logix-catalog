@@ -77,6 +77,7 @@ class Catalog(unittest.TestCase):
                 "switches": {"active": "high"},
                 "pmod3": None,
                 "led": {"user_notes": None},
+                "pmod4": {"positions": {"3": {"pin": "6", "net": None}, "4": None, "13": {"unknown": True}}},
             },
             "ai_hints": None,
         }
@@ -91,6 +92,10 @@ class Catalog(unittest.TestCase):
             lambda b: b["resources"].update(x={"type": "uart", "tx": "46"}),
             lambda b: b["resources"].update(x={"colour": "red"}),
             lambda b: b["resources"].update(x={"pins": []}),
+            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {}}),
+            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"pin": "6", "colour": "red"}}),
+            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"unknown": False}}),
+            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"power": "3V3"}}),
         ]:
             b = copy.deepcopy(good)
             change(b)

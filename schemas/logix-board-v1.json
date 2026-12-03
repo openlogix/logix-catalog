@@ -817,6 +817,66 @@
       "$ref": "#/$defs/BoardFields",
       "unevaluatedProperties": false
     },
+    "PositionPatch": {
+      "type": "object",
+      "description": "Changes to a header position: a field given replaces the base's, null removes one, so changing what a position is wired to is the new field plus null for the old one ({\"pin\": \"21\", \"unknown\": null}). The merged position must be exactly one of a position's kinds.",
+      "properties": {
+        "pin": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Pin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "power": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(GND|VIN|[0-9]+(\\.[0-9]+)?V)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "net": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^\\S(.*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unconnected": {
+          "oneOf": [
+            {
+              "const": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unknown": {
+          "oneOf": [
+            {
+              "const": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
     "PositionId": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]+$",
@@ -1131,7 +1191,15 @@
                 "$ref": "#/$defs/PositionId"
               },
               "additionalProperties": {
-                "$ref": "#/$defs/Position"
+                "description": "A position of the base's header merged with its changes, a position the base doesn't have (a full position), or null to remove one. The merged header must be a valid header.",
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/PositionPatch"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "minProperties": 1
             },
