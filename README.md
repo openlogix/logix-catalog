@@ -49,10 +49,10 @@ The board file format stays stable for writing boards: your own boards and contr
     scripts/run.sh --catalog-repo-dir /path/to/logix-catalog
 
     # Or when running logix-engine directly (MCP, Claude Code or its tests):
-    LOGIX_ENGINE_DEV_CATALOG_FOLDER=/path/to/logix-catalog scripts/run-in-claude.sh
+    LOGIX_DEV_CATALOG_FOLDER=/path/to/logix-catalog scripts/run-in-claude.sh
     ```
 
-    When working across sibling clones of the Open Logix repositories, `scripts/run.sh --all-local` in [`logix-ide`](https://github.com/openlogix/logix-ide) uses the local Logix Engine, `logix-core`, `logix-catalog` and examples together.
+    `scripts/run.sh` in [`logix-ide`](https://github.com/openlogix/logix-ide) can also use a local Logix Engine, `logix-core` and examples, each from its own clone (`--engine-repo-dir`, `--core-repo-dir`, `--examples-local`).
 
 5. Open a pull request.
 
