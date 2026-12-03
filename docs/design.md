@@ -89,7 +89,7 @@ downloads the catalog as a package, as it downloads its tools (decided
 - **The engine reads the catalog only from the downloaded package**; it has
   none built in. A tool that reads boards downloads it first when it's
   missing. To test local changes before a release,
-  `LOGIX_ENGINE_DEV_CATALOG_FOLDER` points Logix Engine directly at a
+  `LOGIX_DEV_CATALOG_FOLDER` points Logix Engine directly at a
   `logix-catalog` clone (and `scripts/run.sh --catalog-repo-dir` does the
   same from Logix IDE).
 - **Custom boards:** requests name a folder of board files
