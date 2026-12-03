@@ -16,7 +16,7 @@ Each board is one file, `boards/<id>.json`. The ID is the file name: lowercase l
 | `resources` | no | What the board wires to FPGA pins, a map from name to resource (see Resources) |
 | `ai_hints` | no | Hints for designs for the whole board (see AI hints); always the last field |
 
-Custom boards use the same layout: a folder of `<id>.json` files, each one board in this format, such as a project's `boards/` folder that a host passes to Logix Engine as `custom_boards_folder`. A custom board with a catalog board's ID replaces it. A board copies between a project and the catalog as a file, name and all, so a custom board becomes a contribution by moving its file into a pull request.
+Custom boards use the same format: a folder of `<id>.json` files, such as a project's `boards/` folder, that a host passes to Logix Engine as `custom_boards_folder`. A custom board can also build on a catalog board, giving only what differs (see Custom boards).
 
 `fpgas/<family>.json`, one file per FPGA family, maps each FPGA ID to its facts; the file's name gives the FPGA's family, and an ID is in one file only. A board's family is its FPGA's, so board files never name one. The families are the names on the chips and their datasheets:
 
@@ -32,6 +32,40 @@ Custom boards use the same layout: a folder of `<id>.json` files, each one board
 | `zynq7000.json` | Zynq-7000 | XC7Z… | `openxc7` |
 
 Each file starts with its schema, `"$schema": "https://www.openlogix.org/schemas/logix-fpgas-<schema>-v1.json"`, which lists its FPGAs' fields. Families whose FPGAs have the same fields share a schema, named after the toolchain that builds them: schema names are the one place the catalog names toolchains (Logix Engine maps each family to its toolchain). The facts: `part_number`, `size`, the toolchain's device names, and `jtag_idcode` where the board is programmed over JTAG. Nothing the family implies is repeated per FPGA. It has every FPGA the toolchains support, so boards never add FPGAs.
+
+## Custom boards
+
+A custom board is a board file in a project's own folder, which a host passes to Logix Engine as `custom_boards_folder`: a board that isn't in the catalog, or a catalog board changed for one project, such as a UART added on a PMOD for a USB serial adapter (decided 2026-12-02, for Milestone 7's Board Setup in Logix IDE). Its file is one of two kinds:
+
+- **A full board**, in the format above, with no `base`. With a catalog board's ID, it replaces that board in the project.
+- **A board built on a catalog board**: `base` names the catalog board, and the rest of the file is a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7386) of it, only what differs. With the base's own ID (`boards/icesugar-1-5.json` with `"base": "icesugar-1-5"`), it changes that board in the project; with another ID, it's a new board, its own name and all, built on the base, and the base stays as it is.
+
+How a patch applies, as JSON Merge Patch says:
+
+| In the patch | What happens |
+| --- | --- |
+| A field (`name`, `requires`, `ai_hints`) | Replaces the base's |
+| `null` | Removes the base's field, or a resource (`"pmod3": null`) |
+| `variants` | Replaces the base's variants, all of them: arrays are never merged |
+| A resource the base doesn't have | Added, a full resource with its `type` |
+| A resource the base has | Merged into it field by field: `{"active": "high"}` changes only `active`; a list of pins replaces the base's whole |
+| `fpga_id` | Another FPGA of the same family only, such as a larger one in the same package; Logix Engine checks that every pin the board uses exists on it |
+
+`base` names a catalog board, never another custom board: one level only. Catalog boards never have one (the checker refuses it): each is complete in its own file. The merged board must be a valid board, which Logix Engine checks when it reads the folder, reporting the file's problems with the board.
+
+```json
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-board-v1.json",
+  "base": "icesugar-1-5",
+  "resources": {
+    "debug_uart": {"type": "uart", "tx": "46", "rx": "44", "source": {"kind": "user"}, "user_notes": "USB serial adapter on PMOD2, pins 1 and 2"},
+    "switches": {"active": "high"},
+    "pmod3": null
+  }
+}
+```
+
+A resource a user adds has `"source": {"kind": "user"}`, and its pins are the FPGA's pin names, as everywhere in a board's file (tools such as Logix IDE's Board Setup let people pick them by connector position). Logix Engine says, for each resource of a merged board, where it came from (the base, changed, added) and which of the base's were removed, so tools can show it.
 
 ## Variants
 

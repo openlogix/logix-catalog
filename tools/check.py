@@ -153,6 +153,8 @@ def grid_problems(name, r):
 
 def board_problems(board, fpgas):
     """The problems the schema can't express, as (where, what) pairs."""
+    if "base" in board:
+        return [("base", "Catalog boards are complete: base is only for custom boards built on one.")]
     out = []
     fpga = fpgas.get(board.get("fpga_id"))
     if fpga is None:
