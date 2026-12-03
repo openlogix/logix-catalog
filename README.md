@@ -42,7 +42,19 @@ The board file format stays stable for writing boards: your own boards and contr
 1. Copy a similar board's file to `boards/<new-id>.json`, or edit the board's file.
 2. Fill in what you know; leave out what you don't. Say where a fact comes from with `source` (see [the model](docs/model.md)). A board with a USB serial bridge to the FPGA should have its `uart` resource, which the Serial Monitor and Logix Engine's debugger use (see the model, Resources).
 3. Run `scripts/test.sh` (Python 3). It checks every board and formats files the canonical way with `tools/check.py --fix`.
-4. Open a pull request.
+4. To try the board live before a release, point [Logix IDE](https://github.com/openlogix/logix-ide) or [Logix Engine](https://github.com/openlogix/logix-engine) directly at this local clone:
+
+    ```sh
+    # In a logix-ide clone:
+    scripts/run.sh --catalog-repo-dir /path/to/logix-catalog
+
+    # Or when running logix-engine directly (MCP, Claude Code or its tests):
+    LOGIX_ENGINE_DEV_CATALOG_FOLDER=/path/to/logix-catalog scripts/run-in-claude.sh
+    ```
+
+    When working across sibling clones of the Open Logix repositories, `scripts/run.sh --all-local` in [`logix-ide`](https://github.com/openlogix/logix-ide) uses the local Logix Engine, `logix-core`, `logix-catalog` and examples together.
+
+5. Open a pull request.
 
 ## License
 
