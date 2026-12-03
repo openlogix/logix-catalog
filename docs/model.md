@@ -49,6 +49,7 @@ How a patch applies, as JSON Merge Patch says:
 | `variants` | Replaces the base's variants, all of them: arrays are never merged |
 | A resource the base doesn't have | Added, a full resource with its `type` |
 | A resource the base has | Merged into it field by field: `{"active": "high"}` changes only `active`; a list of pins replaces the base's whole |
+| A header's `positions` | Merged position by position: `{"7": {"pin": "21", "unknown": null}}` wires position 7 to pin 21 where the base didn't know it, `{"7": null}` removes it, and a new ID adds one; a `grid` replaces the base's whole, and must still have every position once |
 | `fpga_id` | Another FPGA of the same family only, such as a larger one in the same package; Logix Engine checks that every pin the board uses exists on it |
 
 `base` names a catalog board, never another custom board: one level only. Catalog boards never have one (the checker refuses it): each is complete in its own file. The merged board must be a valid board, which Logix Engine checks when it reads the folder, reporting the file's problems with the board.
