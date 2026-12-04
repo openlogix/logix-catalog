@@ -16,7 +16,7 @@ Each board is one file, `boards/<id>.json`. The ID is the file name: lowercase l
 | `resources` | no | What the board wires to FPGA pins, a map from name to resource (see Resources) |
 | `ai_hints` | no | Hints for designs for the whole board (see AI hints); always the last field |
 
-Custom boards use the same layout: a folder of `<id>.json` files, each one board in this format, such as a project's `boards/` folder that a host passes to Logix Engine as `custom_boards_folder`. A custom board with a catalog board's ID replaces it. Each file is a whole board, never built on another: a new board can start as a copy of any board (Logix Engine's `get_board_file` gives one), and doesn't follow it afterwards (decided 2026-12-04). A board copies between a project and the catalog as a file, name and all, so a custom board becomes a contribution by moving its file into a pull request.
+Custom boards use the same layout: a folder of `<id>.json` files, each one board in this format, such as a project's `boards/` folder that a host passes to Logix Engine as `custom_boards_folder`. A custom board with a catalog board's ID replaces it. Each file is a whole board, never built on another: a new board can start as a copy of a similar board's file in this repo, and doesn't follow it afterwards (decided 2026-12-04). A board copies between a project and the catalog as a file, name and all, so a custom board becomes a contribution by moving its file into a pull request.
 
 `fpgas/<family>.json`, one file per FPGA family, maps each FPGA ID to its facts; the file's name gives the FPGA's family, and an ID is in one file only. A board's family is its FPGA's, so board files never name one. The families are the names on the chips and their datasheets:
 
