@@ -64,51 +64,6 @@ class Catalog(unittest.TestCase):
             change(b)
             self.assertTrue(problems(b), b)
 
-    def test_custom_board_patches(self):
-        """A custom board built on a catalog board (base): only what differs."""
-        def schema_errors(b):
-            return [("/".join(map(str, e.absolute_path)), e.message) for e in BOARD.iter_errors(b)]
-
-        good = {
-            "$schema": check.BOARD_SCHEMA,
-            "base": "icesugar-1-5",
-            "resources": {
-                "debug_uart": {"type": "uart", "tx": "46", "rx": "44", "source": {"kind": "user"}, "user_notes": "On PMOD2"},
-                "switches": {"active": "high"},
-                "pmod3": None,
-                "led": {"user_notes": None},
-                "pmod4": {"positions": {"3": {"pin": "6", "net": None}, "4": None, "13": {"unknown": True}}},
-            },
-            "ai_hints": None,
-        }
-        self.assertEqual(schema_errors(good), [])
-        self.assertEqual(schema_errors({"$schema": check.BOARD_SCHEMA, "base": "icesugar-1-5"}), [])
-        for change in [
-            lambda b: b.update(base="Not An ID"),
-            lambda b: b.update(variants=[]),
-            lambda b: b.update(name=None),
-            lambda b: b.update(extra=1),
-            lambda b: b["resources"].update(x={}),
-            lambda b: b["resources"].update(x={"type": "uart", "tx": "46"}),
-            lambda b: b["resources"].update(x={"colour": "red"}),
-            lambda b: b["resources"].update(x={"pins": []}),
-            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {}}),
-            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"pin": "6", "colour": "red"}}),
-            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"unknown": False}}),
-            lambda b: b["resources"]["pmod4"]["positions"].update({"5": {"power": "3V3"}}),
-        ]:
-            b = copy.deepcopy(good)
-            change(b)
-            self.assertTrue(schema_errors(b), b)
-        # Without base, the file is a full board: a patch's nulls are errors.
-        b = copy.deepcopy(GOOD)
-        b["resources"]["led"] = None
-        self.assertTrue(schema_errors(b))
-        # Catalog boards never build on another.
-        self.assertEqual(
-            check.board_problems(good, FPGAS), [("base", "Catalog boards are complete: base is only for custom boards built on one.")]
-        )
-
     def test_rules_beyond_the_schema(self):
         b = copy.deepcopy(GOOD)
         b["fpga_id"] = "no-such-fpga"

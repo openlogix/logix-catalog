@@ -20,7 +20,6 @@ Not goals: describing the FPGA itself (`fpgas/` holds only what tools need), ful
 | Open Logix's products, scripts and agents read the catalog only through Logix Engine's API; only this repo's maintenance (checker, tests, CI) reads the files. For everyone else that's the intended, supported way, not enforced: the data stays free to use and copy, and reading the files directly is at one's own risk (2026-11-08) | One version of the data, custom boards read and checked the same way, the engine's derived facts in one place, and freedom to change the files' layout. The board file format stays public for writing boards |
 | One JSON file per board, named by its ID | A contribution touches one small file; boards copy between the catalog and a project's `boards/` folder as files |
 | One board schema, `logix-board-v1.json`; custom boards are folders of the same files | One format everywhere; no wrapper files |
-| A custom board may build on a catalog board: `base` and a JSON Merge Patch of it, one level only; catalog boards never use it (2026-12-02) | A project changes a board (adds a UART on a PMOD, hides a resource) by stating only the difference, so catalog fixes still reach it; JSON Merge Patch is a standard, simple to read and write by hand and by tools |
 | One FPGA file per family, `fpgas/<family>.json`, named like the chips (`ice40`, `ecp5`, `gw1n`, `gw2a`, `gw5a`, `artix7`, `spartan7`, `zynq7000`); boards never name a family or toolchain | A family is a fact about the chip, and the file's name states it once, so fields it implies (such as yosys's Gowin family and Project X-Ray's family folder) aren't repeated per FPGA. Only the engine knows toolchains (2026-11-08) |
 | Families with the same fields share an FPGA schema, `logix-fpgas-<schema>-v1.json`, named after their toolchain (`ice40`, `ecp5`, `gowin`, `openxc7`) | Their files would have identical schemas: one per family would only repeat it (2026-11-08) |
 | `resources`, a map from port name to a typed resource | Amaranth's and LiteX's term, so imports map 1:1; names are unique because they're port names |
@@ -94,9 +93,7 @@ downloads the catalog as a package, as it downloads its tools (decided
   `logix-catalog` clone (and `scripts/run.sh --catalog-repo-dir` does the
   same from Logix IDE).
 - **Custom boards:** requests name a folder of board files
-  (`custom_boards_folder`), read with the same code as the catalog. The
-  engine merges a board built on a catalog board (`base`) with it, checks
-  the result, and says where each resource came from.
+  (`custom_boards_folder`), read with the same code as the catalog.
 - The engine keeps the code that reads and checks the catalog.
 
 Frontends' examples follow [Examples and boards](examples.md).
