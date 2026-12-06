@@ -21,7 +21,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "clk": {
       "type": "clock",
       "pin": "W5",
       "mhz": 100,
@@ -31,7 +31,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "leds": {
+    "ld": {
       "type": "leds",
       "pins": [
         "U16",
@@ -67,7 +67,7 @@
       "source": {"kind": "maker", "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc"},
       "user_notes": "The FTDI chip's second channel, USB interface 1, over the micro-USB cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
     },
-    "switches": {
+    "sw": {
       "type": "switches",
       "pins": [
         "V17",
@@ -94,7 +94,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "buttons": {
+    "btn": {
       "type": "buttons",
       "pins": ["U18", "T18", "W19", "T17", "U17"],
       "active": "high",
@@ -104,7 +104,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "pmod_ja": {
+    "ja": {
       "type": "pmod",
       "pins": ["J1", "L2", "J2", "G2", "H1", "K2", "H2", "G3"],
       "io_standard": "LVCMOS33",
@@ -113,7 +113,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "pmod_jb": {
+    "jb": {
       "type": "pmod",
       "pins": ["A14", "A16", "B15", "B16", "A15", "A17", "C15", "C16"],
       "io_standard": "LVCMOS33",
@@ -122,7 +122,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "pmod_jc": {
+    "jc": {
       "type": "pmod",
       "pins": ["K17", "M18", "N17", "P18", "L17", "M19", "P17", "R18"],
       "io_standard": "LVCMOS33",
@@ -131,7 +131,7 @@
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9"
       }
     },
-    "pmod_jxadc": {
+    "jxadc": {
       "type": "pmod",
       "pins": ["J3", "L3", "M2", "N2", "K3", "M3", "M1", "N1"],
       "io_standard": "LVCMOS33",

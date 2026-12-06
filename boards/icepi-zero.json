@@ -23,7 +23,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "global_clk": {
       "type": "clock",
       "pin": "M1",
       "mhz": 50,
@@ -31,7 +31,7 @@
       "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"},
       "user_notes": "Boards before v1.3 have the clock on M2."
     },
-    "leds": {
+    "led": {
       "type": "leds",
       "pins": ["E13", "D14", "E12", "C13", "D13"],
       "active": "high",
@@ -46,7 +46,7 @@
       "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"},
       "user_notes": "The on-board FTDI USB serial chip's port, over the USB-C cable."
     },
-    "buttons": {
+    "button": {
       "type": "buttons",
       "pins": ["C4", "C5"],
       "active": "low",

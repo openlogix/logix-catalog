@@ -12,7 +12,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "hw_clk": {
       "type": "clock",
       "pin": "20",
       "mhz": 12,

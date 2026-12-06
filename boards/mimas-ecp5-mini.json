@@ -29,9 +29,8 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "C7", "mhz": 100, "io_standard": "LVCMOS33"},
-    "led": {"type": "leds", "pins": ["E12"], "active": "high", "io_standard": "LVCMOS33"},
-    "leds": {
+    "clk": {"type": "clock", "pin": "C7", "mhz": 100, "io_standard": "LVCMOS33"},
+    "led": {
       "type": "leds",
       "pins": ["E12", "D12", "C13", "D13"],
       "active": "high",
@@ -41,6 +40,7 @@
         "ref": "Numato Mimas_ECP5_Mini_SCH_V2.1.pdf; numato.com/docs/mimas-ecp5-mini-fpga-development-board"
       }
     },
+    "led0": {"type": "leds", "pins": ["E12"], "active": "high", "io_standard": "LVCMOS33"},
     "rgb_led": {
       "type": "rgb_led",
       "red": "T6",
@@ -53,7 +53,7 @@
         "ref": "Numato Mimas_ECP5_Mini_SCH_V2.1.pdf; numato.com/docs/mimas-ecp5-mini-fpga-development-board"
       }
     },
-    "buttons": {
+    "sw": {
       "type": "buttons",
       "pins": ["A8", "A7", "A15", "B14"],
       "active": "high",
@@ -63,7 +63,7 @@
         "ref": "Numato Mimas_ECP5_Mini_SCH_V2.1.pdf; numato.com/docs/mimas-ecp5-mini-fpga-development-board"
       }
     },
-    "reset_button": {
+    "reset": {
       "type": "buttons",
       "pins": ["A4"],
       "active": "high",
@@ -73,7 +73,7 @@
         "ref": "Numato Mimas_ECP5_Mini_SCH_V2.1.pdf; numato.com/docs/mimas-ecp5-mini-fpga-development-board"
       }
     },
-    "pmod1": {
+    "p10": {
       "type": "pmod",
       "pins": ["D10", "E10", "B10", "C10", "A11", "A12", "A13", "A14"],
       "io_standard": "LVCMOS33",
@@ -82,7 +82,7 @@
         "ref": "Numato Mimas_ECP5_Mini_SCH_V2.1.pdf; numato.com/docs/mimas-ecp5-mini-fpga-development-board"
       }
     },
-    "pmod2": {
+    "p7": {
       "type": "pmod",
       "pins": ["D11", "E11", "A9", "A10", "B12", "C12", "H14", "G14"],
       "io_standard": "LVCMOS33",

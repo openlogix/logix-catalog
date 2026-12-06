@@ -23,7 +23,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "clk_16mhz": {
       "type": "clock",
       "pin": "B9",
       "mhz": 16,
@@ -33,7 +33,7 @@
         "ref": "github.com/joshajohnson/ecp5-mini hardware/0.2 (KiCad)"
       }
     },
-    "leds": {
+    "led": {
       "type": "leds",
       "pins": ["B1", "B2"],
       "active": "high",
@@ -43,7 +43,7 @@
         "ref": "github.com/joshajohnson/ecp5-mini hardware/0.2 (KiCad)"
       }
     },
-    "button": {
+    "btn_usr": {
       "type": "buttons",
       "pins": ["T6"],
       "active": "low",

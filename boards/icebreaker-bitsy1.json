@@ -13,7 +13,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "35", "mhz": 12},
+    "clk": {"type": "clock", "pin": "35", "mhz": 12},
     "led": {"type": "leds", "pins": ["25"], "active": "low"},
     "leds": {
       "type": "leds",
@@ -23,7 +23,7 @@
       "user_notes": "Red, then green.",
       "ai_hints": ["Green LED pin 6 is also the PSRAM chip select (jumper JP2)."]
     },
-    "button": {
+    "btn": {
       "type": "buttons",
       "pins": ["2"],
       "active": "low",

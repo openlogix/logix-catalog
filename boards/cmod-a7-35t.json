@@ -21,14 +21,14 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "sysclk": {
       "type": "clock",
       "pin": "L17",
       "mhz": 12,
       "io_standard": "LVCMOS33",
       "source": {"kind": "maker", "ref": "github.com/Digilent/digilent-xdc Cmod-A7-Master.xdc"}
     },
-    "leds": {
+    "ld": {
       "type": "leds",
       "pins": ["A17", "C16"],
       "active": "high",
@@ -44,7 +44,7 @@
       "source": {"kind": "maker", "ref": "github.com/Digilent/digilent-xdc Cmod-A7-Master.xdc"},
       "user_notes": "The FTDI chip's second channel, USB interface 1, over the micro-USB cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
     },
-    "buttons": {
+    "btn": {
       "type": "buttons",
       "pins": ["A18", "B18"],
       "active": "high",
@@ -66,7 +66,7 @@
         "ref": "github.com/Digilent/digilent-xdc Cmod-A7-Master.xdc @ c8644a9"
       }
     },
-    "pmod_ja": {
+    "ja": {
       "type": "pmod",
       "pins": ["G17", "G19", "N18", "L18", "H17", "H19", "J19", "K18"],
       "io_standard": "LVCMOS33",

@@ -53,14 +53,14 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "clk": {
       "type": "clock",
       "pin": "H2",
       "mhz": 25,
       "io_standard": "LVCMOS25",
       "source": {"kind": "maker", "ref": "github.com/Basman74/FleaFPGA-Ohm FleaFPGA_Ohm_A5.lpf"}
     },
-    "led": {
+    "stat": {
       "type": "leds",
       "pins": ["P2"],
       "active": "low",
