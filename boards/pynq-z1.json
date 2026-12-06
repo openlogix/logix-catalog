@@ -27,7 +27,7 @@
       "io_standard": "LVCMOS33",
       "source": {
         "kind": "maker",
-        "ref": "LEDs: github.com/Xilinx/PYNQ base.xdc; 125 MHz PL clock on H16: PYNQ-Z1 reference manual"
+        "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc"
       }
     },
     "sw": {
