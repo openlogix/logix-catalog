@@ -52,7 +52,9 @@ When a board has a variant that writes flash, the first variant writes flash.
 
 `resources` maps each name to a resource. The name is the port name a design uses, a Verilog identifier, so it's unique on the board. One pin gives a plain port and several a vector, bit 0 first: a one-LED board's `led` gives `output led`, an eight-LED board's `leds` gives `output [7:0] leds`.
 
-The order of resources in the map means nothing, as JSON objects are unordered: tools may keep or change it. Tools that pick a resource, such as a generator choosing a board's clock, decide by explicit rules, never by position. Order within a resource does mean something: `pins` lists are bit 0 first, or in header order (a PMOD's).
+**Names** (the user's rule, 2026-12-06): a resource's name is what the board prints next to it or what its maker's manual calls it, in lowercase and made a Verilog identifier (`clk`, `ld0`, `btn_up`, `sw`, `ja`), so people find on the board the name a design uses. Where several resources would share a name, they're numbered from 1 (`led1`, `led2`). The rule covers every resource, and a name is never a role: no tool finds a resource by its name (below).
+
+**Choosing resources** (the user's rule, 2026-12-06): tools select resources by type and fields, never by name, and among the matches take the first in the board's order: the order of the board file's `resources`, within each type, which is the order Logix Engine's `get_catalog` gives them (it sorts by type, keeping the file's order within one). Logix Engine's debugger uses the board's first `uart` unless its debug file names one, and Logix IDE's examples and Debug take the first `uart`, the first `leds` and so on. Once chosen, a resource is referred to by its name, such as in a debug file. So a board file lists, within each type, the resource tools should choose by default first: the UART on the board's own USB serial bridge before a UART on a header. Order within a resource means something too: `pins` lists are bit 0 first, or in header order (a PMOD's).
 
 | Type | Fields | Example |
 | --- | --- | --- |
@@ -111,7 +113,7 @@ Every resource may also have:
 
 A `uart` wired to the board's own USB chip, the serial port a computer sees over the board's USB cable, may have `usb_interface`: the USB interface that carries it on the board's USB device (the one its variants' `usb` filters match), such as `1` for an FTDI chip's second channel, whose first programs the board (decided 2026-11-19, for the Serial Monitor). With it, Logix Engine finds the board's serial port by itself, even when the computer lists several for the board. Left out when the chip has a single serial port (the engine then takes the only one) or when it isn't known; a UART on a header, with no USB chip, has none. Its `user_notes` still say, for people, which port it is.
 
-**For the debugger.** Logix Engine's in-design debugger finds the board's UART by the name `uart` and its clock's `mhz`: see [Boards and the debugger](debugger.md) for what a board needs and how to try it.
+**For the debugger.** Logix Engine's in-design debugger uses the board's first `uart` (Choosing resources, above) and its clock's `mhz`: see [Boards and the debugger](debugger.md) for what a board needs and how to try it.
 
 `active` is `high` or `low`; left out, it's unknown. An LED in a `led_matrix` lights when its pin and a color's pin are both active.
 
