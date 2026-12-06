@@ -19,6 +19,27 @@
       "pins": ["F19", "E21", "D20", "C20"],
       "active": "low",
       "io_standard": "LVCMOS33"
+    },
+    "buttons": {
+      "type": "buttons",
+      "pins": ["M13", "K14", "K13", "L13"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "maker", "ref": "Alinx AX7035 user manual"}
+    },
+    "reset_button": {
+      "type": "buttons",
+      "pins": ["F20"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "maker", "ref": "Alinx AX7035 user manual"}
+    },
+    "uart": {
+      "type": "uart",
+      "tx": "G16",
+      "rx": "G15",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "maker", "ref": "Alinx AX7035 user manual"}
     }
   }
 }

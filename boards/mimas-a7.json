@@ -40,6 +40,34 @@
         "kind": "maker",
         "ref": "Numato Mimas A7 XDC file (the same pins on revisions V2 and V3)"
       }
+    },
+    "buttons": {
+      "type": "buttons",
+      "pins": ["P20", "P19", "P17", "N17"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "Numato MimasA7_V3.1_Sch.pdf"}
+    },
+    "switches": {
+      "type": "switches",
+      "pins": ["B21", "A21", "E22", "D22", "E21", "D21", "G21", "G22"],
+      "active": "low",
+      "source": {"kind": "schematic", "ref": "Numato MimasA7_V3.1_Sch.pdf"}
+    },
+    "reset_button": {
+      "type": "buttons",
+      "pins": ["M2"],
+      "active": "high",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "Numato MimasA7_V3.1_Sch.pdf"}
+    },
+    "uart": {
+      "type": "uart",
+      "tx": "Y21",
+      "rx": "Y22",
+      "usb_interface": 0,
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "Numato MimasA7_V3.1_Sch.pdf"}
     }
   }
 }

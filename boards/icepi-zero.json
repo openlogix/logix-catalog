@@ -23,23 +23,36 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "M1", "mhz": 50, "io_standard": "LVCMOS33"},
+    "sys_clk": {
+      "type": "clock",
+      "pin": "M1",
+      "mhz": 50,
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"},
+      "user_notes": "Boards before v1.3 have the clock on M2."
+    },
     "leds": {
       "type": "leds",
       "pins": ["E13", "D14", "E12", "C13", "D13"],
       "active": "high",
-      "io_standard": "LVCMOS33"
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"}
     },
     "uart": {
       "type": "uart",
       "tx": "K15",
       "rx": "K16",
       "io_standard": "LVCMOS33",
-      "source": {
-        "kind": "amaranth",
-        "ref": "github.com/amaranth-lang/amaranth-boards amaranth_boards/icepi_zero.py @ f270d210e36b"
-      },
+      "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"},
       "user_notes": "The on-board FTDI USB serial chip's port, over the USB-C cable."
+    },
+    "buttons": {
+      "type": "buttons",
+      "pins": ["C4", "C5"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "github.com/cheyao/icepi-zero hardware/v1.4 (KiCad)"},
+      "ai_hints": ["No pull-ups on the board: the maker's pin file turns on the FPGA's."]
     }
   }
 }
