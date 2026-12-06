@@ -52,6 +52,7 @@
       "type": "switches",
       "pins": ["B21", "A21", "E22", "D22", "E21", "D21", "G21", "G22"],
       "active": "low",
+      "io_standard": "LVCMOS33",
       "source": {"kind": "schematic", "ref": "Numato MimasA7_V3.1_Sch.pdf"}
     },
     "reset": {
