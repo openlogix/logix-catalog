@@ -51,14 +51,14 @@
         "ref": "Sipeed Tang_Primer_20K_Dock_Lite_3711_Schematic.pdf (rev 1.2, 2024-06-18), connectors J2, J6, J7 and J8 with their FPGA pin labels; the schematic numbers each header's signals 5 to 12, PMOD pins 4 to 1 on the odd side and 10 to 7 on the even side"
       }
     },
-    "buttons": {
+    "key1": {
       "type": "buttons",
       "pins": ["T10"],
       "active": "low",
       "io_standard": "LVCMOS33",
       "source": {"kind": "schematic", "ref": "Sipeed Tang Primer 20K Lite schematic"}
     },
-    "buttons2": {
+    "key2": {
       "type": "buttons",
       "pins": ["T2"],
       "active": "low",
