@@ -18,6 +18,18 @@
   ],
   "resources": {
     "sys_clk": {"type": "clock", "pin": "P3", "mhz": 100, "io_standard": "LVDS"},
-    "led": {"type": "leds", "pins": ["E16"], "active": "low", "io_standard": "LVCMOS25"}
+    "led": {"type": "leds", "pins": ["E16"], "active": "low", "io_standard": "LVCMOS25"},
+    "uart": {
+      "type": "uart",
+      "tx": "A11",
+      "rx": "C11",
+      "usb_interface": 1,
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "litex",
+        "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/lattice_versa_ecp5.py @ a443ff519498"
+      },
+      "user_notes": "The FTDI chip's second channel, USB interface 1, over the USB cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
+    }
   }
 }

@@ -38,6 +38,17 @@
       "pins": ["B2", "C2", "C1", "D2", "D1", "E2", "E1", "H3"],
       "active": "high",
       "io_standard": "LVCMOS33"
+    },
+    "uart": {
+      "type": "uart",
+      "tx": "L4",
+      "rx": "M1",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "litex",
+        "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/radiona_ulx3s.py @ a443ff519498"
+      },
+      "user_notes": "The on-board FTDI USB serial chip's port, over the US1 USB port's cable."
     }
   }
 }
