@@ -20,11 +20,13 @@ adapter to two free pins. The catalog saves them that.
   about 2%. An oscillator on the board is fine; the FPGA's own internal
   oscillator isn't (the iCE40 UltraPlus's is off by up to 20%), so don't
   list one as the board's clock.
-- **A `uart` resource named `uart`**, wired to the board's own USB serial
-  bridge: the serial port a computer sees over the board's USB cable.
-  Debug files find it by that name (`uplink = { kind = "uart", resource =
-  "uart" }`), and Logix IDE's Debug and Serial Monitor choose it by
-  default. Its fields:
+- **A `uart` resource, the board's first**, wired to the board's own USB
+  serial bridge: the serial port a computer sees over the board's USB
+  cable. Its name is the board's or the manual's, like every resource's
+  ([board model](model.md), Names). A debug file without a UART of its own
+  (`uplink = { kind = "uart" }`) uses the board's first `uart`, and Logix
+  IDE's Debug and Serial Monitor choose it by default, writing its name
+  into the debug file. Its fields:
     - `tx` and `rx`: the FPGA's pins, with `tx` the FPGA's output (the
       bridge's input).
     - `usb_interface` when the bridge's chip has several serial ports, such
@@ -47,8 +49,8 @@ A board whose USB serial port reaches only a processor, not the FPGA's
 logic (such as the Zynq-7000 boards' serial port, wired to the Zynq's
 processor side), or that has no USB serial bridge at all, gets no `uart`
 for it: its users debug with an adapter on a PMOD or a header. A UART on a
-header with no USB chip may still be a resource, but under another name
-than `uart`, so the debugger doesn't pick it by default.
+header with no USB chip may still be a resource, listed after the bridge's
+UART, so the debugger doesn't pick it by default.
 
 ## Finding the bridge's pins
 
