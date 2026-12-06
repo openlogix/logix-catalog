@@ -25,10 +25,7 @@
       "pins": ["R14", "P14", "N16", "M14"],
       "active": "high",
       "io_standard": "LVCMOS33",
-      "source": {
-        "kind": "maker",
-        "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc"
-      }
+      "source": {"kind": "maker", "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc"}
     },
     "sw": {
       "type": "switches",
