@@ -15,6 +15,17 @@
   "resources": {
     "sys_clk": {"type": "clock", "pin": "35", "mhz": 12},
     "led": {"type": "leds", "pins": ["37"], "active": "low"},
-    "pmod_leds": {"type": "leds", "pins": ["26", "27", "25", "23", "21"], "active": "high"}
+    "pmod_leds": {"type": "leds", "pins": ["26", "27", "25", "23", "21"], "active": "high"},
+    "uart": {
+      "type": "uart",
+      "tx": "9",
+      "rx": "6",
+      "usb_interface": 1,
+      "source": {
+        "kind": "litex",
+        "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/icebreaker.py @ a443ff519498"
+      },
+      "user_notes": "The FTDI chip's second channel, USB interface 1, over the micro-USB cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
+    }
   }
 }

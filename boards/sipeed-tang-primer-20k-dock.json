@@ -19,6 +19,17 @@
       "type": "leds",
       "pins": ["L16", "L14", "N14", "N16", "A13", "C13"],
       "io_standard": "LVCMOS33"
+    },
+    "uart": {
+      "type": "uart",
+      "tx": "M11",
+      "rx": "T13",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "maker",
+        "ref": "github.com/sipeed/TangPrimer-20K-example UART/UART_HELLO/src/uart_Hello.cst"
+      },
+      "user_notes": "The dock's on-board USB debugger's serial port, over the USB-C cable. Which USB interface carries it isn't known yet: if the computer lists two serial ports for the board, try the second."
     }
   }
 }
