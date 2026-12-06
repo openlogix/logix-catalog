@@ -52,6 +52,13 @@
         "ref": "github.com/alchitry/Alchitry-Labs-V2 AuPin.kt (USB_TX, USB_RX)"
       },
       "user_notes": "The FTDI chip's second channel, USB interface 1, over the USB-C cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
+    },
+    "reset_button": {
+      "type": "buttons",
+      "pins": ["P6"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "SparkFun alchitry_au_sch_update-2.pdf"}
     }
   }
 }

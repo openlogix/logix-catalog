@@ -30,6 +30,20 @@
         "ref": "github.com/sipeed/TangPrimer-20K-example UART/UART_HELLO/src/uart_Hello.cst"
       },
       "user_notes": "The dock's on-board USB debugger's serial port, over the USB-C cable. Which USB interface carries it isn't known yet: if the computer lists two serial ports for the board, try the second."
+    },
+    "buttons": {
+      "type": "buttons",
+      "pins": ["T10"],
+      "active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "Sipeed Tang Primer 20K Dock schematic"}
+    },
+    "buttons2": {
+      "type": "buttons",
+      "pins": ["T3", "T2", "D7", "C7"],
+      "active": "low",
+      "io_standard": "LVCMOS15",
+      "source": {"kind": "schematic", "ref": "Sipeed Tang Primer 20K Dock schematic"}
     }
   }
 }
