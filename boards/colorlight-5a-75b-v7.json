@@ -22,9 +22,9 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "P6", "mhz": 25, "io_standard": "LVCMOS33"},
+    "clk": {"type": "clock", "pin": "P6", "mhz": 25, "io_standard": "LVCMOS33"},
     "led": {"type": "leds", "pins": ["P11"], "active": "low", "io_standard": "LVCMOS33"},
-    "button": {
+    "key": {
       "type": "buttons",
       "pins": ["M13"],
       "active": "low",

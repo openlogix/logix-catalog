@@ -14,9 +14,9 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "45", "mhz": 27, "io_standard": "LVCMOS33"},
+    "clk": {"type": "clock", "pin": "45", "mhz": 27, "io_standard": "LVCMOS33"},
     "led": {"type": "leds", "pins": ["10"], "active": "low", "io_standard": "LVCMOS33"},
-    "buttons": {
+    "usr_key": {
       "type": "buttons",
       "pins": ["14", "15"],
       "active": "low",

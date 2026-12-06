@@ -49,8 +49,8 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "F4", "mhz": 48},
-    "rgb_led": {
+    "clki": {"type": "clock", "pin": "F4", "mhz": 48},
+    "rgb": {
       "type": "rgb_led",
       "red": "B5",
       "green": "A5",

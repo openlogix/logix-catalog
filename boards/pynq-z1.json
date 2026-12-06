@@ -13,7 +13,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "sysclk": {
       "type": "clock",
       "pin": "H16",
       "mhz": 125,
@@ -23,7 +23,7 @@
         "ref": "LEDs: github.com/Xilinx/PYNQ base.xdc; 125 MHz PL clock on H16: PYNQ-Z1 reference manual"
       }
     },
-    "leds": {
+    "ld": {
       "type": "leds",
       "pins": ["R14", "P14", "N16", "M14"],
       "active": "high",
@@ -33,7 +33,7 @@
         "ref": "LEDs: github.com/Xilinx/PYNQ base.xdc; 125 MHz PL clock on H16: PYNQ-Z1 reference manual"
       }
     },
-    "switches": {
+    "sw": {
       "type": "switches",
       "pins": ["M20", "M19"],
       "active": "high",
@@ -43,7 +43,7 @@
         "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc; Digilent PYNQ-Z1_C.xdc"
       }
     },
-    "buttons": {
+    "btn": {
       "type": "buttons",
       "pins": ["D19", "D20", "L20", "L19"],
       "active": "high",
@@ -53,7 +53,7 @@
         "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc; Digilent PYNQ-Z1_C.xdc"
       }
     },
-    "rgb_led4": {
+    "ld4": {
       "type": "rgb_led",
       "red": "N15",
       "green": "G17",
@@ -65,7 +65,7 @@
         "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc; Digilent PYNQ-Z1_C.xdc"
       }
     },
-    "rgb_led5": {
+    "ld5": {
       "type": "rgb_led",
       "red": "M15",
       "green": "L14",
@@ -77,7 +77,7 @@
         "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc; Digilent PYNQ-Z1_C.xdc"
       }
     },
-    "pmod_ja": {
+    "ja": {
       "type": "pmod",
       "pins": ["Y18", "Y19", "Y16", "Y17", "U18", "U19", "W18", "W19"],
       "io_standard": "LVCMOS33",
@@ -86,7 +86,7 @@
         "ref": "github.com/Xilinx/PYNQ v3.0.1 base.xdc; Digilent PYNQ-Z1_C.xdc"
       }
     },
-    "pmod_jb": {
+    "jb": {
       "type": "pmod",
       "pins": ["W14", "Y14", "T11", "T10", "V16", "W16", "V12", "W13"],
       "io_standard": "LVCMOS33",

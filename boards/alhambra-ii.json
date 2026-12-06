@@ -12,8 +12,8 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "49", "mhz": 12},
-    "leds": {
+    "clk": {"type": "clock", "pin": "49", "mhz": 12},
+    "led": {
       "type": "leds",
       "pins": ["45", "44", "43", "42", "41", "39", "38", "37"],
       "active": "high"
@@ -29,7 +29,7 @@
       },
       "user_notes": "The FTDI chip's second channel, USB interface 1, over the board's USB cable: computers list two serial ports for the board, and this is the one for interface 1 (interface 0 programs the board)."
     },
-    "buttons": {
+    "sw": {
       "type": "buttons",
       "pins": ["34", "33"],
       "active": "high",

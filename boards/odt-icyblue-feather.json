@@ -14,7 +14,7 @@
     }
   ],
   "resources": {
-    "led": {"type": "leds", "pins": ["2"], "active": "high"},
+    "led2": {"type": "leds", "pins": ["2"], "active": "high"},
     "rgb_led": {
       "type": "rgb_led",
       "red": "41",

@@ -20,7 +20,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "clk": {
       "type": "clock",
       "pin": "K4",
       "mhz": 25,

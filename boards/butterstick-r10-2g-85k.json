@@ -29,7 +29,7 @@
     }
   ],
   "resources": {
-    "sys_clk": {
+    "clk_in": {
       "type": "clock",
       "pin": "B12",
       "mhz": 30,
@@ -50,7 +50,7 @@
         "ref": "ButterStick r1.0a schematic, sheets IO-LEDS and FPGA bank pins"
       }
     },
-    "buttons": {
+    "btn": {
       "type": "buttons",
       "pins": ["U16", "T17"],
       "active": "low",

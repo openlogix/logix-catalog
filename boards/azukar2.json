@@ -12,13 +12,13 @@
     }
   ],
   "resources": {
-    "sys_clk": {"type": "clock", "pin": "49", "mhz": 12},
-    "leds": {
+    "clk12": {"type": "clock", "pin": "49", "mhz": 12},
+    "led": {
       "type": "leds",
       "pins": ["37", "38", "39", "41", "42", "43", "44", "45"],
       "active": "high"
     },
-    "buttons": {
+    "btn": {
       "type": "buttons",
       "pins": ["118", "117", "116", "115", "114", "113", "112", "110"],
       "active": "low",
