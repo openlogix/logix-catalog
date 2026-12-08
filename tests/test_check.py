@@ -196,6 +196,20 @@ class Catalog(unittest.TestCase):
         b["resources"]["pmod"] = {"type": "pmod", "pins": ["37", "2", "3", "4", "5", "6", "7", "8"]}
         self.assertEqual(problems(b), [])
 
+    def test_unclassified_lists_only_unlisted_pins(self):
+        b = copy.deepcopy(GOOD)
+        b["resources"]["hdr"] = {"type": "header", "positions": {"1": {"pin": "5"}}}
+        b["resources"]["other"] = {"type": "unclassified", "pins": ["4", "37", "5"]}
+        self.assertEqual(
+            problems(b),
+            [
+                ("resources/other", "Pin 37 is in another resource: an unclassified resource lists only the pins no other resource lists."),
+                ("resources/other", "Pin 5 is in another resource: an unclassified resource lists only the pins no other resource lists."),
+            ],
+        )
+        b["resources"]["other"]["pins"] = ["4"]
+        self.assertEqual(problems(b), [])
+
     def test_fpga_files(self):
         self.assertEqual(FPGA_PROBLEMS, [])
         self.assertEqual(FPGAS["ice40up5k-sg48"]["family"], "ice40")
