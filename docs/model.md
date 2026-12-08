@@ -67,7 +67,7 @@ When a board has a variant that writes flash, the first variant writes flash.
 | `uart` | `tx`, `rx`, optional `rts`, `cts` (`tx` is the FPGA's output), optional `usb_interface` (see below) | `"uart": {"type": "uart", "tx": "9", "rx": "6"}` |
 | `pmod` | `pins`: the 8 signal pins in header order, 1 to 4 then 7 to 10 | `"pmod1a": {"type": "pmod", "pins": ["4", "2", "47", "45", "3", "48", "46", "44"]}` |
 | `header` | `positions`: what each position is wired to, by its ID; optional `grid` (see Headers) | headers that aren't PMODs |
-| `unclassified` | `pins`: every FPGA pin the board wires to something no other resource describes | see Partial knowledge |
+| `unclassified` | `pins`: every FPGA I/O pin no other resource lists (the user's rule, 2026-12-07) | see Partial knowledge |
 
 **Addressable LEDs aren't `rgb_led`.** An `rgb_led` is three LEDs in one package, a pin each, lit by the pin's level. An addressable LED (WS2812, SK6812, "NeoPixel" and the like) has one data pin and its own controller: the FPGA sends it colors over a timed serial protocol, often to several LEDs in a chain. So it's a different type, which doesn't exist yet: no board here lists one (2026-11-24). Until it does, a board's addressable LED is an `unclassified` pin, with a `user_notes` line saying what it is, never an `rgb_led` (designs for an `rgb_led`, such as Logix IDE's `rgb-fade` example, would drive it wrongly).
 
@@ -152,11 +152,11 @@ What goes in them:
 
 ## Overlap
 
-Resources may share pins: one pin is often wired to two things, such as an LED that is also a PMOD pin, so both are listed. Within one resource, pins are unique. A design may use a pin only once: the user or a generator picks resources, or some pins of one, and tools check that no pin is picked twice. Generators pick the simplest resources that need no setup or add-on.
+Resources may share pins, except an `unclassified` resource (Partial knowledge): one pin is often wired to two things, such as an LED that is also a PMOD pin, so both are listed. Within one resource, pins are unique. A design may use a pin only once: the user or a generator picks resources, or some pins of one, and tools check that no pin is picked twice. Generators pick the simplest resources that need no setup or add-on.
 
 ## Partial knowledge
 
-A board's file lists what is known and leaves the rest unknown: a type with no resource listed is unknown, and so is a field left out, such as `active`. A board with an `unclassified` resource lists all its wired pins, so it's complete: a type it doesn't list, it doesn't have. FPGA pins wired to nothing are never listed.
+A board's file lists what is known and leaves the rest unknown: a type with no resource listed is unknown, and so is a field left out, such as `active`. A board with an `unclassified` resource lists all its FPGA's I/O pins, so it's complete: a type it doesn't list, it doesn't have. Its unclassified resource has exactly the pins no other resource lists: the checker refuses one another resource lists, and Logix Engine's tests check, with the FPGA's own pin list, that none is missing. On other boards, FPGA pins wired to nothing are never listed.
 
 ## Disagreements
 

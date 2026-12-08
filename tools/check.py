@@ -171,6 +171,15 @@ def board_problems(board, fpgas):
     if any(v["selector"]["memory"] == "flash" for v in variants) and variants[0]["selector"]["memory"] != "flash":
         out.append(("variants/0", "The default variant, the first, must write flash when the board has a flash variant."))
     out += requirement_problems(board, family)
+    # An unclassified resource lists only the pins no other resource lists
+    # (the user's rule, 2026-12-07); Logix Engine's tests check, with the
+    # FPGA's own pin list, that it lists all of them.
+    resources = board.get("resources", {})
+    listed = {p for r in resources.values() if r["type"] != "unclassified" for _, p in resource_pins(r)}
+    for name, r in resources.items():
+        if r["type"] == "unclassified":
+            for p in [p for _, p in resource_pins(r) if p in listed]:
+                out.append((f"resources/{name}", f"Pin {p} is in another resource: an unclassified resource lists only the pins no other resource lists."))
     for name, r in board.get("resources", {}).items():
         pins = resource_pins(r)
         dup = {p for _, p in pins if [q for _, q in pins].count(p) > 1}
