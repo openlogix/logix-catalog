@@ -98,7 +98,7 @@
         }
       ]
     },
-    "unclassified": {
+    "other": {
       "type": "unclassified",
       "pins": ["9", "10", "11", "12", "13", "14", "15", "16", "17"],
       "source": {"kind": "schematic", "ref": "github.com/wuxx/icesugar schematic/iCESugar-v1.5.pdf"},
