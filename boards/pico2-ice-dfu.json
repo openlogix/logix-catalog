@@ -10,7 +10,7 @@
       "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice$"},
       "tested": true,
       "user_notes": "Needs a firmware on the board's RP2350 that gives USB DFU (to program the FPGA) and two USB serial ports (UART A and UART B), not the MicroPython firmware the board ships with.",
-      "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice, DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). The uarts' usb_interface values (0 and 2) are the CDC functions' control interfaces, which Logix Engine reports on every OS."
+      "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice, DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). UART A is the CDC function at interface 2 (USB name iCE40 UART) and UART B the one at interface 0 (iCE40 UART 2), found on a board on 2026-12-08: the debugger on uart answered only on interface 2. The uarts' usb_interface values are the CDC functions' control interfaces, which Logix Engine reports on every OS."
     }
   ],
   "resources": {
@@ -47,23 +47,23 @@
       "type": "uart",
       "tx": "11",
       "rx": "9",
-      "usb_interface": 0,
-      "source": {
-        "kind": "schematic",
-        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic; the DFU plus two UARTs firmware for the RP2350"
-      },
-      "user_notes": "The board's first USB serial port, UART A, which the RP2350's firmware bridges through its uart0 (GPIO28 and GPIO29)."
-    },
-    "uart2": {
-      "type": "uart",
-      "tx": "23",
-      "rx": "26",
       "usb_interface": 2,
       "source": {
         "kind": "schematic",
         "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic; the DFU plus two UARTs firmware for the RP2350"
       },
-      "user_notes": "The board's second USB serial port, UART B, which the RP2350's firmware bridges through its uart1 (GPIO24 and GPIO25). Its pins are on the RP-ICE PMOD."
+      "user_notes": "UART A, the USB serial port named iCE40 UART (the board's second, USB interface 2), which the RP2350's firmware bridges through its uart0 (GPIO28 and GPIO29)."
+    },
+    "uart2": {
+      "type": "uart",
+      "tx": "23",
+      "rx": "26",
+      "usb_interface": 0,
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic; the DFU plus two UARTs firmware for the RP2350"
+      },
+      "user_notes": "UART B, the USB serial port named iCE40 UART 2 (the board's first, USB interface 0), which the RP2350's firmware bridges through its uart1 (GPIO24 and GPIO25). Its pins are on the RP-ICE PMOD."
     },
     "button": {
       "type": "buttons",
