@@ -1,6 +1,6 @@
 {
   "$schema": "https://www.openlogix.org/schemas/logix-board-v1.json",
-  "name": "pico2-ice",
+  "name": "pico2-ice (DFU)",
   "fpga_id": "ice40up5k-sg48",
   "variants": [
     {
