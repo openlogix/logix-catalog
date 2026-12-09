@@ -1,0 +1,197 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-board-v1.json",
+  "name": "pico2-ice",
+  "fpga_id": "ice40up5k-sg48",
+  "variants": [
+    {
+      "selector": {"connection": "bootloader", "memory": "flash"},
+      "programmer": "dfu-util",
+      "args": "-d ${VID}:${PID} -p ${USB_PATH} -a 0 -D ${BITSTREAM} --reset",
+      "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice$"},
+      "tested": true,
+      "user_notes": "Needs a firmware on the board's RP2350 that gives USB DFU (to program the FPGA) and two USB serial ports (UART A and UART B), not the MicroPython firmware the board ships with.",
+      "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice, DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). The uarts' usb_interface values (0 and 2) are the CDC functions' control interfaces, which Logix Engine reports on every OS."
+    }
+  ],
+  "resources": {
+    "rgb_led": {
+      "type": "rgb_led",
+      "red": "41",
+      "green": "39",
+      "blue": "40",
+      "active": "low",
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "ai_hints": [
+        "Wired to the FPGA's RGB LED driver pads: red RGB2, green RGB0, blue RGB1.",
+        "Drive it through SB_RGBA_DRV, the iCE40 UltraPlus's RGB LED driver cell (sink only)."
+      ]
+    },
+    "clk": {
+      "type": "clock",
+      "pin": "35",
+      "mhz": 48,
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "user_notes": "The clock comes from the RP2350, whose firmware sets its frequency; the DFU plus two UARTs firmware gives it 48 MHz.",
+      "ai_hints": [
+        "The clock comes from the RP2350 (GPIO21); its firmware starts it at 48 MHz.",
+        "For a clock that needs no firmware, use the FPGA's internal SB_HFOSC (48 MHz)."
+      ]
+    },
+    "uart": {
+      "type": "uart",
+      "tx": "11",
+      "rx": "9",
+      "usb_interface": 0,
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic; the DFU plus two UARTs firmware for the RP2350"
+      },
+      "user_notes": "The board's first USB serial port, UART A, which the RP2350's firmware bridges through its uart0 (GPIO28 and GPIO29)."
+    },
+    "uart2": {
+      "type": "uart",
+      "tx": "23",
+      "rx": "26",
+      "usb_interface": 2,
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic; the DFU plus two UARTs firmware for the RP2350"
+      },
+      "user_notes": "The board's second USB serial port, UART B, which the RP2350's firmware bridges through its uart1 (GPIO24 and GPIO25). Its pins are on the RP-ICE PMOD."
+    },
+    "button": {
+      "type": "buttons",
+      "pins": ["10"],
+      "active": "low",
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "user_notes": "The button marked SW2."
+    },
+    "ice_pmod_a": {
+      "type": "pmod",
+      "pins": ["4", "2", "45", "47", "3", "44", "46", "48"],
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "user_notes": "The ICE PMOD A connector, wired to the FPGA only."
+    },
+    "ice_pmod_b": {
+      "type": "pmod",
+      "pins": ["43", "38", "34", "31", "42", "36", "32", "28"],
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "user_notes": "The ICE PMOD B connector, wired to the FPGA only."
+    },
+    "rp_ice_pmod": {
+      "type": "pmod",
+      "pins": ["25", "19", "27", "21", "23", "18", "26", "20"],
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      },
+      "user_notes": "The RP-ICE PMOD connector, shared by the FPGA and the RP2350.",
+      "ai_hints": [
+        "Also RP2350 GPIOs: 25 GPIO30, 19 GPIO23, 27 GPIO20, 21 GPIO26.",
+        "Also RP2350 GPIOs: 23 GPIO25, 18 GPIO27, 26 GPIO24, 20 GPIO22.",
+        "Pins 19 and 27 also go to the MIPI camera connector (J6)."
+      ]
+    },
+    "j2": {
+      "type": "header",
+      "positions": {
+        "1": {"pin": "12"},
+        "2": {"net": "ICE_RST"},
+        "3": {"pin": "13"},
+        "4": {"power": "GND"},
+        "5": {"power": "3.3V"},
+        "6": {"power": "3.3V"},
+        "7": {"power": "GND"},
+        "8": {"power": "GND"},
+        "9": {"pin": "28"},
+        "10": {"pin": "31"},
+        "11": {"pin": "32"},
+        "12": {"pin": "34"},
+        "13": {"pin": "36"},
+        "14": {"pin": "38"},
+        "15": {"pin": "42"},
+        "16": {"pin": "43"},
+        "17": {"pin": "37"},
+        "18": {"pin": "35"},
+        "19": {"pin": "11"},
+        "20": {"pin": "6"},
+        "21": {"pin": "10"},
+        "22": {"pin": "9"},
+        "23": {"net": "VIO_BANK_2"},
+        "24": {"net": "VIO_BANK_2"},
+        "25": {"power": "GND"},
+        "26": {"power": "GND"},
+        "27": {"pin": "48"},
+        "28": {"pin": "47"},
+        "29": {"pin": "46"},
+        "30": {"pin": "45"},
+        "31": {"pin": "44"},
+        "32": {"pin": "2"},
+        "33": {"pin": "3"},
+        "34": {"pin": "4"},
+        "40": {"power": "GND"}
+      },
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      }
+    },
+    "j3": {
+      "type": "header",
+      "positions": {
+        "1": {"pin": "16"},
+        "2": {"pin": "14"},
+        "3": {"pin": "17"},
+        "4": {"pin": "15"},
+        "5": {"pin": "25"},
+        "6": {"pin": "23"},
+        "7": {"pin": "19"},
+        "8": {"pin": "18"},
+        "9": {"pin": "27"},
+        "10": {"pin": "26"},
+        "11": {"pin": "21"},
+        "12": {"pin": "20"},
+        "13": {"power": "GND"},
+        "14": {"power": "GND"},
+        "15": {"power": "3.3V"},
+        "16": {"power": "3.3V"},
+        "17": {"net": "ICE_DONE_ADC0"},
+        "18": {"pin": "41"},
+        "20": {"pin": "39"},
+        "22": {"pin": "40"},
+        "31": {"power": "GND"},
+        "32": {"power": "GND"},
+        "33": {"power": "3.3V"},
+        "34": {"power": "3.3V"},
+        "35": {"net": "V_BUS"},
+        "36": {"net": "V_in"}
+      },
+      "source": {
+        "kind": "schematic",
+        "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
+      }
+    }
+  },
+  "ai_hints": [
+    "SPI flash, a W25Q32 (4 MB): CS 16, SCK 15, FPGA out 14, FPGA in 17, IO2 12, IO3 13.",
+    "The flash pins are shared with the RP2350, which loads the FPGA through them.",
+    "Pins 9 and 11 also go to the RP2350 (GPIO28, GPIO29), a UART or I2C between the two.",
+    "Pins 6 and 37 go only to the header J2.",
+    "The board's 8 MB SRAM is on the RP2350, not on the FPGA."
+  ]
+}
