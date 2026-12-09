@@ -32,14 +32,15 @@
     "clk": {
       "type": "clock",
       "pin": "35",
-      "mhz": 48,
+      "mhz": 12,
       "source": {
         "kind": "schematic",
         "ref": "tinyvision-ai-inc pico2-ice Rev2 schematic and PCB; pico-ice-sdk rtl/pico2_ice.pcf"
       },
-      "user_notes": "The clock comes from the RP2350, whose firmware sets its frequency; the DFU plus two UARTs firmware gives it 48 MHz.",
+      "user_notes": "The clock comes from the RP2350, whose firmware sets its frequency; the DFU plus two UARTs firmware gives it 12 MHz, from the RP2350's crystal.",
       "ai_hints": [
-        "The clock comes from the RP2350 (GPIO21); its firmware starts it at 48 MHz.",
+        "The clock comes from the RP2350 (GPIO21); its firmware starts it at 12 MHz.",
+        "For more speed, multiply it with SB_PLL40_PAD: this pin is the PLL's input.",
         "For a clock that needs no firmware, use the FPGA's internal SB_HFOSC (48 MHz)."
       ]
     },
