@@ -30,7 +30,7 @@ FAMILY_NAMES = {
 # How a variant's connection reads (docs/model.md, Variants).
 CONNECTIONS = {
     "usb": "USB",
-    "bootloader": "USB bootloader",
+    "bootloader": "DFU bootloader",
     "ft2232h": "FT2232H adapter",
     "ft232h": "FT232H adapter",
     "cmsis-dap": "CMSIS-DAP adapter",
