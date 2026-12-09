@@ -7,10 +7,10 @@
       "selector": {"connection": "bootloader", "memory": "flash"},
       "programmer": "dfu-util",
       "args": "-d ${VID}:${PID} -p ${USB_PATH} -a 0 -D ${BITSTREAM} --reset",
-      "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice$"},
+      "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice(-dfu)?$"},
       "tested": true,
       "user_notes": "Needs a firmware on the board's RP2350 that gives USB DFU (to program the FPGA) and two USB serial ports (UART A and UART B), not the MicroPython firmware the board ships with.",
-      "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice, DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). UART A is the CDC function at interface 2 (USB name iCE40 UART) and UART B the one at interface 0 (iCE40 UART 2), found on a board on 2026-12-08: the debugger on uart answered only on interface 2. The uarts' usb_interface values are the CDC functions' control interfaces, which Logix Engine reports on every OS."
+      "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice-dfu (pico2-ice before its 2026-12-09 change; tinyVision's pico-ice SDK firmware reports pico-ice on the same ID), DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). UART A is the CDC function at interface 2 (USB name iCE40 UART) and UART B the one at interface 0 (iCE40 UART 2), found on a board on 2026-12-08: the debugger on uart answered only on interface 2. The uarts' usb_interface values are the CDC functions' control interfaces, which Logix Engine reports on every OS."
     }
   ],
   "resources": {
