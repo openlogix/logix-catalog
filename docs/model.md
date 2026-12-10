@@ -117,6 +117,8 @@ A `uart` wired to the board's own USB chip, the serial port a computer sees over
 
 `active` is `high` or `low`; left out, it's unknown. An LED in a `led_matrix` lights when its pin and a color's pin are both active.
 
+`ultra_bright: true`, on `leds`, `rgb_led` and `led_matrix` (2026-12-09): the LEDs are so bright at full power that they're hard on the eyes, as the iCESugar v1.5's RGB LED is, so examples and designs should dim them, such as with PWM at a low duty. Left out otherwise (never `false`). Set it from seeing the board, not from the LED's datasheet.
+
 ## Requirements
 
 `requires`, on a board or on a resource, lists what must be done for it to work, each with a `type`:
