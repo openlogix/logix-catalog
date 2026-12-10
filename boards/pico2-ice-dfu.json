@@ -11,6 +11,15 @@
       "tested": true,
       "user_notes": "Needs a firmware on the board's RP2350 that gives USB DFU (to program the FPGA) and two USB serial ports (UART A and UART B), not the MicroPython firmware the board ships with.",
       "maintainer_notes": "From the DFU plus two UARTs firmware: VID 1209, PID b1c0, USB product name pico2-ice-dfu (pico2-ice before its 2026-12-09 change; tinyVision's pico-ice SDK firmware reports pico-ice on the same ID), DFU alt 0 is the flash and alt 1 the FPGA's CRAM. Its two CDC serial ports bridge UART A to FPGA pins 9 (RX) and 11 (TX) and UART B to FPGA pins 26 (RX) and 23 (TX). UART A is the CDC function at interface 2 (USB name iCE40 UART) and UART B the one at interface 0 (iCE40 UART 2), found on a board on 2026-12-08: the debugger on uart answered only on interface 2. The uarts' usb_interface values are the CDC functions' control interfaces, which Logix Engine reports on every OS."
+    },
+    {
+      "selector": {"connection": "bootloader", "memory": "ram"},
+      "programmer": "dfu-util",
+      "args": "-d ${VID}:${PID} -p ${USB_PATH} -a 1 -D ${BITSTREAM} --reset",
+      "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice(-dfu)?$"},
+      "tested": false,
+      "user_notes": "Loads the design straight into the FPGA, faster than flash; it's lost at power-off, when the FPGA starts the flash's design again. Needs the same firmware as the flash variant.",
+      "maintainer_notes": "DFU alt 1 (CRAM) of the DFU plus two UARTs firmware: it loads the bitstream into the FPGA over its SPI slave configuration and starts it at the manifestation step; a bitstream that doesn't start fails the download (DFU_STATUS_ERR_FIRMWARE) and the FPGA starts from flash again."
     }
   ],
   "resources": {
