@@ -17,7 +17,7 @@
       "programmer": "dfu-util",
       "args": "-d ${VID}:${PID} -p ${USB_PATH} -a 1 -D ${BITSTREAM} --reset",
       "usb": {"vid": "1209", "pid": "b1c0", "product_regex": "^pico2-ice(-dfu)?$"},
-      "tested": false,
+      "tested": true,
       "user_notes": "Loads the design straight into the FPGA, faster than flash; it's lost at power-off, when the FPGA starts the flash's design again. Needs the same firmware as the flash variant.",
       "maintainer_notes": "DFU alt 1 (CRAM) of the DFU plus two UARTs firmware: it loads the bitstream into the FPGA over its SPI slave configuration and starts it at the manifestation step; a bitstream that doesn't start fails the download (DFU_STATUS_ERR_FIRMWARE) and the FPGA starts from flash again."
     }
