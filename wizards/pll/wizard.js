@@ -93,6 +93,10 @@ function str(s) { return '"' + s + '"'; }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
+// Parameters left at the cell's defaults and ports not used: each is
+// listed with empty parentheses, so people see the whole cell.
+function empty(names) { return names.map(function (n) { return [n, ""]; }); }
+
 // One cell's instantiation, aligned as Verible formats it:
 // groups of parameters and ports, each group led by its comment.
 function instance(indent, cell, name, paramGroups, portGroups) {
@@ -272,22 +276,20 @@ function cellIce40(s, c, inp, out, locked, indent) {
       ["DIVR", bits(s.divr, 4)], ["DIVF", bits(s.divf, 7)], ["DIVQ", bits(s.divq, 3)],
       ["FILTER_RANGE", bits(s.filter, 3)]
     ] },
-    { comment: "Default parameters", items: [
-      ["FEEDBACK_PATH", str("SIMPLE")], ["DELAY_ADJUSTMENT_MODE_FEEDBACK", str("FIXED")],
-      ["DELAY_ADJUSTMENT_MODE_RELATIVE", str("FIXED")], ["SHIFTREG_DIV_MODE", "1'b0"],
-      ["FDA_FEEDBACK", "4'b0000"], ["FDA_RELATIVE", "4'b0000"], ["PLLOUT_SELECT", str("GENCLK")],
-      ["ENABLE_ICEGATE", "1'b0"], ["TEST_MODE", "1'b0"], ["EXTERNAL_DIVIDE_FACTOR", "1"]
-    ] }
+    { comment: "Default parameters", items: empty([
+      "FEEDBACK_PATH", "DELAY_ADJUSTMENT_MODE_FEEDBACK", "DELAY_ADJUSTMENT_MODE_RELATIVE",
+      "SHIFTREG_DIV_MODE", "FDA_FEEDBACK", "FDA_RELATIVE", "PLLOUT_SELECT", "ENABLE_ICEGATE", "TEST_MODE",
+      "EXTERNAL_DIVIDE_FACTOR"
+    ]) }
   ];
   var ports = [
     { comment: null, items: [
       [pad ? "PACKAGEPIN" : "REFERENCECLK", inp], ["PLLOUTCORE", out], ["LOCK", locked],
       ["RESETB", "1'b1"], ["BYPASS", "1'b0"]
     ] },
-    { comment: "Unused ports", items: [
-      ["PLLOUTGLOBAL", ""], ["EXTFEEDBACK", "1'b0"], ["DYNAMICDELAY", "8'b0"],
-      ["LATCHINPUTVALUE", "1'b0"], ["SDI", "1'b0"], ["SCLK", "1'b0"], ["SDO", ""]
-    ] }
+    { comment: "Unused ports", items: empty([
+      "PLLOUTGLOBAL", "EXTFEEDBACK", "DYNAMICDELAY", "LATCHINPUTVALUE", "SDI", "SCLK", "SDO"
+    ]) }
   ];
   return {
     setup: [
@@ -307,12 +309,10 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
       ["CLKI_DIV", String(s.idiv)], ["CLKFB_DIV", String(s.fbdiv)], ["CLKOP_DIV", String(s.odiv)],
       ["CLKOP_CPHASE", String(s.cphase)]
     ] },
-    { comment: "Default parameters", items: [
-      ["PLLRST_ENA", str("DISABLED")], ["INTFB_WAKE", str("DISABLED")], ["STDBY_ENABLE", str("DISABLED")],
-      ["DPHASE_SOURCE", str("DISABLED")], ["OUTDIVIDER_MUXA", str("DIVA")], ["OUTDIVIDER_MUXB", str("DIVB")],
-      ["OUTDIVIDER_MUXC", str("DIVC")], ["OUTDIVIDER_MUXD", str("DIVD")], ["CLKOP_ENABLE", str("ENABLED")],
-      ["CLKOP_FPHASE", "0"], ["FEEDBK_PATH", str("CLKOP")]
-    ] }
+    { comment: "Default parameters", items: empty([
+      "PLLRST_ENA", "INTFB_WAKE", "STDBY_ENABLE", "DPHASE_SOURCE", "OUTDIVIDER_MUXA", "OUTDIVIDER_MUXB",
+      "OUTDIVIDER_MUXC", "OUTDIVIDER_MUXD", "CLKOP_ENABLE", "CLKOP_FPHASE", "FEEDBK_PATH"
+    ]) }
   ];
   params.attributes = [
     'FREQUENCY_PIN_CLKI="' + fmt(fin, 6) + '"', 'FREQUENCY_PIN_CLKOP="' + fmt(s.out, 6) + '"',
@@ -322,12 +322,10 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
     { comment: null, items: [
       ["CLKI", inp], ["CLKOP", out], ["CLKFB", out], ["LOCK", locked], ["RST", "1'b0"], ["STDBY", "1'b0"]
     ] },
-    { comment: "Unused ports", items: [
-      ["PHASESEL0", "1'b0"], ["PHASESEL1", "1'b0"], ["PHASEDIR", "1'b1"], ["PHASESTEP", "1'b1"],
-      ["PHASELOADREG", "1'b1"], ["PLLWAKESYNC", "1'b0"], ["ENCLKOP", "1'b0"], ["ENCLKOS", "1'b0"],
-      ["ENCLKOS2", "1'b0"], ["ENCLKOS3", "1'b0"], ["CLKOS", ""], ["CLKOS2", ""], ["CLKOS3", ""],
-      ["CLKINTFB", ""], ["INTLOCK", ""], ["REFCLK", ""]
-    ] }
+    { comment: "Unused ports", items: empty([
+      "PHASESEL0", "PHASESEL1", "PHASEDIR", "PHASESTEP", "PHASELOADREG", "PLLWAKESYNC", "ENCLKOP", "ENCLKOS",
+      "ENCLKOS2", "ENCLKOS3", "CLKOS", "CLKOS2", "CLKOS3", "CLKINTFB", "INTLOCK", "REFCLK"
+    ]) }
   ];
   return {
     setup: [
@@ -348,23 +346,19 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["ODIV_SEL", String(s.odiv)],
       ["DEVICE", str(device)]
     ] },
-    { comment: "Default parameters", items: [
-      ["DYN_IDIV_SEL", str("false")], ["DYN_FBDIV_SEL", str("false")], ["DYN_ODIV_SEL", str("false")],
-      ["PSDA_SEL", str("0000")], ["DYN_DA_EN", str("false")], ["DUTYDA_SEL", str("1000")],
-      ["CLKOUT_FT_DIR", "1'b1"], ["CLKOUTP_FT_DIR", "1'b1"], ["CLKOUT_DLY_STEP", "0"],
-      ["CLKOUTP_DLY_STEP", "0"], ["CLKFB_SEL", str("internal")], ["CLKOUT_BYPASS", str("false")],
-      ["CLKOUTP_BYPASS", str("false")], ["CLKOUTD_BYPASS", str("false")], ["DYN_SDIV_SEL", "2"],
-      ["CLKOUTD_SRC", str("CLKOUT")], ["CLKOUTD3_SRC", str("CLKOUT")]
-    ] }
+    { comment: "Default parameters", items: empty([
+      "DYN_IDIV_SEL", "DYN_FBDIV_SEL", "DYN_ODIV_SEL", "PSDA_SEL", "DYN_DA_EN", "DUTYDA_SEL",
+      "CLKOUT_FT_DIR", "CLKOUTP_FT_DIR", "CLKOUT_DLY_STEP", "CLKOUTP_DLY_STEP", "CLKFB_SEL", "CLKOUT_BYPASS",
+      "CLKOUTP_BYPASS", "CLKOUTD_BYPASS", "DYN_SDIV_SEL", "CLKOUTD_SRC", "CLKOUTD3_SRC"
+    ]) }
   ];
   var used = [["CLKIN", inp], ["CLKOUT", out], ["LOCK", locked], ["RESET", "1'b0"], ["RESET_P", "1'b0"]];
   if (lim.cell === "PLLVR") used.push(["VREN", "1'b1"]);
   var ports = [
     { comment: null, items: used },
-    { comment: "Unused ports", items: [
-      ["CLKFB", "1'b0"], ["FBDSEL", "6'b0"], ["IDSEL", "6'b0"], ["ODSEL", "6'b0"], ["PSDA", "4'b0"],
-      ["DUTYDA", "4'b0"], ["FDLY", "4'b0"], ["CLKOUTP", ""], ["CLKOUTD", ""], ["CLKOUTD3", ""]
-    ] }
+    { comment: "Unused ports", items: empty([
+      "CLKFB", "FBDSEL", "IDSEL", "ODSEL", "PSDA", "DUTYDA", "FDLY", "CLKOUTP", "CLKOUTD", "CLKOUTD3"
+    ]) }
   ];
   return {
     setup: [
@@ -386,21 +380,19 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["MDIV_SEL", String(s.mdiv)],
       ["ODIV0_SEL", String(s.odiv)]
     ] },
-    { comment: "Default parameters", items: [
-      ["CLKOUT0_EN", str("TRUE")], ["CLKFB_SEL", str("INTERNAL")], ["MDIV_FRAC_SEL", "0"], ["ODIV0_FRAC_SEL", "0"]
-    ] }
+    { comment: "Default parameters", items: empty([
+      "CLKOUT0_EN", "CLKFB_SEL", "MDIV_FRAC_SEL", "ODIV0_FRAC_SEL"
+    ]) }
   ];
   var ports = [
     { comment: null, items: [
       ["CLKIN", inp], ["CLKOUT0", out], ["LOCK", locked], ["RESET", "1'b0"], ["PLLPWD", "1'b0"],
       ["RESET_I", "1'b0"], ["RESET_O", "1'b0"]
     ] },
-    { comment: "Unused ports", items: [
-      ["CLKFB", "1'b0"], ["PSSEL", "3'b0"], ["PSDIR", "1'b0"], ["PSPULSE", "1'b0"], ["SSCPOL", "1'b0"],
-      ["SSCON", "1'b0"], ["SSCMDSEL", "7'b0"], ["SSCMDSEL_FRAC", "3'b0"], ["MDCLK", "1'b0"],
-      ["MDOPC", "2'b0"], ["MDAINC", "1'b0"], ["MDWDI", "8'b0"], ["MDRDO", ""], ["CLKOUT1", ""],
-      ["CLKOUT2", ""], ["CLKOUT3", ""], ["CLKOUT4", ""], ["CLKOUT5", ""], ["CLKOUT6", ""], ["CLKFBOUT", ""]
-    ] }
+    { comment: "Unused ports", items: empty([
+      "CLKFB", "PSSEL", "PSDIR", "PSPULSE", "SSCPOL", "SSCON", "SSCMDSEL", "SSCMDSEL_FRAC", "MDCLK", "MDOPC",
+      "MDAINC", "MDWDI", "MDRDO", "CLKOUT1", "CLKOUT2", "CLKOUT3", "CLKOUT4", "CLKOUT5", "CLKOUT6", "CLKFBOUT"
+    ]) }
   ];
   return {
     setup: [
@@ -422,19 +414,18 @@ function cellXc7(s, c, inp, out, locked, indent, fin) {
       ["CLKIN1_PERIOD", str(fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3))],
       ["DIVCLK_DIVIDE", String(s.d)], ["CLKFBOUT_MULT", String(s.mult)], ["CLKOUT0_DIVIDE", String(s.odiv)]
     ] },
-    { comment: "Default parameters", items: [
-      ["BANDWIDTH", str("OPTIMIZED")], ["CLKFBOUT_PHASE", str("0.0")], ["CLKOUT0_DUTY_CYCLE", str("0.5")],
-      ["CLKOUT0_PHASE", str("0.0")], ["REF_JITTER1", str("0.010")], ["STARTUP_WAIT", str("FALSE")]
-    ] }
+    { comment: "Default parameters", items: empty([
+      "BANDWIDTH", "CLKFBOUT_PHASE", "CLKOUT0_DUTY_CYCLE", "CLKOUT0_PHASE", "REF_JITTER1", "STARTUP_WAIT"
+    ]) }
   ];
   var ports = [
     { comment: null, items: [
       ["CLKIN1", inp], ["CLKOUT0", "pll_clkout0"], ["CLKFBOUT", "pll_clkfb"], ["CLKFBIN", "pll_clkfb"],
       ["LOCKED", locked], ["PWRDWN", "1'b0"], ["RST", "1'b0"]
     ] },
-    { comment: "Unused ports", items: [
-      ["CLKOUT1", ""], ["CLKOUT2", ""], ["CLKOUT3", ""], ["CLKOUT4", ""], ["CLKOUT5", ""]
-    ] }
+    { comment: "Unused ports", items: empty([
+      "CLKOUT1", "CLKOUT2", "CLKOUT3", "CLKOUT4", "CLKOUT5"
+    ]) }
   ];
   var lines = [indent + "wire pll_clkout0;", indent + "wire pll_clkfb;"];
   lines = lines.concat(instance(indent, "PLLE2_BASE", "pll_i", params, ports));
