@@ -510,7 +510,7 @@ function run(parameters, context) {
 
   // The header: enough to set the PLL up again by hand.
   var header = [
-    "// Made by Open Logix's PLL Wizard: " + fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " + fmt(s.out, 6) + " MHz out.",
+    "// " + fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " + fmt(s.out, 6) + " MHz out.",
     "// FPGA: " + context.fpga.part_number + " (" + FAMILY_NAMES[f] + ")" + (context.board.name ? ", board: " + context.board.name : "") + "."
   ];
   made.setup.forEach(function (l) { header.push("// " + l); });

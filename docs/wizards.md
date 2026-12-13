@@ -35,6 +35,7 @@ The PLL Wizard's, shortened:
   "description": "Makes a clock of the frequency you want from the board's clock, with the FPGA's PLL (phase-locked loop).",
   "group": "clocks",
   "api": 1,
+  "version": 1,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -47,7 +48,7 @@ The PLL Wizard's, shortened:
       "type": "choice",
       "default": "snippet",
       "choices": [
-        {"value": "snippet", "label": "Simple instantiation"},
+        {"value": "snippet", "label": "Direct instantiation"},
         {"value": "module", "label": "Wrapper module"}
       ]
     }
@@ -61,6 +62,7 @@ The PLL Wizard's, shortened:
 | `description` | One plain sentence saying what it makes: hover text, and the first line of its form. |
 | `group` | Its group, one of `wizards/groups.json`'s. |
 | `api` | The script API it's written for: `1`. |
+| `version` | The version of its parameters, `1` at first (below). |
 | `families` | The FPGA families it works on (`fpgas/<family>.json`'s names). |
 | `requires` | Optional: the resource types the board must have, such as `clock`. |
 | `script` or `file` | Its script, or a fixed module's Verilog file: exactly one. |
@@ -140,6 +142,42 @@ board's clock resources, with `pll_pad: true` on a clock wired to the pin
 the iCE40's PLL takes its input from, which the engine works out. For a
 custom board or a bare FPGA, `board` may have an empty `id` and `name`.
 Later API versions may add fields; scripts ignore those they don't know.
+
+## Editing a Wizard's code again
+
+Logix Engine puts what a Wizard makes (`text`) between two marker lines,
+and writes the values it was made with between them, so the code can be
+opened in its Wizard again, filled in as it was, and made again in place
+(Logix IDE: Tools > Wizards > Edit Wizard Code). A script doesn't write
+the markers or say which Wizard made the code: the engine does.
+
+```verilog
+// ---- Open Logix PLL Wizard: begin ----
+// To change this code, edit it with its Wizard (Logix IDE: Tools > Wizards > Edit Wizard Code).
+// {
+//   "wizard": "pll",
+//   "version": 1,
+//   "parameters": {
+//     "input_mhz": 12,
+//     "output_mhz": 48,
+//     ...
+//   }
+// }
+// 12 MHz in, 48 MHz wanted, 48 MHz out.
+// ...
+// ---- Open Logix PLL Wizard: end (#3f9a) ----
+```
+
+`wizard` is the Wizard's ID (its folder's name) and `version` its
+`wizard.json`'s `version`; `parameters` has every value, defaults
+included, in the form's order. The end line has a short checksum of the
+code after the values, so a client can tell code changed by hand and warn
+before replacing it. Logix Engine's tool API (`find_wizard_code`) owns
+the format.
+
+A Wizard's `version` goes up by one when a parameter is renamed or its
+values change meaning, never for a new parameter (code made before it
+gets its default). An ID is never reused for another Wizard.
 
 ## Tests
 

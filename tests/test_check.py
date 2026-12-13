@@ -270,7 +270,7 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(good)
             change(w)
             self.assertTrue(check.schema_errors(wizard_schema, w), w)
-        fixed = {k: good[k] for k in ("$schema", "name", "description", "group", "api", "families")}
+        fixed = {k: good[k] for k in ("$schema", "name", "description", "group", "api", "version", "families")}
         self.assertEqual(check.schema_errors(wizard_schema, {**fixed, "file": "uart_tx.v"}), [])
         # The rules beyond the schema.
         w = copy.deepcopy(good)

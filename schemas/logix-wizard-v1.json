@@ -27,6 +27,11 @@
       "const": 1,
       "description": "The version of the Wizard script API it's written for."
     },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The version of its parameters, 1 at first: raised when a parameter is renamed or its values change meaning. Logix Engine writes it into the code the Wizard makes, so code made by an older version can be read again."
+    },
     "families": {
       "type": "array",
       "minItems": 1,
@@ -88,6 +93,7 @@
     "description",
     "group",
     "api",
+    "version",
     "families"
   ],
   "oneOf": [
