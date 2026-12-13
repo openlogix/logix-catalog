@@ -524,9 +524,11 @@ function run(parameters, context) {
   }
 
   var errPct = (s.out - fout) / fout * 100;
+  // Exact as shown: the frequency people see is the one they asked for.
+  var exact = fmt(s.out, 6) === fmt(fout, 6);
   var results = [
-    { id: "output_mhz", label: "You get", value: Number(fmt(s.out, 6)), unit: "MHz" },
-    { id: "error", label: "Error", value: Number(fmt(errPct, 4)), unit: "%" },
+    { id: "output_mhz", label: "You get", value: Number(fmt(s.out, 6)), unit: "MHz", emphasize: !exact },
+    { id: "error", label: "Error", value: Number(fmt(errPct, 4)), unit: "%", emphasize: !exact },
     { id: "vco_mhz", label: "VCO", value: Number(fmt(s.vco, 4)), unit: "MHz" }
   ];
   var warnings = [];

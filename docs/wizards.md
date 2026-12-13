@@ -108,7 +108,7 @@ defines three functions:
 | `text` | The Verilog: a snippet to paste, or a whole file. |
 | `file` | Optional: the file name `text` is meant for, such as `pll.v`. |
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
-| `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes. |
+| `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
 | `warnings` | Optional: lines the user should read, such as a frequency outside the PLL's range. |
 
 The engine writes no files: it returns them, and the client decides where
@@ -146,8 +146,9 @@ Later API versions may add fields; scripts ignore those they don't know.
 Every script has tests in `tests.json`, which `tools/test_wizards.mjs`
 runs in Node.js the way the engine runs the script (`scripts/test.sh` and
 CI run it). A test names a board (or an FPGA and its clocks), the
-parameters it sets, and what it expects: results, lines the text
-contains, the file name, an error or the reason it's unavailable. The
+parameters it sets, and what it expects: results (and which are
+emphasized), lines the text contains, the file name, an error or the
+reason it's unavailable. The
 PLL Wizard's tests check every family's settings against the tools that
 build them (icepll, ecppll, apycula, openXC7).
 

@@ -121,6 +121,10 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       if (!r) fail(where, `no result ${rid}`);
       else if (r.value !== value) fail(where, `${rid} is ${r.value}, expected ${value}`);
     }
+    if (test.expect.emphasized !== undefined) {
+      const got = (out.results || []).filter((r) => r.emphasize).map((r) => r.id).join(",");
+      if (got !== test.expect.emphasized.join(",")) fail(where, `emphasized results are [${got}], expected [${test.expect.emphasized}]`);
+    }
     const all = (out.text || "") + (out.instantiation || "");
     for (const s of test.expect.contains || []) {
       if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);
