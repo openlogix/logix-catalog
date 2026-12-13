@@ -43,12 +43,12 @@ The PLL Wizard's, shortened:
     {"id": "output_net", "label": "Output net", "type": "net", "default": "clk_pll"},
     {
       "id": "code",
-      "label": "Code",
+      "label": "Code style",
       "type": "choice",
       "default": "snippet",
       "choices": [
-        {"value": "snippet", "label": "Snippet to copy/paste"},
-        {"value": "module", "label": "A module of its own, pll.v"}
+        {"value": "snippet", "label": "Simple instantiation"},
+        {"value": "module", "label": "Wrapper module"}
       ]
     }
   ]

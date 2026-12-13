@@ -68,19 +68,19 @@
     },
     {
       "id": "code",
-      "label": "Code",
+      "label": "Code style",
       "type": "choice",
       "default": "snippet",
       "choices": [
         {
           "value": "snippet",
-          "label": "Snippet to copy/paste",
-          "help": "Paste them in the module that has the input clock."
+          "label": "Simple instantiation",
+          "help": "Lines to paste in the module that has the input clock."
         },
         {
           "value": "module",
-          "label": "A module of its own, pll.v",
-          "help": "A file to add to the project, and the lines that use it."
+          "label": "Wrapper module",
+          "help": "A module of its own, pll.v, to add to the project, and the lines that use it."
         }
       ],
       "help": "How you get the code."
