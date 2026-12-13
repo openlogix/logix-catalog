@@ -418,12 +418,13 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
 function cellXc7(s, c, inp, out, locked, indent, fin) {
   var params = [
     { comment: "Set by the Wizard", items: [
-      ["CLKIN1_PERIOD", fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3)],
+      // Real-number parameters are written as strings, as yosys reads them (a real gives a warning).
+      ["CLKIN1_PERIOD", str(fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3))],
       ["DIVCLK_DIVIDE", String(s.d)], ["CLKFBOUT_MULT", String(s.mult)], ["CLKOUT0_DIVIDE", String(s.odiv)]
     ] },
     { comment: "Default parameters", items: [
-      ["BANDWIDTH", str("OPTIMIZED")], ["CLKFBOUT_PHASE", "0.0"], ["CLKOUT0_DUTY_CYCLE", "0.5"],
-      ["CLKOUT0_PHASE", "0.0"], ["REF_JITTER1", "0.010"], ["STARTUP_WAIT", str("FALSE")]
+      ["BANDWIDTH", str("OPTIMIZED")], ["CLKFBOUT_PHASE", str("0.0")], ["CLKOUT0_DUTY_CYCLE", str("0.5")],
+      ["CLKOUT0_PHASE", str("0.0")], ["REF_JITTER1", str("0.010")], ["STARTUP_WAIT", str("FALSE")]
     ] }
   ];
   var ports = [
@@ -575,7 +576,7 @@ function run(parameters, context) {
   if (sim === "none") {
     body = made.cell;
   } else {
-    body = ["`ifdef SYNTHESIS"].concat(made.cell).concat(["`else"]).concat(simLines(indent + "  ")).concat(["`endif"]);
+    body = ["`ifdef SYNTHESIZE"].concat(made.cell).concat(["`else"]).concat(simLines(indent + "  ")).concat(["`endif"]);
   }
 
   var text, instantiation = null, file = null;

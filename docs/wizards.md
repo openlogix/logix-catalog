@@ -116,6 +116,9 @@ they go (Logix IDE copies the text, or adds the file to the project).
 Text and messages are for people, in plain words. Generated code follows
 Open Logix's rules for HDL code: every register starts at 0, no reset
 unless the design needs one, and no x in a simulation.
+Code that differs between a build and a simulation uses
+`` `ifdef SYNTHESIZE ``, which Logix Engine defines in builds (and in lint,
+unless asked not to) and never in testbenches.
 
 `context` tells the script about the board:
 
