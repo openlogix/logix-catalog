@@ -247,6 +247,46 @@ class Catalog(unittest.TestCase):
         self.assertIn("'B' does not match", errors[0][1])
         self.assertIn("'family' was unexpected", errors[1][1])
 
+    def test_wizards(self):
+        wizard_schema, groups_schema = check.wizard_schemas()
+        good = json.loads((check.ROOT / "wizards/pll/wizard.json").read_text())
+        folder = check.ROOT / "wizards/pll"
+        groups = {"clocks": {"name": "Clocks", "description": "Clocks."}}
+        self.assertEqual(check.schema_errors(wizard_schema, good), [])
+        self.assertEqual(check.wizard_problems(good, folder, groups), [])
+        # The schema: fields, families, and a script or a file, not both.
+        for change in [
+            lambda w: w.pop("description"),
+            lambda w: w.update(extra=1),
+            lambda w: w.update(families=["ice41"]),
+            lambda w: w.update(requires=["lamp"]),
+            lambda w: w.update(api=2),
+            lambda w: w.update(file="pll.v"),
+            lambda w: w.pop("script"),
+            lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "choice", "default": "a"}),
+            lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "net", "default": "a", "unit": "MHz"}),
+            lambda w: w["parameters"].append({"id": "X", "label": "X", "type": "net", "default": "a"}),
+        ]:
+            w = copy.deepcopy(good)
+            change(w)
+            self.assertTrue(check.schema_errors(wizard_schema, w), w)
+        fixed = {k: good[k] for k in ("$schema", "name", "description", "group", "api", "families")}
+        self.assertEqual(check.schema_errors(wizard_schema, {**fixed, "file": "uart_tx.v"}), [])
+        # The rules beyond the schema.
+        w = copy.deepcopy(good)
+        w["group"] = "clock"
+        w["script"] = "other.js"
+        w["parameters"][0].update(default=2000)
+        w["parameters"][2].update(default="2clk")
+        w["parameters"][4].update(default="later")
+        w["parameters"].append(dict(w["parameters"][1]))
+        self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
+            "group", "script", "parameters/0", "parameters/2", "parameters/4", "parameters/6"])
+        # The groups.
+        self.assertEqual(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, **groups}), [])
+        self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "Clocks": groups["clocks"]}))
+        self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "io": {"name": "I/O"}}))
+
     def test_canonical_format(self):
         text = check.canonical_file({"a": {"b": [1, 2]}, "c": ["x" * 120]})
         self.assertEqual(text, '{\n  "a": {"b": [1, 2]},\n  "c": [\n    "' + "x" * 120 + '"\n  ]\n}\n')

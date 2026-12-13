@@ -164,6 +164,11 @@ A board's file lists what is known and leaves the rest unknown: a type with no r
 
 The file holds one value per resource, with its source, never a list of reports. When a pull request brings a different value, review keeps the better-sourced one, and git keeps the history. A resource from a weaker source never replaces one from a stronger source.
 
+## Wizards
+
+Wizards, which make modules for designs (such as a PLL), are in
+`wizards/`, next to the boards. [Wizards](wizards.md) describes them.
+
 ## Not decided yet
 
 - At which levels (board, resource, field) to keep user and maintainer notes. Until then, boards keep the notes they have: on variants, and `user_notes` on resources. (AI hints are settled: on boards and resources, see AI hints.)

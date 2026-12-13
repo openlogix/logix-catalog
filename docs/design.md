@@ -70,7 +70,8 @@ downloads the catalog as a package, as it downloads its tools (decided
   names it, or while it's among the 5 newest; stable releases are never
   deleted. It holds `boards/`,
   `fpgas/`, `schemas/`, the licenses and `logix-catalog.json`, and is
-  reproducible: the same files give the same bytes and SHA-256. It's small,
+  reproducible: the same files give the same bytes and SHA-256. It also
+  holds `wizards/`, which engines from before Wizards ignore. It's small,
   so it arrives first on a new install, and a frontend can list
   boards while the engine's tools (the `logix-core` package, from
   [openlogix/logix-core](https://github.com/openlogix/logix-core)) download.
@@ -97,3 +98,31 @@ downloads the catalog as a package, as it downloads its tools (decided
 - The engine keeps the code that reads and checks the catalog.
 
 Frontends' examples follow [Examples and boards](examples.md).
+
+## Wizards
+
+Wizards (Milestone 8, decided 2026-12-13) make modules for designs from
+their parameters; [Wizards](wizards.md) describes the format. The
+decisions behind it:
+
+- **Data here, run by the engine.** A Wizard is data in this repo, its
+  script and its tests, so a new one ships with a catalog release, with no
+  engine release. Logix Engine runs the scripts in a sandbox (QuickJS)
+  and serves them to every client through two generic tools,
+  `get_wizards` and `run_wizard`, so each Wizard is written once for every
+  frontend.
+- **Text only.** The engine returns the module's text, a suggested file
+  name and what it worked out; it writes no files. The client decides
+  where they go.
+- **Families, not toolchains.** A Wizard names the FPGA families it works
+  on, as boards and FPGAs do.
+- **Declared, then checked.** `families` and `requires` say where a Wizard
+  works, so the engine can offer one as unavailable, with its reason,
+  without running it; the script may still refuse, with a plain reason.
+- **One level of groups**, by what the Wizards do, with names for people
+  and stable IDs for tools.
+- **Tested twice.** This repo's CI runs each script's tests in Node.js;
+  Logix Engine's tests build their outputs with the real tools.
+- **Public and stable.** The format and the script API are public; once
+  released they only grow, with `api` naming the version a script is
+  written for.

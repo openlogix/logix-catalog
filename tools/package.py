@@ -4,7 +4,7 @@
 
     tools/package.py --out _out [--package-tag yyyymmdd]
 
-The package holds boards/, fpgas/, schemas/, the licenses and
+The package holds boards/, fpgas/, schemas/, wizards/, the licenses and
 logix-catalog.json, at the archive's top. It's reproducible: fixed file
 order, times and owners, and nothing that changes from build to build, so
 the same files give the same bytes and SHA-256 and an engine can tell an
@@ -21,7 +21,8 @@ import tarfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FOLDERS = ("boards", "fpgas", "schemas")
+FOLDERS = ("boards", "fpgas", "schemas", "wizards")
+SUFFIXES = (".json", ".md", ".js", ".v")
 FILES = ("LICENSE-MIT", "LICENSE-APACHE")
 
 
@@ -34,7 +35,7 @@ def entries() -> list[tuple[str, bytes]]:
     out = []
     for folder in FOLDERS:
         for p in (REPO / folder).rglob("*"):
-            if p.is_file() and p.suffix in (".json", ".md"):
+            if p.is_file() and p.suffix in SUFFIXES:
                 out.append((p.relative_to(REPO).as_posix(), p.read_bytes()))
     for name in FILES:
         out.append((name, (REPO / name).read_bytes()))
@@ -45,6 +46,7 @@ def entries() -> list[tuple[str, bytes]]:
                 "this data through Logix Engine's API; the files' layout may change.",
         "repo": "https://github.com/openlogix/logix-catalog",
         "boards": len(boards),
+        "wizards": len(list((REPO / "wizards").glob("*/wizard.json"))),
     }
     out.append(("logix-catalog.json", (json.dumps(meta, indent=2) + "\n").encode()))
     return sorted(out)

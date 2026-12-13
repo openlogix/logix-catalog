@@ -82,5 +82,6 @@ nav:
   - Supported FPGAs: fpgas.md
   - Board model: model.md
   - Boards and the debugger: debugger.md
+  - Wizards: wizards.md
   - Design: design.md
   - Examples and boards: examples.md

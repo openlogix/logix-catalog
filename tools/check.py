@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks Logix Catalog: every board file and FPGA file against its schema,
+"""Checks Logix Catalog: every board file, FPGA file and Wizard against its schema,
 the rules the schemas can't express, and the canonical formatting.
 
     tools/check.py          check everything, exit 1 on any problem
@@ -17,6 +17,7 @@ import jsonschema
 
 ROOT = Path(__file__).resolve().parent.parent
 BOARD_SCHEMA = "https://www.openlogix.org/schemas/logix-board-v1.json"
+GROUPS_SCHEMA = "https://www.openlogix.org/schemas/logix-wizard-groups-v1.json"
 
 
 def fpgas_schema_url(schema):
@@ -106,6 +107,102 @@ def fpgas_schema(schema):
     """The validator of an FPGA schema's files."""
     s = json.loads((ROOT / f"schemas/logix-fpgas-{schema}-v1.json").read_text())
     return jsonschema.Draft202012Validator(s)
+
+
+def wizard_schemas():
+    """The validators of a Wizard's wizard.json and of wizards/groups.json."""
+    w = json.loads((ROOT / "schemas/logix-wizard-v1.json").read_text())
+    g = json.loads((ROOT / "schemas/logix-wizard-groups-v1.json").read_text())
+    return jsonschema.Draft202012Validator(w), jsonschema.Draft202012Validator(g)
+
+
+def wizard_problems(wizard, folder, groups):
+    """The rules wizard.json's schema can't express, as (where, what): a
+    known group, its files in its folder, its tests (a script's), and
+    parameters whose ids, defaults and choices fit."""
+    out = []
+    if wizard["group"] not in groups:
+        out.append(("group", f"Unknown group {wizard['group']!r}: wizards/groups.json lists the groups."))
+    for field in ("script", "file"):
+        if field in wizard and not (folder / wizard[field]).is_file():
+            out.append((field, f"No file {wizard[field]} in the Wizard's folder."))
+    if "script" in wizard and not (folder / "tests.json").is_file():
+        out.append(("(file)", "A Wizard with a script needs its tests, tests.json (tools/test_wizards.mjs runs them)."))
+    seen = set()
+    for i, p in enumerate(wizard.get("parameters", [])):
+        where = f"parameters/{i}"
+        if p["id"] in seen:
+            out.append((where, f"Two parameters named {p['id']!r}."))
+        seen.add(p["id"])
+        if p["type"] == "number":
+            if "min" in p and "max" in p and p["min"] > p["max"]:
+                out.append((where, "min is more than max."))
+            if ("min" in p and p["default"] < p["min"]) or ("max" in p and p["default"] > p["max"]):
+                out.append((where, "The default is outside min to max."))
+        if p["type"] == "choice":
+            values = [c["value"] for c in p["choices"]]
+            if len(set(values)) != len(values):
+                out.append((where, "Two choices with the same value."))
+            if p["default"] not in values:
+                out.append((where, "The default isn't one of the choices."))
+        if p["type"] == "net" and not (isinstance(p["default"], str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", p["default"])):
+            out.append((where, "The default isn't a Verilog name."))
+        if p["type"] in ("text", "net") and not isinstance(p["default"], str):
+            out.append((where, "The default is a string."))
+        if p["type"] == "boolean" and not isinstance(p["default"], bool):
+            out.append((where, "The default is true or false."))
+    return out
+
+
+def check_wizards(fix=False):
+    """Every Wizard's problems, and wizards/groups.json's, as "<file>:
+    <where>: <what>" lines, and their JSON files, to check their format."""
+    problems = []
+    folder = ROOT / "wizards"
+    if not folder.is_dir():
+        return problems, []
+    wizard_validator, groups_validator = wizard_schemas()
+    files = []
+    groups = {}
+    path = folder / "groups.json"
+    rel = path.relative_to(ROOT)
+    try:
+        data = json.loads(path.read_text())
+        files.append(path)
+        errors = schema_errors(groups_validator, data)
+        problems += [f"{rel}: {w}: {t}" for w, t in errors]
+        if not errors:
+            groups = {k: v for k, v in data.items() if k != "$schema"}
+    except FileNotFoundError:
+        problems.append(f"{rel}: (file): Missing: it lists the Wizards' groups.")
+    except json.JSONDecodeError as e:
+        problems.append(f"{rel}: line {e.lineno}: {e.msg}")
+    for sub in sorted(p for p in folder.iterdir() if p.is_dir()):
+        path = sub / "wizard.json"
+        rel = path.relative_to(ROOT)
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", sub.name):
+            problems.append(f"{sub.relative_to(ROOT)}: name: A Wizard ID uses lowercase letters, digits and underscores, and starts with a letter.")
+        try:
+            wizard = json.loads(path.read_text())
+        except FileNotFoundError:
+            problems.append(f"{rel}: (file): Missing: every folder in wizards/ is a Wizard.")
+            continue
+        except json.JSONDecodeError as e:
+            problems.append(f"{rel}: line {e.lineno}: {e.msg}")
+            continue
+        files.append(path)
+        errors = schema_errors(wizard_validator, wizard)
+        problems += [f"{rel}: {w}: {t}" for w, t in errors]
+        if not errors:
+            problems += [f"{rel}: {w}: {t}" for w, t in wizard_problems(wizard, sub, groups)]
+        tests = sub / "tests.json"
+        if tests.is_file():
+            try:
+                json.loads(tests.read_text())
+                files.append(tests)
+            except json.JSONDecodeError as e:
+                problems.append(f"{tests.relative_to(ROOT)}: line {e.lineno}: {e.msg}")
+    return problems, files
 
 
 def schema_errors(validator, data):
@@ -276,7 +373,9 @@ def check(fix=False):
             problems.append(f"{rel}: {where}: {e.message}")
         if not errors:
             problems += [f"{rel}: {w}: {t}" for w, t in board_problems(board, fpgas)]
-    for path in fpga_files + board_files:
+    wizard_found, wizard_files = check_wizards()
+    problems += wizard_found
+    for path in fpga_files + board_files + wizard_files:
         text = path.read_text()
         try:
             want = canonical_file(json.loads(text))
@@ -298,7 +397,8 @@ def main():
     if problems:
         print(f"{len(problems)} problems.")
         sys.exit(1)
-    print(f"All {boards} boards are fine.")
+    wizards = len([p for p in (ROOT / "wizards").glob("*/wizard.json")])
+    print(f"All {boards} boards and {wizards} Wizard{'' if wizards == 1 else 's'} are fine.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "PLL Wizard",
+  "description": "Makes a clock of the frequency you want from the board's clock, with the FPGA's PLL (phase-locked loop).",
+  "group": "clocks",
+  "api": 1,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
+  "requires": ["clock"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "input_mhz",
+      "label": "Input clock",
+      "type": "number",
+      "unit": "MHz",
+      "min": 1,
+      "max": 1000,
+      "default": 12,
+      "help": "The frequency of the clock the PLL starts from, such as the board's clock."
+    },
+    {
+      "id": "output_mhz",
+      "label": "Wanted clock",
+      "type": "number",
+      "unit": "MHz",
+      "min": 1,
+      "max": 1000,
+      "default": 48,
+      "help": "The frequency you want. The Wizard finds the closest the PLL can make."
+    },
+    {
+      "id": "input_net",
+      "label": "Input net",
+      "type": "net",
+      "default": "clk",
+      "help": "The net of the input clock in your design."
+    },
+    {
+      "id": "output_net",
+      "label": "Output net",
+      "type": "net",
+      "default": "clk_pll",
+      "help": "The net of the new clock."
+    },
+    {
+      "id": "simulation",
+      "label": "In simulation",
+      "type": "choice",
+      "default": "bypass",
+      "choices": [
+        {
+          "value": "bypass",
+          "label": "Pass the input clock through",
+          "help": "The output is the input clock, locked at once. Simple and fast."
+        },
+        {
+          "value": "exact",
+          "label": "Make the exact clock",
+          "help": "An ideal clock of the PLL's frequency, locked after 8 input clocks."
+        },
+        {
+          "value": "none",
+          "label": "Nothing",
+          "help": "Only the FPGA's PLL cell, which most simulators don't have."
+        }
+      ],
+      "help": "What the module does when it's simulated, where the FPGA's PLL isn't there."
+    },
+    {
+      "id": "code",
+      "label": "Code",
+      "type": "choice",
+      "default": "snippet",
+      "choices": [
+        {
+          "value": "snippet",
+          "label": "Lines to paste in your module",
+          "help": "Paste them in the module that has the input clock."
+        },
+        {
+          "value": "module",
+          "label": "A module of its own, pll.v",
+          "help": "A file to add to the project, and the lines that use it."
+        }
+      ],
+      "help": "How you get the code."
+    }
+  ]
+}

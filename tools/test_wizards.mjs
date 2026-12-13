@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Runs every Wizard's tests (wizards/<id>/tests.json) in Node, the way
+// Logix Engine runs Wizards (docs/wizards.md): the script alone in a
+// fresh sandbox, with the context the engine gives it, built here from the
+// catalog's files.
+//
+//     node tools/test_wizards.mjs            run all tests, exit 1 on a failure
+//     node tools/test_wizards.mjs --print    also print each test's output
+//
+// A test names a board, or an FPGA and its clocks, the parameters it sets
+// (the rest come from wizard.json and the script's defaults(), as in the
+// engine), and what it expects: results, text the output contains, an
+// error, or the Wizard unavailable.
+
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PRINT = process.argv.includes("--print");
+const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
+
+// Every FPGA, by id, with its family (its file's name).
+const fpgas = {};
+for (const f of fs.readdirSync(path.join(ROOT, "fpgas")).filter((n) => n.endsWith(".json")).sort()) {
+  const family = path.basename(f, ".json");
+  for (const [id, e] of Object.entries(read(`fpgas/${f}`))) {
+    if (id !== "$schema") fpgas[id] = { family, id, ...e };
+  }
+}
+
+// The context the engine gives a Wizard's script.
+function context(test) {
+  let board = null;
+  if (test.board) board = read(`boards/${test.board}.json`);
+  const fpga = fpgas[test.fpga || board.fpga_id];
+  if (!fpga) throw new Error(`unknown FPGA ${test.fpga || board.fpga_id}`);
+  const fields = { id: fpga.id, part_number: fpga.part_number };
+  for (const k of ["nextpnr_device", "packer_device"]) if (fpga[k]) fields[k] = fpga[k];
+  let clocks = [];
+  if (board) {
+    clocks = Object.entries(board.resources)
+      .filter(([, r]) => r.type === "clock")
+      .map(([name, r]) => ({ name, pin: r.pin, mhz: r.mhz }));
+  }
+  // A test may add facts the engine works out itself, such as pll_pad.
+  if (test.clocks) clocks = test.clocks;
+  return {
+    family: fpga.family,
+    fpga: fields,
+    board: board ? { id: test.board, name: board.name, clocks } : { id: "", name: "", clocks },
+  };
+}
+
+function load(id, wizard) {
+  const sandbox = Object.create(null);
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "wizards", id, wizard.script), "utf8"), sandbox, {
+    filename: `wizards/${id}/${wizard.script}`,
+    timeout: 5000,
+  });
+  for (const fn of ["available", "defaults", "run"]) {
+    if (typeof sandbox[fn] !== "function") throw new Error(`${wizard.script} has no ${fn}()`);
+  }
+  return sandbox;
+}
+
+let failures = 0;
+let count = 0;
+function fail(where, what) {
+  failures++;
+  console.log(`${where}: ${what}`);
+}
+
+for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
+  const dir = path.join(ROOT, "wizards", id);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  const wizard = read(`wizards/${id}/wizard.json`);
+  if (!wizard.script) continue;
+  const testsFile = `wizards/${id}/tests.json`;
+  if (!fs.existsSync(path.join(ROOT, testsFile))) {
+    fail(`wizards/${id}`, "a Wizard with a script needs tests.json");
+    continue;
+  }
+  const js = load(id, wizard);
+  for (const test of read(testsFile).tests) {
+    count++;
+    const where = `${testsFile}: ${test.name}`;
+    const ctx = context(test);
+    // The engine passes values in and out as JSON, so the test does too.
+    const io = (v) => JSON.parse(JSON.stringify(v));
+    const why = js.available(io(ctx));
+    if (test.expect.unavailable !== undefined) {
+      if (!why || !why.includes(test.expect.unavailable)) fail(where, `expected unavailable (${test.expect.unavailable}), got ${why}`);
+      continue;
+    }
+    if (why) {
+      fail(where, `unavailable: ${why}`);
+      continue;
+    }
+    if (!wizard.families.includes(ctx.family)) {
+      fail(where, `the Wizard doesn't list the ${ctx.family} family`);
+    }
+    const params = {};
+    for (const p of wizard.parameters) params[p.id] = p.default;
+    Object.assign(params, io(js.defaults(io(ctx))), test.parameters);
+    const out = io(js.run(params, io(ctx)));
+    if (PRINT) console.log(`== ${where}\n${JSON.stringify({ ...out, text: undefined, instantiation: undefined })}\n${out.text || ""}${out.instantiation ? "\n-- instantiation\n" + out.instantiation : ""}`);
+    if (test.expect.error !== undefined) {
+      if (!out.error || !out.error.includes(test.expect.error)) fail(where, `expected the error "${test.expect.error}", got ${out.error || "no error"}`);
+      continue;
+    }
+    if (out.error) {
+      fail(where, `error: ${out.error}`);
+      continue;
+    }
+    if (typeof out.text !== "string" || !out.text.endsWith("\n")) fail(where, "text must be a string ending with a new line");
+    for (const [rid, value] of Object.entries(test.expect.results || {})) {
+      const r = (out.results || []).find((x) => x.id === rid);
+      if (!r) fail(where, `no result ${rid}`);
+      else if (r.value !== value) fail(where, `${rid} is ${r.value}, expected ${value}`);
+    }
+    const all = (out.text || "") + (out.instantiation || "");
+    for (const s of test.expect.contains || []) {
+      if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);
+    }
+    if (test.expect.file !== undefined && out.file !== test.expect.file) fail(where, `file is ${out.file}, expected ${test.expect.file}`);
+  }
+}
+
+if (failures) {
+  console.log(`${failures} of ${count} Wizard tests failed.`);
+  process.exit(1);
+}
+console.log(`All ${count} Wizard tests passed.`);

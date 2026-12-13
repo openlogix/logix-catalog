@@ -48,6 +48,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The Wizards' tests run their scripts with Node.js.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
       - name: Check the catalog
         run: scripts/test.sh
 
