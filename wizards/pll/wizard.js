@@ -93,8 +93,9 @@ function str(s) { return '"' + s + '"'; }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
-// Parameters left at the cell's defaults and ports not used: each is
-// listed with empty parentheses, so people see the whole cell.
+// Ports not used: each is listed with empty parentheses, since a port
+// left out is a lint warning (Verilator's PINMISSING). Parameters left at
+// the cell's defaults are left out: that's no warning.
 function empty(names) { return names.map(function (n) { return [n, ""]; }); }
 
 // One cell's instantiation, aligned as Verible formats it:
@@ -275,12 +276,7 @@ function cellIce40(s, c, inp, out, locked, indent) {
     { comment: "Set by the Wizard", items: [
       ["DIVR", bits(s.divr, 4)], ["DIVF", bits(s.divf, 7)], ["DIVQ", bits(s.divq, 3)],
       ["FILTER_RANGE", bits(s.filter, 3)]
-    ] },
-    { comment: "Default parameters", items: empty([
-      "FEEDBACK_PATH", "DELAY_ADJUSTMENT_MODE_FEEDBACK", "DELAY_ADJUSTMENT_MODE_RELATIVE",
-      "SHIFTREG_DIV_MODE", "FDA_FEEDBACK", "FDA_RELATIVE", "PLLOUT_SELECT", "ENABLE_ICEGATE", "TEST_MODE",
-      "EXTERNAL_DIVIDE_FACTOR"
-    ]) }
+    ] }
   ];
   var ports = [
     { comment: null, items: [
@@ -308,11 +304,7 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
     { comment: "Set by the Wizard", items: [
       ["CLKI_DIV", String(s.idiv)], ["CLKFB_DIV", String(s.fbdiv)], ["CLKOP_DIV", String(s.odiv)],
       ["CLKOP_CPHASE", String(s.cphase)]
-    ] },
-    { comment: "Default parameters", items: empty([
-      "PLLRST_ENA", "INTFB_WAKE", "STDBY_ENABLE", "DPHASE_SOURCE", "OUTDIVIDER_MUXA", "OUTDIVIDER_MUXB",
-      "OUTDIVIDER_MUXC", "OUTDIVIDER_MUXD", "CLKOP_ENABLE", "CLKOP_FPHASE", "FEEDBK_PATH"
-    ]) }
+    ] }
   ];
   params.attributes = [
     'FREQUENCY_PIN_CLKI="' + fmt(fin, 6) + '"', 'FREQUENCY_PIN_CLKOP="' + fmt(s.out, 6) + '"',
@@ -345,12 +337,7 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["ODIV_SEL", String(s.odiv)],
       ["DEVICE", str(device)]
-    ] },
-    { comment: "Default parameters", items: empty([
-      "DYN_IDIV_SEL", "DYN_FBDIV_SEL", "DYN_ODIV_SEL", "PSDA_SEL", "DYN_DA_EN", "DUTYDA_SEL",
-      "CLKOUT_FT_DIR", "CLKOUTP_FT_DIR", "CLKOUT_DLY_STEP", "CLKOUTP_DLY_STEP", "CLKFB_SEL", "CLKOUT_BYPASS",
-      "CLKOUTP_BYPASS", "CLKOUTD_BYPASS", "DYN_SDIV_SEL", "CLKOUTD_SRC", "CLKOUTD3_SRC"
-    ]) }
+    ] }
   ];
   var used = [["CLKIN", inp], ["CLKOUT", out], ["LOCK", locked], ["RESET", "1'b0"], ["RESET_P", "1'b0"]];
   if (lim.cell === "PLLVR") used.push(["VREN", "1'b1"]);
@@ -379,10 +366,7 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["MDIV_SEL", String(s.mdiv)],
       ["ODIV0_SEL", String(s.odiv)]
-    ] },
-    { comment: "Default parameters", items: empty([
-      "CLKOUT0_EN", "CLKFB_SEL", "MDIV_FRAC_SEL", "ODIV0_FRAC_SEL"
-    ]) }
+    ] }
   ];
   var ports = [
     { comment: null, items: [
@@ -413,10 +397,7 @@ function cellXc7(s, c, inp, out, locked, indent, fin) {
       // Real-number parameters are written as strings, as yosys reads them (a real gives a warning).
       ["CLKIN1_PERIOD", str(fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3))],
       ["DIVCLK_DIVIDE", String(s.d)], ["CLKFBOUT_MULT", String(s.mult)], ["CLKOUT0_DIVIDE", String(s.odiv)]
-    ] },
-    { comment: "Default parameters", items: empty([
-      "BANDWIDTH", "CLKFBOUT_PHASE", "CLKOUT0_DUTY_CYCLE", "CLKOUT0_PHASE", "REF_JITTER1", "STARTUP_WAIT"
-    ]) }
+    ] }
   ];
   var ports = [
     { comment: null, items: [

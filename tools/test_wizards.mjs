@@ -9,8 +9,8 @@
 //
 // A test names a board, or an FPGA and its clocks, the parameters it sets
 // (the rest come from wizard.json and the script's defaults(), as in the
-// engine), and what it expects: results, text the output contains, an
-// error, or the Wizard unavailable.
+// engine), and what it expects: results, text the output contains or
+// lacks, an error, or the Wizard unavailable.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -128,6 +128,9 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     const all = (out.text || "") + (out.instantiation || "");
     for (const s of test.expect.contains || []) {
       if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);
+    }
+    for (const s of test.expect.lacks || []) {
+      if (all.includes(s)) fail(where, `the output contains "${s}"`);
     }
     if (test.expect.file !== undefined && out.file !== test.expect.file) fail(where, `file is ${out.file}, expected ${test.expect.file}`);
   }

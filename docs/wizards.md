@@ -147,7 +147,7 @@ Every script has tests in `tests.json`, which `tools/test_wizards.mjs`
 runs in Node.js the way the engine runs the script (`scripts/test.sh` and
 CI run it). A test names a board (or an FPGA and its clocks), the
 parameters it sets, and what it expects: results (and which are
-emphasized), lines the text contains, the file name, an error or the
+emphasized), text the output contains or lacks, the file name, an error or the
 reason it's unavailable. The
 PLL Wizard's tests check every family's settings against the tools that
 build them (icepll, ecppll, apycula, openXC7).
