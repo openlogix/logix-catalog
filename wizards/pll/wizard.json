@@ -29,6 +29,21 @@
       "help": "The frequency you want. The Wizard finds the closest the PLL can make."
     },
     {
+      "id": "code",
+      "label": "Code style",
+      "type": "choice",
+      "default": "snippet",
+      "choices": [
+        {"value": "snippet", "label": "Direct instantiation"},
+        {
+          "value": "module",
+          "label": "Wrapper module",
+          "help": "A module of its own, pll.v, to add to the project, and the lines that use it."
+        }
+      ],
+      "help": "How you get the code."
+    },
+    {
       "id": "input_net",
       "label": "Input net",
       "type": "net",
@@ -41,21 +56,6 @@
       "type": "net",
       "default": "clk_pll",
       "help": "The net of the new clock."
-    },
-    {
-      "id": "code",
-      "label": "Code style",
-      "type": "choice",
-      "default": "snippet",
-      "choices": [
-        {"value": "snippet", "label": "Simple instantiation"},
-        {
-          "value": "module",
-          "label": "Wrapper module",
-          "help": "A module of its own, pll.v, to add to the project, and the lines that use it."
-        }
-      ],
-      "help": "How you get the code."
     },
     {
       "id": "simulation",
