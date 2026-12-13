@@ -268,7 +268,7 @@ function cellIce40(s, c, inp, out, locked, indent) {
   var pad = c.pad;
   var name = pad ? "SB_PLL40_PAD" : "SB_PLL40_CORE";
   var params = [
-    { comment: "Set by the calculator", items: [
+    { comment: "Set by the Wizard", items: [
       ["DIVR", bits(s.divr, 4)], ["DIVF", bits(s.divf, 7)], ["DIVQ", bits(s.divq, 3)],
       ["FILTER_RANGE", bits(s.filter, 3)]
     ] },
@@ -303,7 +303,7 @@ function cellIce40(s, c, inp, out, locked, indent) {
 
 function cellEcp5(s, c, inp, out, locked, indent, fin) {
   var params = [
-    { comment: "Set by the calculator", items: [
+    { comment: "Set by the Wizard", items: [
       ["CLKI_DIV", String(s.idiv)], ["CLKFB_DIV", String(s.fbdiv)], ["CLKOP_DIV", String(s.odiv)],
       ["CLKOP_CPHASE", String(s.cphase)]
     ] },
@@ -343,7 +343,7 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
 
 function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
   var params = [
-    { comment: "Set by the calculator", items: [
+    { comment: "Set by the Wizard", items: [
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["ODIV_SEL", String(s.odiv)],
       ["DEVICE", str(device)]
@@ -381,7 +381,7 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
 
 function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
   var params = [
-    { comment: "Set by the calculator", items: [
+    { comment: "Set by the Wizard", items: [
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["MDIV_SEL", String(s.mdiv)],
       ["ODIV0_SEL", String(s.odiv)]
@@ -417,7 +417,7 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
 
 function cellXc7(s, c, inp, out, locked, indent, fin) {
   var params = [
-    { comment: "Set by the calculator", items: [
+    { comment: "Set by the Wizard", items: [
       ["CLKIN1_PERIOD", fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3)],
       ["DIVCLK_DIVIDE", String(s.d)], ["CLKFBOUT_MULT", String(s.mult)], ["CLKOUT0_DIVIDE", String(s.odiv)]
     ] },
