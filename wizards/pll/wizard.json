@@ -74,7 +74,7 @@
       "choices": [
         {
           "value": "snippet",
-          "label": "Lines to paste in your module",
+          "label": "Snippet to copy/paste",
           "help": "Paste them in the module that has the input clock."
         },
         {

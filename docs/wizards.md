@@ -47,7 +47,7 @@ The PLL Wizard's, shortened:
       "type": "choice",
       "default": "snippet",
       "choices": [
-        {"value": "snippet", "label": "Lines to paste in your module"},
+        {"value": "snippet", "label": "Snippet to copy/paste"},
         {"value": "module", "label": "A module of its own, pll.v"}
       ]
     }
