@@ -50,8 +50,7 @@
       "choices": [
         {
           "value": "bypass",
-          "label": "Pass the input clock through",
-          "help": "The output is the input clock, locked at once. Simple and fast."
+          "label": "Pass the input clock through"
         },
         {
           "value": "exact",
@@ -74,8 +73,7 @@
       "choices": [
         {
           "value": "snippet",
-          "label": "Simple instantiation",
-          "help": "Lines to paste in the module that has the input clock."
+          "label": "Simple instantiation"
         },
         {
           "value": "module",
