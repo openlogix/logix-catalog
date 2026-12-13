@@ -276,12 +276,14 @@ class Catalog(unittest.TestCase):
         w = copy.deepcopy(good)
         w["group"] = "clock"
         w["script"] = "other.js"
-        w["parameters"][0].update(default=2000)
-        w["parameters"][2].update(default="2clk")
-        w["parameters"][4].update(default="later")
-        w["parameters"].append(dict(w["parameters"][1]))
+        index = {p["id"]: i for i, p in enumerate(w["parameters"])}
+        w["parameters"][index["input_mhz"]].update(default=2000)
+        w["parameters"][index["input_net"]].update(default="2clk")
+        w["parameters"][index["code"]].update(default="later")
+        w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
+        bad = sorted([index["input_mhz"], index["input_net"], index["code"], len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
-            "group", "script", "parameters/0", "parameters/2", "parameters/4", "parameters/6"])
+            "group", "script", *[f"parameters/{i}" for i in bad]])
         # The groups.
         self.assertEqual(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, **groups}), [])
         self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "Clocks": groups["clocks"]}))
