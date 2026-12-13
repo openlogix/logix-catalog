@@ -48,10 +48,7 @@
       "type": "choice",
       "default": "bypass",
       "choices": [
-        {
-          "value": "bypass",
-          "label": "Pass the input clock through"
-        },
+        {"value": "bypass", "label": "Pass the input clock through"},
         {
           "value": "exact",
           "label": "Make the exact clock",
@@ -71,10 +68,7 @@
       "type": "choice",
       "default": "snippet",
       "choices": [
-        {
-          "value": "snippet",
-          "label": "Simple instantiation"
-        },
+        {"value": "snippet", "label": "Simple instantiation"},
         {
           "value": "module",
           "label": "Wrapper module",
