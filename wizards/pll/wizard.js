@@ -512,7 +512,8 @@ function run(parameters, context) {
   // ports; the instantiation names the user's nets.
   var cin = "clk_in";
   var cout = "clk_out";
-  var clocked = "locked";
+  // The cell's own lock output: locked is made from it (lockSync, below).
+  var clocked = "pll_lock";
   var indent = "  ";
   // Verible indents the code under `ifdef as the module's own.
   var inner = indent;
@@ -597,10 +598,26 @@ function run(parameters, context) {
     ]);
     return lines;
   }
+  // locked is the PLL's lock in step with clk_out, so logic on clk_out can
+  // use it as a reset: it goes low at once (the clock may stop when the PLL
+  // loses lock) and high on a clk_out edge. Both registers start at 0.
+  var lockSync = [""].concat(comment(indent, [
+    "locked follows the PLL's lock, in step with clk_out, so logic on clk_out",
+    "can use it as a reset: it goes low at once when the PLL loses lock, and",
+    "high 2 cycles of clk_out after it locks."])).concat([
+    indent + "reg [1:0] lock_sync = 2'b00;",
+    indent + "always @(posedge " + cout + " or negedge " + clocked + ") begin",
+    indent + "  if (!" + clocked + ") lock_sync <= 2'b00;",
+    indent + "  else lock_sync <= {lock_sync[0], 1'b1};",
+    indent + "end",
+    indent + "assign locked = lock_sync[1];"
+  ]);
+  var decl = [indent + "wire " + clocked + ";"];
   if (sim === "none") {
-    body = made.cell;
+    body = decl.concat(made.cell).concat(lockSync);
   } else {
-    body = ["`ifdef SYNTHESIZE"].concat(made.cell).concat(["`else"]).concat(simLines(indent)).concat(["`endif"]);
+    body = decl.concat(["`ifdef SYNTHESIZE"]).concat(made.cell).concat(["`else"]).concat(simLines(indent))
+      .concat(["`endif"]).concat(lockSync);
   }
 
   var file = name + ".v";
