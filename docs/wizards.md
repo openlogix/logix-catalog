@@ -222,12 +222,12 @@ unavailable ("needs a newer Logix Engine").
 Logix Engine puts what a Wizard makes (`text`) between two marker lines,
 and writes the values it was made with between them, so the code can be
 opened in its Wizard again, filled in as it was, and made again in place
-(Logix IDE: Tools > Wizards > Edit Wizard Code). A script doesn't write
+(Logix IDE: right-click it, Edit Wizard Code). A script doesn't write
 the markers or say which Wizard made the code: the engine does.
 
 ```verilog
-// ---- Open Logix PLL Wizard: begin ----
-// To change this code, edit it with its Wizard (Logix IDE: Tools > Wizards > Edit Wizard Code).
+// ---- Begin Open Logix Wizard ----
+// To change this code, edit it with its Wizard (Logix IDE: right-click it, Edit Wizard Code).
 // {
 //   "wizard": "pll",
 //   "version": 1,
@@ -239,14 +239,16 @@ the markers or say which Wizard made the code: the engine does.
 // }
 // 12 MHz in, 48 MHz wanted, 48 MHz out.
 // ...
-// ---- Open Logix PLL Wizard: end (#3f9a) ----
+// ---- End Open Logix Wizard (#3f9a) ----
 ```
 
 `wizard` is the Wizard's ID (its folder's name) and `version` its
 `wizard.json`'s `version`; `parameters` has every value, defaults
 included, in the form's order. The end line has a short checksum of the
 code after the values, so a client can tell code changed by hand and warn
-before replacing it. Logix Engine's tool API (`find_wizard_code`) owns
+before replacing it. The marker lines are the same for every Wizard (`wizard`
+names it), and are found by their words alone, whatever their dashes, spaces
+and capitals. Logix Engine's tool API (`find_wizard_code`) owns
 the format.
 
 Lay out the code the way Logix IDE's Format (Verible's default style)
