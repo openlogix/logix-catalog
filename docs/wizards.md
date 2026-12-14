@@ -78,11 +78,13 @@ A parameter has an `id` (its key in the parameters the script gets), a
 - `number`, with an optional `unit`, `min` and `max`;
 - `net`, a Verilog name, such as a clock's net;
 - `choice`, one of its `choices`, each a `value`, a `label` and an
-  optional `help`;
+  optional `help`; the value, what the code's marks hold, is the label
+  itself where the label is a short name, such as a cell's
+  (`SB_PLL40_CORE`), so the marks say what the form says;
 - `text`, any line of text; `boolean`, on or off.
 
 A parameter that only some of the Wizard's families need, such as the
-iCE40's PLL type, has a `families` list. On a board of another family,
+iCE40's PLL cell, has a `families` list. On a board of another family,
 the engine leaves it out of the form and the script doesn't get it, so
 the script treats a missing value as its default.
 
@@ -201,7 +203,7 @@ which `$schema` names:
   gives them, from the FPGA's database: each pin's name and, when the
   database says, its `function` (for iCE40, `GBIN` for a global buffer
   input and `PLL_PAD` for the PLL's input pin, joined by `/`). The PLL
-  Wizard's `defaults()` starts its PLL type on `SB_PLL40_PAD` (the PLL
+  Wizard's `defaults()` starts its PLL cell on `SB_PLL40_PAD` (the PLL
   takes its input from its own pin) when the board's clock (the one the
   form starts with) is on a pin whose function has `PLL_PAD`, and on
   `SB_PLL40_CORE` (from the clock network) otherwise: each builds only for
