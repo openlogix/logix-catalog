@@ -45,6 +45,7 @@
       "miso": "T18",
       "wp": "R18",
       "hold": "N18",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/gsd_orangecrab.py @ c0181f6d3d2e"

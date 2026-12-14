@@ -51,6 +51,7 @@
       "cs": "N8",
       "mosi": "T8",
       "miso": "T7",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/colorlight_5a_75b.py @ c0181f6d3d2e"

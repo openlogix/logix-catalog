@@ -299,6 +299,9 @@ def board_problems(board, fpgas):
         if std is not None and family is not None and std not in io_standards(family):
             allowed = ", ".join(sorted(io_standards(family))) or "none"
             out.append((f"resources/{name}/io_standard", f"{std} isn't an I/O standard for {family} (allowed: {allowed})."))
+        # ECP5 and Xilinx pin files name every pin's I/O standard.
+        if std is None and family is not None and FAMILIES[family][0] in ("ecp5", "openxc7"):
+            out.append((f"resources/{name}", f"An I/O standard is needed: {family} pin files name one for every pin."))
     return out
 
 
