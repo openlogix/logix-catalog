@@ -77,6 +77,7 @@
       "miso": "R22",
       "wp": "P21",
       "hold": "R21",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/numato_mimas_a7.py @ c0181f6d3d2e"

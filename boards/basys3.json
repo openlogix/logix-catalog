@@ -111,6 +111,7 @@
       "miso": "D19",
       "wp": "G18",
       "hold": "F18",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "maker",
         "ref": "github.com/Digilent/digilent-xdc Basys-3-Master.xdc @ c8644a9fe31c"

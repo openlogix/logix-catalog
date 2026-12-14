@@ -108,7 +108,7 @@ A position to keep clear of, such as one wired to the FPGA's configuration, is a
 
 Every resource may also have:
 
-- `io_standard`: one common name for every FPGA family (`LVCMOS33`, `LVCMOS25`, `LVCMOS18`, `LVCMOS15`, `LVCMOS12`, `LVTTL`, `LVDS`, `SSTL15`, `SSTL135`), checked against the board's FPGA family. Pin file writers translate it: `IO_TYPE` for ECP5 and Gowin, `IOSTANDARD` for Xilinx 7-series. iCE40 pin files have none, so iCE40 boards don't use it.
+- `io_standard`: one common name for every FPGA family (`LVCMOS33`, `LVCMOS25`, `LVCMOS18`, `LVCMOS15`, `LVCMOS12`, `LVTTL`, `LVDS`, `SSTL15`, `SSTL135`), checked against the board's FPGA family. Pin file writers translate it: `IO_TYPE` for ECP5 and Gowin, `IOSTANDARD` for Xilinx 7-series. iCE40 pin files have none, so iCE40 boards don't use it. On ECP5 and Xilinx boards every resource has one, since their pin files name one for every pin.
 - `source`: where its facts come from, `{"kind": …, "ref": …}`. Kinds, strongest first: `hardware` (tried on the board), `schematic`, `maker` (the maker's docs, pin files or examples), `litex` and `amaranth` (imported from their board files; `ref` names the file and commit), `user` (reported, not yet checked).
 - `requires`: what must be done for it to work (see Requirements), such as a jumper a clock needs.
 - `user_notes`: warnings and missing information for users.

@@ -125,6 +125,7 @@
       "miso": "K18",
       "wp": "L14",
       "hold": "M15",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "maker",
         "ref": "github.com/Digilent/digilent-xdc Arty-S7-50-Master.xdc @ c8644a9fe31c"

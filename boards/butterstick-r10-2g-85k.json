@@ -68,6 +68,7 @@
       "miso": "V2",
       "wp": "Y2",
       "hold": "W1",
+      "io_standard": "LVCMOS33",
       "source": {
         "kind": "amaranth",
         "ref": "github.com/amaranth-lang/amaranth-boards amaranth_boards/butterstick.py @ f270d210e36b"
