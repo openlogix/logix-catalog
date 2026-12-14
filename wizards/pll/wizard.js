@@ -568,7 +568,9 @@ function run(parameters, context) {
   ].concat(made.setup).concat(warnings.map(function (w) { return "Warning: " + w; })));
 
   var body = [];
-  var halfNs = fmt(500 / s.out, 6);
+  // Half the period in ns, to the picosecond: pll.v's time precision is
+  // 1 ps, and a finer delay is a lint warning (TIMEPRECTRUNC).
+  var halfNs = fmt(500 / s.out, 3);
   function simLines(ind) {
     if (sim === "bypass") {
       return comment(ind, ["In simulation the PLL is bypassed: its output is its input,", "and it's always locked."]).concat([
