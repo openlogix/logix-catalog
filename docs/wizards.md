@@ -78,14 +78,13 @@ A parameter has an `id` (its key in the parameters the script gets), a
 - `text`, any line of text; `boolean`, on or off.
 
 A parameter that only some of the Wizard's families need, such as the
-iCE40 PLL's input, has a `families` list. On a board of another family,
+iCE40's PLL type, has a `families` list. On a board of another family,
 the engine leaves it out of the form and the script doesn't get it, so
 the script treats a missing value as its default.
 
 A parameter that only some values of a choice need has `shown_when`:
 each key names a choice parameter listed before it, with the values it's
-shown for. The PLL Wizard's nets have `{"code": ["snippet"]}`, since a
-wrapper module's ports have their own names. Hosts hide the parameter
+shown for, such as `{"code": ["snippet"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
 
@@ -159,13 +158,12 @@ unless asked not to) and never in testbenches.
 and `packer_device` where its family has them. `board.clocks` lists the
 board's clock resources, with `pll_pad: true` on a clock wired to the pin
 the iCE40's PLL takes its input from, which the engine works out. The PLL
-Wizard's PLL input, Automatic, uses it to choose between the PLL's own
-pin (`SB_PLL40_PAD`) and the clock network (`SB_PLL40_CORE`): each builds
-only for its kind of pin. Automatic follows where the board's clock (the
-one the form starts with) is wired, never the input net's name, and the
-results and a comment line in the code say which it chose and why. Its
-other choices set one or the other, for a design whose clock comes in
-another way. For a
+Wizard's `defaults()` uses it to start its PLL type on `SB_PLL40_PAD`
+(the PLL takes its input from its own pin) when the board's clock (the
+one the form starts with) is wired there, and on `SB_PLL40_CORE` (from
+the clock network) otherwise: each builds only for its kind of pin. It
+follows the board's wiring, never the input net's name, and people can
+choose the other one, for a design whose clock comes in another way. For a
 custom board or a bare FPGA, `board` may have an empty `id` and `name`.
 Later API versions may add fields; scripts ignore those they don't know.
 
