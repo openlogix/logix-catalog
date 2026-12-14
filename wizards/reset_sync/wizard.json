@@ -60,6 +60,6 @@
     "Registers start at their declared values: add a reset only when the design needs one.",
     "Use it, for example, to hold logic until a PLL locks, or for a restart button.",
     "Give each clock its own synchronizer, on that clock.",
-    "Save text as file (such as reset_sync.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

@@ -67,6 +67,6 @@
   "ai_hints": [
     "A read gives its word one clock cycle after the address, as block RAM does.",
     "The data file is read from the project folder, one word per line; write every word.",
-    "Save text as file (such as rom.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

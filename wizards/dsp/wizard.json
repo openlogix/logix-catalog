@@ -50,6 +50,6 @@
     "Write a * b in plain code for other uses: this Wizard is for a multiply in a DSP block.",
     "On iCE40 it places SB_MAC16 by hand (the build doesn't infer it); yosys does elsewhere.",
     "The product comes 2 cycles after A and B; a new multiply can start every cycle.",
-    "Save text as file (such as multiplier.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

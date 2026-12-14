@@ -60,6 +60,6 @@
     "Prefer the clock enable: logic stays on clk and does its work when enable is 1.",
     "The divided clock is made by logic: fine for a pin or slow logic, not for precise timing.",
     "For a faster clock, or exact frequencies, use the PLL Wizard instead.",
-    "Save text as file (such as clock_divider.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

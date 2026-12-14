@@ -89,6 +89,6 @@
   "ai_hints": [
     "Feed the samples to a PWM or a DAC, with a low-pass filter, to hear or see the sine.",
     "Another frequency needs only another STEP: the comment at the top gives the formula.",
-    "Save text as file (such as dds.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

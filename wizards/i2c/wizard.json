@@ -43,6 +43,6 @@
     "Check acked after each write: 0 means no chip answered (wrong address, no pull-ups).",
     "Read bytes with ack_read 1, the last with 0, then stop.",
     "SCL and SDA need pull-ups (a few kOhm), on the board or the FPGA pins' own.",
-    "Save text as file (such as i2c.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }
