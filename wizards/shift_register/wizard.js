@@ -1,10 +1,5 @@
 // ---------- Shared by every Wizard's script (each file stands alone) ----------
 
-var FAMILY_NAMES = {
-  ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
-  artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
-};
-
 // Generated lines are at most 80 characters, indentation included
 // (docs/wizards.md).
 var WIDTH = 80;
@@ -70,13 +65,6 @@ function comment(ind, parts) {
 }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
-
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
 
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
@@ -227,8 +215,7 @@ function run(params, context) {
       (msb ? ", so the first bit in is the top bit after " + w + " shifts." :
         ", so the first bit in is bit 0 after " + w + " shifts."),
     (params.load ? "load takes data_in all at once, to send it out bit by bit; " : "") +
-      "data shows every bit, to take bits in one by one and read them at once.",
-    fpgaLine(context)
+      "data shows every bit, to take bits in one by one and read them at once."
   ]);
   var p = [["input", "wire", 1, "clk", "The clock"]];
   if (params.enable) p.push(["input", "wire", 1, "shift", "1: shift this cycle"]);

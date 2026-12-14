@@ -1,10 +1,5 @@
 // ---------- Shared by every Wizard's script (each file stands alone) ----------
 
-var FAMILY_NAMES = {
-  ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
-  artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
-};
-
 // Generated lines are at most 80 characters, indentation included
 // (docs/wizards.md).
 var WIDTH = 80;
@@ -70,13 +65,6 @@ function comment(ind, parts) {
 }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
-
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
 
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
@@ -294,8 +282,7 @@ function run(params, context) {
     "Each bit lasts " + cycles + " clock cycles: " + fmt(real, 1) + " baud, " +
       fmt(errorPct, 2) + "% off.",
     "Frames are SLIP's (RFC 1055): a frame ends with byte 192 (END), and a 192 or a 219 (ESC) in its" +
-      " data is sent as 219 220 or 219 221. Empty frames are ignored.",
-    fpgaLine(context)
+      " data is sent as 219 220 or 219 221. Empty frames are ignored."
   ].concat(warnings.map(function (w) { return "Warning: " + w; }))));
   L.push("//");
   L.push("// A Python script for the computer that sends and receives frames:");

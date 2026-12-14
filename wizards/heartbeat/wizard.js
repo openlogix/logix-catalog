@@ -1,10 +1,5 @@
 // ---------- Shared by every Wizard's script (each file stands alone) ----------
 
-var FAMILY_NAMES = {
-  ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
-  artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
-};
-
 // Generated lines are at most 80 characters, indentation included
 // (docs/wizards.md).
 var WIDTH = 80;
@@ -70,13 +65,6 @@ function comment(ind, parts) {
 }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
-
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
 
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
@@ -244,8 +232,7 @@ function run(params, context) {
   var L = comment("", [
     "Heartbeat LED: " + (beat ? "two short flashes, like a heartbeat," : "a blink, on half the time,") +
       " " + fmt(actual, 3) + " times a second, from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
-    "While it beats, the design is loaded and its clock runs.",
-    fpgaLine(context)
+    "While it beats, the design is loaded and its clock runs."
   ]);
   L.push("module " + name + " (");
   L = L.concat(ports([

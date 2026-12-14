@@ -1,10 +1,5 @@
 // ---------- Shared by every Wizard's script (each file stands alone) ----------
 
-var FAMILY_NAMES = {
-  ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
-  artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
-};
-
 // Generated lines are at most 80 characters, indentation included
 // (docs/wizards.md).
 var WIDTH = 80;
@@ -70,13 +65,6 @@ function comment(ind, parts) {
 }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
-
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
 
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
@@ -315,10 +303,9 @@ function run(params, context) {
       ", " + baud + " baud, 8 data bits, no parity, 1 stop bit (8N1), from a " +
       fmt(params.clock_mhz, 6) + " MHz clock.",
     "Each bit lasts " + cycles + " clock cycles: " + fmt(real, 1) + " baud, " +
-      fmt(errorPct, 2) + "% off.",
+      fmt(errorPct, 2) + "% off."
   ].concat(txFifo || rxFifo ? ["A " + depth + "-byte FIFO holds the bytes " +
     (txFifo && rxFifo ? "to send and those received." : txFifo ? "to send." : "received.")] : [])
-    .concat([fpgaLine(context)])
     .concat(warnings.map(function (w) { return "Warning: " + w; }))));
 
   var p = [["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"]];
