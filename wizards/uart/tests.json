@@ -58,7 +58,7 @@
       "name": "Both with a 512-byte FIFO, on an ECP5 board's 25 MHz clock",
       "board": "icesugar-pro",
       "parameters": {"fifo": "depth512"},
-      "expect": {"results": {"cycles": 217}, "contains": ["mem[0:511]", "FPGA: LFE5U-25F"]}
+      "expect": {"results": {"cycles": 217}, "contains": ["mem[0:511]"]}
     },
     {
       "name": "Gowin",

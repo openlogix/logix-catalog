@@ -1,10 +1,5 @@
 // ---------- Shared by every Wizard's script (each file stands alone) ----------
 
-var FAMILY_NAMES = {
-  ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
-  artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
-};
-
 // Generated lines are at most 80 characters, indentation included
 // (docs/wizards.md).
 var WIDTH = 80;
@@ -70,13 +65,6 @@ function comment(ind, parts) {
 }
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
-
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
 
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
@@ -257,14 +245,12 @@ function run(params, context) {
     "Clock enable: " + port + " is 1 for one cycle of clk every " + divide + " cycles, " +
       freqText(actual) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
     "Logic that should run at " + freqText(actual) + " stays on clk and does its work in the " +
-      "cycles where " + port + " is 1: if (enable) ...",
-    fpgaLine(context)
+      "cycles where " + port + " is 1: if (enable) ..."
   ] : [
     "Clock divider: clk_out is clk divided by " + divide + ", " + freqText(actual) + " from a " +
       fmt(params.clock_mhz, 6) + " MHz clock.",
     "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
-      "use it for a slow clock or to drive a pin, not where its timing must match clk's.",
-    fpgaLine(context)
+      "use it for a slow clock or to drive a pin, not where its timing must match clk's."
   ]);
   L.push("module " + name + " (");
   L = L.concat(ports([
