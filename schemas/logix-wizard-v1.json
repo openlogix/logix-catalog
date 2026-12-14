@@ -230,7 +230,7 @@
               "type": "string"
             }
           },
-          "description": "When it's in the form: each key names a choice parameter listed before it, with the values it's shown for (such as {\"code\": [\"snippet\"]}). Hosts hide it otherwise, and Logix Engine leaves its value out of what the script gets and of the code's marks."
+          "description": "When it's in the form: each key names a choice parameter listed before it, with the values it's shown for (such as {\"simulation\": [\"exact\"]}). Hosts hide it otherwise, and Logix Engine leaves its value out of what the script gets and of the code's marks."
         }
       },
       "required": [

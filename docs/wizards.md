@@ -36,7 +36,7 @@ The PLL Wizard's, shortened:
   "group": "clocks",
   "api": 1,
   "context": 1,
-  "version": 1,
+  "version": 2,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -44,13 +44,14 @@ The PLL Wizard's, shortened:
     {"id": "output_mhz", "label": "Output", "type": "number", "unit": "MHz", "default": 48},
     {"id": "output_net", "label": "Output net", "type": "net", "default": "clk_pll"},
     {
-      "id": "code",
-      "label": "Code style",
+      "id": "simulation",
+      "label": "In simulation",
       "type": "choice",
-      "default": "snippet",
+      "default": "bypass",
       "choices": [
-        {"value": "snippet", "label": "Direct instantiation"},
-        {"value": "module", "label": "Wrapper module"}
+        {"value": "bypass", "label": "Pass the input clock through"},
+        {"value": "exact", "label": "Make the exact clock"},
+        {"value": "none", "label": "Nothing"}
       ]
     }
   ]
@@ -87,7 +88,7 @@ the script treats a missing value as its default.
 
 A parameter that only some values of a choice need has `shown_when`:
 each key names a choice parameter listed before it, with the values it's
-shown for, such as `{"code": ["snippet"]}`. Hosts hide the parameter
+shown for, such as `{"simulation": ["exact"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
 
@@ -112,7 +113,7 @@ written as advice to weigh. The PLL Wizard's:
   "Prefer it to a hand-written PLL cell: it keeps within the FPGA's divider and VCO limits.",
   "The output is the nearest frequency the PLL can make: results give it and its error.",
   "Clock the logic with the output net; pll_locked goes high once that clock is stable.",
-  "Wrapper module: save text as the file it names, and paste instantiation where it's used.",
+  "Save text as its file, pll.v, and paste instantiation into the module that uses the clock.",
   "Simulation bypass, the default, runs tests at the input clock; exact, at the output's."
 ]
 ```
@@ -245,8 +246,8 @@ code after the values, so a client can tell code changed by hand and warn
 before replacing it. Logix Engine's tool API (`find_wizard_code`) owns
 the format.
 
-A Wizard's `version` goes up by one when a parameter is renamed or its
-values change meaning, never for a new parameter (code made before it
+A Wizard's `version` goes up by one when a parameter is renamed or
+dropped or its values change meaning, never for a new parameter (code made before it
 gets its default). An ID is never reused for another Wizard.
 
 ## Tests
