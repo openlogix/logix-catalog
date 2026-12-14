@@ -279,13 +279,13 @@ class Catalog(unittest.TestCase):
         w["script"] = "other.js"
         index = {p["id"]: i for i, p in enumerate(w["parameters"])}
         w["parameters"][index["input_mhz"]].update(default=2000)
-        w["parameters"][index["input_net"]].update(default="2clk")
+        w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
+        w["parameters"][index["module_name"]].update(default="2clk")
         w["parameters"][index["simulation"]].update(default="later")
         w["families"] = ["ice40", "ecp5"]
         w["parameters"][index["pll_cell"]].update(families=["ice40", "gw1n"])
-        w["parameters"][index["output_net"]].update(shown_when={"simulation": ["bypass"]})
-        w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
-        bad = sorted([index["input_mhz"], index["input_net"], index["simulation"], index["pll_cell"], index["output_net"],
+        w["parameters"][index["output_mhz"]].update(shown_when={"simulation": ["bypass"]})
+        bad = sorted([index["input_mhz"], index["module_name"], index["simulation"], index["pll_cell"], index["output_mhz"],
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
             "group", "script", *[f"parameters/{i}" for i in bad]])

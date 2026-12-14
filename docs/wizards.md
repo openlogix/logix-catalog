@@ -36,13 +36,12 @@ The PLL Wizard's, shortened:
   "group": "clocks",
   "api": 1,
   "context": 1,
-  "version": 2,
+  "version": 4,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
   "parameters": [
     {"id": "output_mhz", "label": "Output", "type": "number", "unit": "MHz", "default": 48},
-    {"id": "output_net", "label": "Output net", "type": "net", "default": "clk_pll"},
     {
       "id": "simulation",
       "label": "In simulation",
@@ -76,7 +75,7 @@ A parameter has an `id` (its key in the parameters the script gets), a
 `label`, a `type`, a `default` and, optionally, a `help` line. Types:
 
 - `number`, with an optional `unit`, `min` and `max`;
-- `net`, a Verilog name, such as a clock's net;
+- `net`, a Verilog name, such as the module's name;
 - `choice`, one of its `choices`, each a `value`, a `label` and an
   optional `help`; the value, what the code's marks hold, is the label
   itself where the label is a short name, such as a cell's
@@ -114,7 +113,7 @@ written as advice to weigh. The PLL Wizard's:
 "ai_hints": [
   "Prefer it to a hand-written PLL cell: it keeps within the FPGA's divider and VCO limits.",
   "The output is the nearest frequency the PLL can make: results give it and its error.",
-  "Clock the logic with the output net; <module_name>_locked, in step with it, can reset it.",
+  "Clock the logic with <module_name>_clk_out; <module_name>_locked can reset it.",
   "Save text as file (such as pll.v); paste instantiation where the clock is used.",
   "For a second PLL in a project, give it another module_name, such as pll_video.",
   "Simulation bypass, the default, runs tests at the input clock; exact, at the output's."
@@ -158,9 +157,19 @@ they go (Logix IDE copies the text, or adds the file to the project).
 Text and messages are for people, in plain words. Generated code follows
 Open Logix's rules for HDL code: every register starts at 0, no reset
 unless the design needs one, and no x in a simulation.
+A module's clock is `clk` (`write_clk` and `read_clk` with two), and a
+module that holds state a design may need to clear, such as a FIFO's
+words or a bus transfer in progress, has a `reset` input, active high and
+synchronous (one per clock domain, such as `write_reset`), always there,
+not a parameter; what reset leaves as it was (a memory, the last data
+read) is in an `always` block of its own. The instantiation connects
+`clk` to `clk`, and every other port to a wire named `<module>_<port>`,
+declared above it; a reset's wire is tied to 0, with a comment.
+The form asks for no net names: people rename the wires where they paste
+the code.
 Its lines are at most 80 characters, indentation included: a long
 comment is broken where it reads well, not left for an editor to wrap
-(the tests check it). Only a long name given in the form, such as a net's,
+(the tests check it). Only a long name given in the form, such as a module's,
 may push a line of code past it. Comments say what the code doesn't
 show: never a cell's name, its parameters' values or which ports are
 unused. Numbers are written in decimal (`7'd63`); binary or hex only for
@@ -209,7 +218,7 @@ which `$schema` names:
   takes its input from its own pin) when the board's clock (the one the
   form starts with) is on a pin whose function has `PLL_PAD`, and on
   `SB_PLL40_CORE` (from the clock network) otherwise: each builds only for
-  its kind of pin. It follows the board's wiring, never the input net's
+  its kind of pin. It follows the board's wiring, never the input's
   name, and people can choose the other one, for a design whose clock
   comes in another way.
 
