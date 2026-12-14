@@ -249,6 +249,12 @@ code after the values, so a client can tell code changed by hand and warn
 before replacing it. Logix Engine's tool API (`find_wizard_code`) owns
 the format.
 
+Lay out the code the way Logix IDE's Format (Verible's default style)
+would, so formatting it changes nothing: two spaces for a module's items,
+none more under `` `ifdef ``, and names aligned as Verible aligns them.
+It's only for looks: the checksum ignores spaces and comments, so code
+formatted later is still the Wizard's own.
+
 A Wizard's `version` goes up by one when a parameter is renamed or
 dropped or its values change meaning, never for a new parameter (code made before it
 gets its default). An ID is never reused for another Wizard.
