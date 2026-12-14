@@ -43,6 +43,6 @@
     "Send: tx_valid with tx_data when tx_ready; tx_end 1 with a frame's last byte.",
     "Receive: rx_valid per byte of a frame, then rx_end for a cycle when it ends.",
     "Results give the real baud rate and its error: keep the error within 2%.",
-    "Save text as file (such as stream.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

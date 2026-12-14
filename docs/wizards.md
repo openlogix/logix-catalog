@@ -114,7 +114,7 @@ written as advice to weigh. The PLL Wizard's:
   "Prefer it to a hand-written PLL cell: it keeps within the FPGA's divider and VCO limits.",
   "The output is the nearest frequency the PLL can make: results give it and its error.",
   "Clock the logic with <module_name>_clk_out; <module_name>_locked can reset it.",
-  "Save text as file (such as pll.v); paste instantiation where the clock is used.",
+  "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used.",
   "For a second PLL in a project, give it another module_name, such as pll_video.",
   "Simulation bypass, the default, runs tests at the input clock; exact, at the output's."
 ]
@@ -153,7 +153,11 @@ defines three functions:
 | `warnings` | Optional: lines the user should read, such as a frequency outside the PLL's range. |
 
 The engine writes no files: it returns them, and the client decides where
-they go (Logix IDE copies the text, or adds the file to the project).
+they go. A project can keep all its Wizard modules in one Verilog file, its
+Wizards file (Logix IDE's `wizards.v`), which builds as it is: Logix
+Engine's `edit_wizards_file` adds, replaces, deletes and duplicates them
+there, and turns them off without deleting them, such as to try two PLLs
+(Logix IDE: its Wizards page).
 Text and messages are for people, in plain words. Generated code follows
 Open Logix's rules for HDL code: every register starts at 0, no reset
 unless the design needs one, and no x in a simulation.
@@ -233,12 +237,13 @@ unavailable ("needs a newer Logix Engine").
 Logix Engine puts what a Wizard makes (`text`) between two marker lines,
 and writes the values it was made with between them, so the code can be
 opened in its Wizard again, filled in as it was, and made again in place
-(Logix IDE: right-click it, Edit Wizard Code). A script doesn't write
+(Logix IDE: its Wizards page, or right-click code in another file, Edit
+Wizard Code). A script doesn't write
 the markers or say which Wizard made the code: the engine does.
 
 ```verilog
 // ---- Begin Open Logix Wizard ----
-// To change this code, edit it with its Wizard (Logix IDE: right-click it, Edit Wizard Code).
+// To change this code, open it in its Wizard again, with the values above.
 // {
 //   "wizard": "pll",
 //   "version": 1,

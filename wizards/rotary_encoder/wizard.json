@@ -54,6 +54,6 @@
     "For mechanical or optical quadrature encoders; no debounce is needed on A and B.",
     "Mechanical encoders need pull-ups on A and B: on the module, or the FPGA's own.",
     "An encoder's push button is a plain button: use the Button Debounce Wizard for it.",
-    "Save text as file (such as rotary_encoder.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

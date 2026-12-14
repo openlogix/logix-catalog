@@ -61,6 +61,6 @@
   ],
   "ai_hints": [
     "For an LED in a vector of LEDs, assign <module_name>_led to one bit.",
-    "Save text as file (such as heartbeat.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

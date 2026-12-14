@@ -55,6 +55,6 @@
   "ai_hints": [
     "Give color from index, such as a RAM or ROM read: a few cycles of delay are fine.",
     "WS2812 LEDs run on 5 V; a 3.3 V data line often works, a level shifter always does.",
-    "Save text as file (such as ws2812.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

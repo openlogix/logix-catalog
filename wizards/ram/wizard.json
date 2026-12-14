@@ -103,6 +103,6 @@
     "A read gives its word one clock cycle after the address, as block RAM does.",
     "A start file is read from the project folder, one word per line; missing words start as x.",
     "Warns when it won't fit in the FPGA's block RAM (iCE40 UltraPlus SPRAM isn't counted).",
-    "Save text as file (such as ram.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

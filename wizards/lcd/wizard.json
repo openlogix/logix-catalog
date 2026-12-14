@@ -47,6 +47,6 @@
     "Wire the LCD's RW to ground; D0 to D3 stay unconnected.",
     "Give the character from position, such as a ROM of the text or logic that shows numbers.",
     "Most such LCDs run on 5 V but read 3.3 V inputs; check the module's data sheet.",
-    "Save text as file (such as lcd.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

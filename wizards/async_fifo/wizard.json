@@ -42,6 +42,6 @@
     "Each side uses its own clock's ports: write, write_data and full; read, read_data, empty.",
     "Positions cross in Gray code through two flip-flops: safe at any clock ratio.",
     "full and empty clear a few cycles late, never early; for one clock use the FIFO Wizard.",
-    "Save text as file (such as async_fifo.v); paste instantiation where it's used."
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }
