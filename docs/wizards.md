@@ -243,7 +243,7 @@ the markers or say which Wizard made the code: the engine does.
 
 ```verilog
 // ---- Begin Open Logix Wizard ----
-// To change this code, open it in its Wizard again, with the values above.
+// To change this code, open it in its Wizard again, with the values below.
 // {
 //   "wizard": "pll",
 //   "version": 1,
