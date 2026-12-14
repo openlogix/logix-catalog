@@ -1,6 +1,12 @@
 {
   "tests": [
     {
+      "name": "An exact simulation clock, its half period to the picosecond",
+      "board": "icesugar-1-5",
+      "parameters": {"output_mhz": 24, "simulation": "exact"},
+      "expect": {"results": {"output_mhz": 24}, "contains": ["#20.833ns;"], "lacks": ["#20.8333"]}
+    },
+    {
       "name": "iCE40, the clock on the PLL's own pin, as icepll",
       "board": "icesugar-1-5",
       "fpga_pins": [{"pin": "35", "function": "GBIN/PLL_PAD"}],
