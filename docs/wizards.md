@@ -40,7 +40,7 @@ The PLL Wizard's, shortened:
   "requires": ["clock"],
   "script": "wizard.js",
   "parameters": [
-    {"id": "output_mhz", "label": "Target clock", "type": "number", "unit": "MHz", "default": 48},
+    {"id": "output_mhz", "label": "Output", "type": "number", "unit": "MHz", "default": 48},
     {"id": "output_net", "label": "Output net", "type": "net", "default": "clk_pll"},
     {
       "id": "code",
