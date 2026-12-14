@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Runs every Wizard's tests (wizards/<id>/tests.json) in Node, the way
 // Logix Engine runs Wizards (docs/wizards.md): the script alone in a
-// fresh sandbox, with the context the engine gives it, built here from the
-// catalog's files.
+// fresh sandbox, with the Wizard context the engine gives it, built here
+// from the catalog's files (the fields that come from them; Logix Engine's
+// own test runs these tests again with the context it builds itself).
 //
 //     node tools/test_wizards.mjs            run all tests, exit 1 on a failure
 //     node tools/test_wizards.mjs --print    also print each test's output
 //
-// A test names a board, or an FPGA and its clocks, the parameters it sets
+// A test names a board, and may give the FPGA pins the engine reads from
+// the FPGA's database (fpga_pins), another FPGA in place of the board's
+// (fpga) and other resources (resources); then the parameters it sets
 // (the rest come from wizard.json and the script's defaults(), as in the
 // engine), and what it expects: results, text the output contains or
 // lacks, an error, or the Wizard unavailable.
@@ -30,26 +33,24 @@ for (const f of fs.readdirSync(path.join(ROOT, "fpgas")).filter((n) => n.endsWit
   }
 }
 
-// The context the engine gives a Wizard's script.
+// The Wizard context the engine gives a Wizard's script
+// (https://www.openlogix.org/schemas/logix-wizard-context-v1.json).
 function context(test) {
-  let board = null;
-  if (test.board) board = read(`boards/${test.board}.json`);
-  const fpga = fpgas[test.fpga || board.fpga_id];
-  if (!fpga) throw new Error(`unknown FPGA ${test.fpga || board.fpga_id}`);
-  const fields = { id: fpga.id, part_number: fpga.part_number };
-  for (const k of ["nextpnr_device", "packer_device"]) if (fpga[k]) fields[k] = fpga[k];
-  let clocks = [];
-  if (board) {
-    clocks = Object.entries(board.resources)
-      .filter(([, r]) => r.type === "clock")
-      .map(([name, r]) => ({ name, pin: r.pin, mhz: r.mhz }));
-  }
-  // A test may add facts the engine works out itself, such as pll_pad.
-  if (test.clocks) clocks = test.clocks;
+  const board = read(`boards/${test.board}.json`);
+  const fpgaId = test.fpga || board.fpga_id;
+  const fpga = fpgas[fpgaId];
+  if (!fpga) throw new Error(`unknown FPGA ${fpgaId}`);
   return {
-    family: fpga.family,
-    fpga: fields,
-    board: board ? { id: test.board, name: board.name, clocks } : { id: "", name: "", clocks },
+    $schema: "https://www.openlogix.org/schemas/logix-wizard-context-v1.json",
+    board: {
+      id: test.board,
+      name: board.name,
+      fpga_id: fpgaId,
+      variant: {},
+      resources: test.resources || board.resources,
+    },
+    fpga,
+    fpga_pins: test.fpga_pins || [],
   };
 }
 
@@ -99,17 +100,17 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       fail(where, `unavailable: ${why}`);
       continue;
     }
-    if (!wizard.families.includes(ctx.family)) {
-      fail(where, `the Wizard doesn't list the ${ctx.family} family`);
+    if (!wizard.families.includes(ctx.fpga.family)) {
+      fail(where, `the Wizard doesn't list the ${ctx.fpga.family} family`);
     }
     // As the engine: a parameter for some families only is left out on the others.
     const params = {};
-    const forFamily = wizard.parameters.filter((p) => !p.families || p.families.includes(ctx.family));
+    const forFamily = wizard.parameters.filter((p) => !p.families || p.families.includes(ctx.fpga.family));
     for (const p of forFamily) params[p.id] = p.default;
     const better = io(js.defaults(io(ctx)));
     for (const p of forFamily) if (p.id in better) params[p.id] = better[p.id];
     for (const id of Object.keys(test.parameters || {})) {
-      if (!forFamily.some((p) => p.id === id)) fail(where, `the parameter ${id} isn't for the ${ctx.family} family`);
+      if (!forFamily.some((p) => p.id === id)) fail(where, `the parameter ${id} isn't for the ${ctx.fpga.family} family`);
     }
     Object.assign(params, test.parameters);
     // As the engine: a parameter its shown_when hides is left out.

@@ -35,6 +35,7 @@ The PLL Wizard's, shortened:
   "description": "Makes a clock of the frequency you want from the board's clock, with the FPGA's PLL (phase-locked loop).",
   "group": "clocks",
   "api": 1,
+  "context": 1,
   "version": 1,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
@@ -62,6 +63,7 @@ The PLL Wizard's, shortened:
 | `description` | One plain sentence saying what it makes: hover text, and the first line of its form. |
 | `group` | Its group, one of `wizards/groups.json`'s. |
 | `api` | The script API it's written for: `1`. |
+| `context` | The Wizard context version its script needs (below): `1`, the default. |
 | `version` | The version of its parameters, `1` at first (below). |
 | `families` | The FPGA families it works on (`fpgas/<family>.json`'s names). |
 | `requires` | Optional: the resource types the board must have, such as `clock`. |
@@ -140,32 +142,53 @@ Code that differs between a build and a simulation uses
 `` `ifdef SYNTHESIZE ``, which Logix Engine defines in builds (and in lint,
 unless asked not to) and never in testbenches.
 
-`context` tells the script about the board:
+`context`, the **Wizard context**, tells the script about the board. It
+is the same for every Wizard (the values people chose come separately,
+as `parameters`), one JSON object whose schema Logix Engine owns,
+[logix-wizard-context-v1.json](https://www.openlogix.org/schemas/logix-wizard-context-v1.json),
+which `$schema` names:
 
 ```json
 {
-  "family": "ice40",
-  "fpga": {"id": "ice40up5k-sg48", "part_number": "iCE40UP5K-SG48", "nextpnr_device": "up5k"},
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-context-v1.json",
   "board": {
     "id": "icesugar-1-5",
     "name": "iCESugar v1.5",
-    "clocks": [{"name": "clk", "pin": "35", "mhz": 12, "pll_pad": true}]
-  }
+    "fpga_id": "ice40up5k-sg48",
+    "variant": {},
+    "resources": {"clk": {"type": "clock", "pin": "35", "mhz": 12}, "...": {}}
+  },
+  "fpga": {
+    "id": "ice40up5k-sg48", "family": "ice40", "toolchain": "ice40",
+    "part_number": "iCE40UP5K-SG48", "nextpnr_device": "up5k", "...": "..."
+  },
+  "fpga_pins": [{"pin": "35", "function": "GBIN/PLL_PAD"}, {"pin": "2"}, "..."]
 }
 ```
 
-`fpga` has the FPGA's `id` and `part_number`, and its `nextpnr_device`
-and `packer_device` where its family has them. `board.clocks` lists the
-board's clock resources, with `pll_pad: true` on a clock wired to the pin
-the iCE40's PLL takes its input from, which the engine works out. The PLL
-Wizard's `defaults()` uses it to start its PLL type on `SB_PLL40_PAD`
-(the PLL takes its input from its own pin) when the board's clock (the
-one the form starts with) is wired there, and on `SB_PLL40_CORE` (from
-the clock network) otherwise: each builds only for its kind of pin. It
-follows the board's wiring, never the input net's name, and people can
-choose the other one, for a design whose clock comes in another way. For a
-custom board or a bare FPGA, `board` may have an empty `id` and `name`.
-Later API versions may add fields; scripts ignore those they don't know.
+- `board`: the board the Wizard runs for, a catalog board or a custom one
+  (then with `"custom": true`), as its board file has it, in the variant
+  chosen: its `id`, `name`, `fpga_id`, `variant`, `requires`, `resources`
+  (by name, in the board's order) and `ai_hints`.
+- `fpga`: its FPGA's entry from `fpgas/`, with its `id`, its `family`,
+  the `toolchain` Logix Engine builds it with and its `label`.
+- `fpga_pins`: the FPGA's package pins, as Logix Engine's `get_fpga_pins`
+  gives them, from the FPGA's database: each pin's name and, when the
+  database says, its `function` (for iCE40, `GBIN` for a global buffer
+  input and `PLL_PAD` for the PLL's input pin, joined by `/`). The PLL
+  Wizard's `defaults()` starts its PLL type on `SB_PLL40_PAD` (the PLL
+  takes its input from its own pin) when the board's clock (the one the
+  form starts with) is on a pin whose function has `PLL_PAD`, and on
+  `SB_PLL40_CORE` (from the clock network) otherwise: each builds only for
+  its kind of pin. It follows the board's wiring, never the input net's
+  name, and people can choose the other one, for a design whose clock
+  comes in another way.
+
+Version 1 only gains fields, so scripts ignore those they don't know, and
+treat a field added after version 1's first release as optional. A change
+that would break scripts gets version 2: a Wizard says the version it
+needs in `context`, and an engine that doesn't give it shows the Wizard
+unavailable ("needs a newer Logix Engine").
 
 ## Editing a Wizard's code again
 
@@ -207,8 +230,10 @@ gets its default). An ID is never reused for another Wizard.
 
 Every script has tests in `tests.json`, which `tools/test_wizards.mjs`
 runs in Node.js the way the engine runs the script (`scripts/test.sh` and
-CI run it). A test names a board (or an FPGA and its clocks), the
-parameters it sets, and what it expects: results (and which are
+CI run it). A test names a board, and may give the FPGA pins
+(`fpga_pins`, since the test doesn't read the FPGA's database), another
+FPGA (`fpga`, its ID) and other resources (`resources`) in place of the
+board's; then the parameters it sets, and what it expects: results (and which are
 emphasized), text the output contains or lacks, the file name, an error or the
 reason it's unavailable. The
 PLL Wizard's tests check every family's settings against the tools that
