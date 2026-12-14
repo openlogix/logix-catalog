@@ -150,7 +150,7 @@ What goes in them:
 - **Advice, not orders:** hints are written as facts and suggestions to weigh, never as instructions to an agent.
 - **A list of lines:** each a non-empty single line of at most 90 characters, so it fits on one line of the file, and the list is never empty; with nothing to say, the field is left out.
 - **Last:** always the last field of its board or resource, so it reads as a note on what's above it. `tools/check.py --fix` moves it there.
-- Only on boards and resources: variants are about programming, requirements have `why` and `text`, and the FPGA files hold facts, not hints.
+- Only on boards and resources, and on Wizards (their own rules are in [Wizards](wizards.md#ai-hints)): variants are about programming, requirements have `why` and `text`, and the FPGA files hold facts, not hints.
 
 ## Overlap
 

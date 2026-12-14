@@ -69,6 +69,7 @@ The PLL Wizard's, shortened:
 | `requires` | Optional: the resource types the board must have, such as `clock`. |
 | `script` or `file` | Its script, or a fixed module's Verilog file: exactly one. |
 | `parameters` | What the user chooses, in the form's order (only with a script). |
+| `ai_hints` | Optional: hints for AI agents using the Wizard (below). Always the last field. |
 
 A parameter has an `id` (its key in the parameters the script gets), a
 `label`, a `type`, a `default` and, optionally, a `help` line. Types:
@@ -93,6 +94,28 @@ and of the code's marks, so the script uses a value of its own.
 The engine offers a Wizard as unavailable, with a reason the client
 shows, when the board's FPGA isn't in `families` or the board lacks a
 `requires` type. It checks both without running the script.
+
+### AI hints
+
+A Wizard may end with `ai_hints`, as boards do ([AI hints](model.md#ai-hints)):
+short lines, at most 90 characters each, mainly for AI agents that use
+the Wizard while they write a design. Logix Engine's `get_wizards` gives
+them unchanged. Unlike a board's, a Wizard's hints may say how to use it
+and its code, since that's what an agent needs from it: when to choose it
+over writing the code by hand, what its results mean, how its code fits
+into a design (its nets, files and simulation), and its limits. Still
+only what the fields, their `help` lines and the tool docs don't say, and
+written as advice to weigh. The PLL Wizard's:
+
+```json
+"ai_hints": [
+  "Prefer it to a hand-written PLL cell: it keeps within the FPGA's divider and VCO limits.",
+  "The output is the nearest frequency the PLL can make: results give it and its error.",
+  "Clock the logic with the output net; pll_locked goes high once that clock is stable.",
+  "Wrapper module: save text as the file it names, and paste instantiation where it's used.",
+  "Simulation bypass, the default, runs tests at the input clock; exact, at the output's."
+]
+```
 
 ## Groups
 
