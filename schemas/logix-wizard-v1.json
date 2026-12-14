@@ -183,6 +183,37 @@
           "type": "string",
           "minLength": 1,
           "description": "A short help line."
+        },
+        "families": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ice40",
+              "ecp5",
+              "gw1n",
+              "gw2a",
+              "gw5a",
+              "artix7",
+              "spartan7",
+              "zynq7000"
+            ]
+          },
+          "description": "The FPGA families it's for, when not all of the Wizard's: on the others, Logix Engine leaves it out of the form and the script doesn't get it."
+        },
+        "shown_when": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "When it's in the form: each key names a choice parameter listed before it, with the values it's shown for (such as {\"code\": [\"snippet\"]}). Hosts hide it otherwise, and Logix Engine leaves its value out of what the script gets and of the code's marks."
         }
       },
       "required": [

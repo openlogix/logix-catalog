@@ -119,7 +119,7 @@ def wizard_schemas():
 def wizard_problems(wizard, folder, groups):
     """The rules wizard.json's schema can't express, as (where, what): a
     known group, its files in its folder, its tests (a script's), and
-    parameters whose ids, defaults and choices fit."""
+    parameters whose ids, defaults, choices, families and shown_when fit."""
     out = []
     if wizard["group"] not in groups:
         out.append(("group", f"Unknown group {wizard['group']!r}: wizards/groups.json lists the groups."))
@@ -134,6 +134,18 @@ def wizard_problems(wizard, folder, groups):
         if p["id"] in seen:
             out.append((where, f"Two parameters named {p['id']!r}."))
         seen.add(p["id"])
+        for f in p.get("families", []):
+            if f not in wizard["families"]:
+                out.append((where, f"The {f} family isn't one of the Wizard's families."))
+        earlier = {q["id"]: q for q in wizard["parameters"][:i]}
+        for key, values in p.get("shown_when", {}).items():
+            q = earlier.get(key)
+            if not q or q["type"] != "choice":
+                out.append((where, f"shown_when names {key!r}, which isn't a choice parameter listed before it."))
+                continue
+            for v in values:
+                if v not in [c["value"] for c in q["choices"]]:
+                    out.append((where, f"shown_when gives {v!r}, which isn't one of {key}'s choices."))
         if p["type"] == "number":
             if "min" in p and "max" in p and p["min"] > p["max"]:
                 out.append((where, "min is more than max."))

@@ -266,6 +266,7 @@ class Catalog(unittest.TestCase):
             lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "choice", "default": "a"}),
             lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "net", "default": "a", "unit": "MHz"}),
             lambda w: w["parameters"].append({"id": "X", "label": "X", "type": "net", "default": "a"}),
+            lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "net", "default": "a", "shown_when": {"code": []}}),
         ]:
             w = copy.deepcopy(good)
             change(w)
@@ -280,8 +281,12 @@ class Catalog(unittest.TestCase):
         w["parameters"][index["input_mhz"]].update(default=2000)
         w["parameters"][index["input_net"]].update(default="2clk")
         w["parameters"][index["code"]].update(default="later")
+        w["families"] = ["ice40", "ecp5"]
+        w["parameters"][index["pll_input"]].update(families=["ice40", "gw1n"])
+        w["parameters"][index["output_net"]].update(shown_when={"simulation": ["bypass"]})
         w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
-        bad = sorted([index["input_mhz"], index["input_net"], index["code"], len(w["parameters"]) - 1])
+        bad = sorted([index["input_mhz"], index["input_net"], index["code"], index["pll_input"], index["output_net"],
+                      len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
             "group", "script", *[f"parameters/{i}" for i in bad]])
         # The groups.

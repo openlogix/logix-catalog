@@ -102,9 +102,21 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     if (!wizard.families.includes(ctx.family)) {
       fail(where, `the Wizard doesn't list the ${ctx.family} family`);
     }
+    // As the engine: a parameter for some families only is left out on the others.
     const params = {};
-    for (const p of wizard.parameters) params[p.id] = p.default;
-    Object.assign(params, io(js.defaults(io(ctx))), test.parameters);
+    const forFamily = wizard.parameters.filter((p) => !p.families || p.families.includes(ctx.family));
+    for (const p of forFamily) params[p.id] = p.default;
+    const better = io(js.defaults(io(ctx)));
+    for (const p of forFamily) if (p.id in better) params[p.id] = better[p.id];
+    for (const id of Object.keys(test.parameters || {})) {
+      if (!forFamily.some((p) => p.id === id)) fail(where, `the parameter ${id} isn't for the ${ctx.family} family`);
+    }
+    Object.assign(params, test.parameters);
+    // As the engine: a parameter its shown_when hides is left out.
+    for (const p of forFamily) {
+      const shown = Object.entries(p.shown_when || {}).every(([k, vs]) => vs.includes(params[k]));
+      if (!shown) delete params[p.id];
+    }
     const out = io(js.run(params, io(ctx)));
     if (PRINT) console.log(`== ${where}\n${JSON.stringify({ ...out, text: undefined, instantiation: undefined })}\n${out.text || ""}${out.instantiation ? "\n-- instantiation\n" + out.instantiation : ""}`);
     if (test.expect.error !== undefined) {
@@ -126,6 +138,10 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       if (got !== test.expect.emphasized.join(",")) fail(where, `emphasized results are [${got}], expected [${test.expect.emphasized}]`);
     }
     const all = (out.text || "") + (out.instantiation || "");
+    // Generated lines are at most 80 characters (docs/wizards.md).
+    for (const line of all.split("\n")) {
+      if (line.length > 80) fail(where, `a line is longer than 80 characters: ${line}`);
+    }
     for (const s of test.expect.contains || []) {
       if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);
     }

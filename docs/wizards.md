@@ -77,6 +77,18 @@ A parameter has an `id` (its key in the parameters the script gets), a
   optional `help`;
 - `text`, any line of text; `boolean`, on or off.
 
+A parameter that only some of the Wizard's families need, such as the
+iCE40 PLL's input, has a `families` list. On a board of another family,
+the engine leaves it out of the form and the script doesn't get it, so
+the script treats a missing value as its default.
+
+A parameter that only some values of a choice need has `shown_when`:
+each key names a choice parameter listed before it, with the values it's
+shown for. The PLL Wizard's nets have `{"code": ["snippet"]}`, since a
+wrapper module's ports have their own names. Hosts hide the parameter
+otherwise, and the engine leaves its value out of what the script gets
+and of the code's marks, so the script uses a value of its own.
+
 The engine offers a Wizard as unavailable, with a reason the client
 shows, when the board's FPGA isn't in `families` or the board lacks a
 `requires` type. It checks both without running the script.
@@ -118,6 +130,13 @@ they go (Logix IDE copies the text, or adds the file to the project).
 Text and messages are for people, in plain words. Generated code follows
 Open Logix's rules for HDL code: every register starts at 0, no reset
 unless the design needs one, and no x in a simulation.
+Its lines are at most 80 characters, indentation included: a long
+comment is broken where it reads well, not left for an editor to wrap
+(the tests check it). Only a long name given in the form, such as a net's,
+may push a line of code past it. Comments say what the code doesn't
+show: never a cell's name, its parameters' values or which ports are
+unused. Numbers are written in decimal (`7'd63`); binary or hex only for
+a bit pattern.
 Code that differs between a build and a simulation uses
 `` `ifdef SYNTHESIZE ``, which Logix Engine defines in builds (and in lint,
 unless asked not to) and never in testbenches.
@@ -139,7 +158,14 @@ unless asked not to) and never in testbenches.
 `fpga` has the FPGA's `id` and `part_number`, and its `nextpnr_device`
 and `packer_device` where its family has them. `board.clocks` lists the
 board's clock resources, with `pll_pad: true` on a clock wired to the pin
-the iCE40's PLL takes its input from, which the engine works out. For a
+the iCE40's PLL takes its input from, which the engine works out. The PLL
+Wizard's PLL input, Automatic, uses it to choose between the PLL's own
+pin (`SB_PLL40_PAD`) and the clock network (`SB_PLL40_CORE`): each builds
+only for its kind of pin. Automatic follows where the board's clock (the
+one the form starts with) is wired, never the input net's name, and the
+results and a comment line in the code say which it chose and why. Its
+other choices set one or the other, for a design whose clock comes in
+another way. For a
 custom board or a bare FPGA, `board` may have an empty `id` and `name`.
 Later API versions may add fields; scripts ignore those they don't know.
 

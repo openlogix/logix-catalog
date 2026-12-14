@@ -58,16 +58,22 @@ function inputRange(context) {
   return lim.cell === "PLLA" ? { min: lim.pfdMin, max: lim.pfdMax * 64 } : { min: 3, max: lim.pfdMax };
 }
 
-// The form's starting values, from the board's first clock the PLL takes
-// (the Arty S7's first clock, 12 MHz, is too slow for its PLL), or its
-// first clock.
-function defaults(context) {
+// The board's clock for the PLL: its first clock the PLL takes (the Arty
+// S7's first clock, 12 MHz, is too slow for its PLL), or its first clock;
+// null for a board without one.
+function boardClock(context) {
   var range = inputRange(context);
   var clocks = context.board.clocks;
-  var clock = clocks[0];
+  var clock = clocks[0] || null;
   for (var i = clocks.length - 1; i >= 0; i--) {
     if (range && clocks[i].mhz >= range.min && clocks[i].mhz <= range.max) clock = clocks[i];
   }
+  return clock;
+}
+
+// The form's starting values, from the board's clock.
+function defaults(context) {
+  var clock = boardClock(context);
   return {
     input_mhz: clock ? clock.mhz : 12,
     input_net: clock ? clock.name : "clk"
@@ -83,13 +89,32 @@ function fmt(x, digits) {
   return s;
 }
 
-function bits(value, width) {
-  var s = value.toString(2);
-  while (s.length < width) s = "0" + s;
-  return width + "'b" + s;
-}
+// A number, sized and in decimal: a divider is a number, not a bit pattern.
+function dec(value, width) { return width + "'d" + value; }
 
 function str(s) { return '"' + s + '"'; }
+
+// Generated lines are at most 80 characters, indentation included
+// (docs/wizards.md).
+var WIDTH = 80;
+
+// Comment lines at `ind`: each of `parts` starts a line, and one too long
+// (a long net or board name) wraps at a space.
+function comment(ind, parts) {
+  var lines = [];
+  parts.forEach(function (part) {
+    var line = ind + "//";
+    part.split(" ").forEach(function (word) {
+      if (line.length > ind.length + 2 && line.length + 1 + word.length > WIDTH) {
+        lines.push(line);
+        line = ind + "//";
+      }
+      line += " " + word;
+    });
+    lines.push(line);
+  });
+  return lines;
+}
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
@@ -267,15 +292,22 @@ function searchXc7(fin, fout) {
 
 // ---------- Each family's cell ----------
 
-// Returns { setup: [header lines], cell: [instance lines], extra: [lines] }
+// Returns { setup: [header lines], cell: [instance lines], extra: [lines] }.
+// The header says only what the code doesn't show (how the dividers make the
+// output, and the PFD and VCO with their limits): never the cell's name, its
+// parameters' values or which ports are unused, which the code shows.
 // for the cell that makes `out` from `inp`, with `locked` high once it's locked.
 function cellIce40(s, c, inp, out, locked, indent) {
+  // With Automatic, why: the comment says what the form's choice hid.
+  var why = c.auto === null ? [] : [c.auto
+    ? "PLL input Automatic: the board's clock, " + c.auto + ", is wired to that pin."
+    : "PLL input Automatic: the board has no clock on the PLL's own pin."];
   var pad = c.pad;
   var name = pad ? "SB_PLL40_PAD" : "SB_PLL40_CORE";
   var params = [
-    { comment: "Set by the Wizard", items: [
-      ["DIVR", bits(s.divr, 4)], ["DIVF", bits(s.divf, 7)], ["DIVQ", bits(s.divq, 3)],
-      ["FILTER_RANGE", bits(s.filter, 3)]
+    { comment: null, items: [
+      ["DIVR", dec(s.divr, 4)], ["DIVF", dec(s.divf, 7)], ["DIVQ", dec(s.divq, 3)],
+      ["FILTER_RANGE", dec(s.filter, 3)]
     ] }
   ];
   var ports = [
@@ -283,17 +315,17 @@ function cellIce40(s, c, inp, out, locked, indent) {
       [pad ? "PACKAGEPIN" : "REFERENCECLK", inp], ["PLLOUTCORE", out], ["LOCK", locked],
       ["RESETB", "1'b1"], ["BYPASS", "1'b0"]
     ] },
-    { comment: "Unused ports", items: empty([
+    { comment: null, items: empty([
       "PLLOUTGLOBAL", "EXTFEEDBACK", "DYNAMICDELAY", "LATCHINPUTVALUE", "SDI", "SCLK", "SDO"
     ]) }
   ];
   return {
     setup: [
-      "Cell: " + name + (pad ? " (the clock pin is the PLL's own pin)" : ""),
-      "DIVR = " + s.divr + ", DIVF = " + s.divf + ", DIVQ = " + s.divq + ", FILTER_RANGE = " + s.filter,
+      pad ? "The input clock comes in on the PLL's own pin." : "The input clock comes through the clock network."
+    ].concat(why, [
       "Output = input × (DIVF + 1) / ((DIVR + 1) × 2^DIVQ)",
       "PFD = " + fmt(s.pfd, 4) + " MHz (10 to 133), VCO = " + fmt(s.vco, 4) + " MHz (533 to 1066)"
-    ],
+    ]),
     cell: instance(indent, name, "pll_i", params, ports),
     extra: []
   };
@@ -301,7 +333,7 @@ function cellIce40(s, c, inp, out, locked, indent) {
 
 function cellEcp5(s, c, inp, out, locked, indent, fin) {
   var params = [
-    { comment: "Set by the Wizard", items: [
+    { comment: null, items: [
       ["CLKI_DIV", String(s.idiv)], ["CLKFB_DIV", String(s.fbdiv)], ["CLKOP_DIV", String(s.odiv)],
       ["CLKOP_CPHASE", String(s.cphase)]
     ] }
@@ -314,15 +346,13 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
     { comment: null, items: [
       ["CLKI", inp], ["CLKOP", out], ["CLKFB", out], ["LOCK", locked], ["RST", "1'b0"], ["STDBY", "1'b0"]
     ] },
-    { comment: "Unused ports", items: empty([
+    { comment: null, items: empty([
       "PHASESEL0", "PHASESEL1", "PHASEDIR", "PHASESTEP", "PHASELOADREG", "PLLWAKESYNC", "ENCLKOP", "ENCLKOS",
       "ENCLKOS2", "ENCLKOS3", "CLKOS", "CLKOS2", "CLKOS3", "CLKINTFB", "INTLOCK", "REFCLK"
     ]) }
   ];
   return {
     setup: [
-      "Cell: EHXPLLL, CLKOP fed back",
-      "CLKI_DIV = " + s.idiv + ", CLKFB_DIV = " + s.fbdiv + ", CLKOP_DIV = " + s.odiv + ", CLKOP_CPHASE = " + s.cphase,
       "Output = input / CLKI_DIV × CLKFB_DIV, VCO = output × CLKOP_DIV",
       "PFD = " + fmt(s.pfd, 4) + " MHz (3.125 to 400), VCO = " + fmt(s.vco, 4) + " MHz (400 to 800)"
     ],
@@ -333,7 +363,7 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
 
 function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
   var params = [
-    { comment: "Set by the Wizard", items: [
+    { comment: null, items: [
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["ODIV_SEL", String(s.odiv)],
       ["DEVICE", str(device)]
@@ -343,14 +373,12 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
   if (lim.cell === "PLLVR") used.push(["VREN", "1'b1"]);
   var ports = [
     { comment: null, items: used },
-    { comment: "Unused ports", items: empty([
+    { comment: null, items: empty([
       "CLKFB", "FBDSEL", "IDSEL", "ODSEL", "PSDA", "DUTYDA", "FDLY", "CLKOUTP", "CLKOUTD", "CLKOUTD3"
     ]) }
   ];
   return {
     setup: [
-      "Cell: " + lim.cell,
-      "IDIV_SEL = " + s.idiv + ", FBDIV_SEL = " + s.fbdiv + ", ODIV_SEL = " + s.odiv,
       "Output = input × (FBDIV_SEL + 1) / (IDIV_SEL + 1), VCO = output × ODIV_SEL",
       "PFD = " + fmt(s.pfd, 4) + " MHz (3 to " + lim.pfdMax + "), VCO = " + fmt(s.vco, 4) +
         " MHz (" + lim.vcoMin + " to " + lim.vcoMax + ")"
@@ -362,7 +390,7 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
 
 function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
   var params = [
-    { comment: "Set by the Wizard", items: [
+    { comment: null, items: [
       ["FCLKIN", str(fmt(fin, 6).indexOf(".") < 0 ? fmt(fin, 6) + ".0" : fmt(fin, 6))],
       ["IDIV_SEL", String(s.idiv)], ["FBDIV_SEL", String(s.fbdiv)], ["MDIV_SEL", String(s.mdiv)],
       ["ODIV0_SEL", String(s.odiv)]
@@ -373,15 +401,13 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
       ["CLKIN", inp], ["CLKOUT0", out], ["LOCK", locked], ["RESET", "1'b0"], ["PLLPWD", "1'b0"],
       ["RESET_I", "1'b0"], ["RESET_O", "1'b0"]
     ] },
-    { comment: "Unused ports", items: empty([
+    { comment: null, items: empty([
       "CLKFB", "PSSEL", "PSDIR", "PSPULSE", "SSCPOL", "SSCON", "SSCMDSEL", "SSCMDSEL_FRAC", "MDCLK", "MDOPC",
       "MDAINC", "MDWDI", "MDRDO", "CLKOUT1", "CLKOUT2", "CLKOUT3", "CLKOUT4", "CLKOUT5", "CLKOUT6", "CLKFBOUT"
     ]) }
   ];
   return {
     setup: [
-      "Cell: PLLA, CLKOUT0",
-      "IDIV_SEL = " + s.idiv + ", FBDIV_SEL = " + s.fbdiv + ", MDIV_SEL = " + s.mdiv + ", ODIV0_SEL = " + s.odiv,
       "VCO = input / IDIV_SEL × FBDIV_SEL × MDIV_SEL, output = VCO / ODIV0_SEL",
       "PFD = " + fmt(s.pfd, 4) + " MHz (" + lim.pfdMin + " to " + lim.pfdMax + "), VCO = " + fmt(s.vco, 4) +
         " MHz (" + lim.vcoMin + " to " + lim.vcoMax + ")"
@@ -393,7 +419,7 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
 
 function cellXc7(s, c, inp, out, locked, indent, fin) {
   var params = [
-    { comment: "Set by the Wizard", items: [
+    { comment: null, items: [
       // Real-number parameters are written as strings, as yosys reads them (a real gives a warning).
       ["CLKIN1_PERIOD", str(fmt(1000 / fin, 3).indexOf(".") < 0 ? fmt(1000 / fin, 3) + ".0" : fmt(1000 / fin, 3))],
       ["DIVCLK_DIVIDE", String(s.d)], ["CLKFBOUT_MULT", String(s.mult)], ["CLKOUT0_DIVIDE", String(s.odiv)]
@@ -404,7 +430,7 @@ function cellXc7(s, c, inp, out, locked, indent, fin) {
       ["CLKIN1", inp], ["CLKOUT0", "pll_clkout0"], ["CLKFBOUT", "pll_clkfb"], ["CLKFBIN", "pll_clkfb"],
       ["LOCKED", locked], ["PWRDWN", "1'b0"], ["RST", "1'b0"]
     ] },
-    { comment: "Unused ports", items: empty([
+    { comment: null, items: empty([
       "CLKOUT1", "CLKOUT2", "CLKOUT3", "CLKOUT4", "CLKOUT5"
     ]) }
   ];
@@ -416,8 +442,6 @@ function cellXc7(s, c, inp, out, locked, indent, fin) {
   lines.push(indent + ");");
   return {
     setup: [
-      "Cell: PLLE2_BASE, CLKFBOUT fed back, CLKOUT0 through a BUFG",
-      "DIVCLK_DIVIDE = " + s.d + ", CLKFBOUT_MULT = " + s.mult + ", CLKOUT0_DIVIDE = " + s.odiv,
       "VCO = input / DIVCLK_DIVIDE × CLKFBOUT_MULT, output = VCO / CLKOUT0_DIVIDE",
       "PFD = " + fmt(s.pfd, 4) + " MHz (19 to 450), VCO = " + fmt(s.vco, 4) + " MHz (800 to 1600, speed grade -1)"
     ],
@@ -435,8 +459,11 @@ function run(parameters, context) {
   if (why) return { error: why };
   var fin = Number(parameters.input_mhz);
   var fout = Number(parameters.output_mhz);
-  var inp = String(parameters.input_net);
-  var out = String(parameters.output_net);
+  // Wrapper module hides the nets (wizard.json's shown_when): the module's
+  // ports have their own names, and the lines that use it start with the
+  // board clock's net and clk_pll, wizard.json's default, to rename there.
+  var inp = String(parameters.input_net === undefined ? defaults(context).input_net : parameters.input_net);
+  var out = String(parameters.output_net === undefined ? "clk_pll" : parameters.output_net);
   var sim = parameters.simulation || "bypass";
   var code = parameters.code || "snippet";
   if (!(fin > 0)) return { error: "The input frequency must be a number above 0 MHz." };
@@ -447,9 +474,17 @@ function run(parameters, context) {
   if (out === "pll_locked" || inp === "pll_locked") return { error: "pll_locked is the PLL's locked net: give your nets other names." };
 
   var f = context.family;
-  var clock = null;
-  context.board.clocks.forEach(function (k) { if (k.name === inp) clock = k; });
-  var c = { pad: !!(clock && clock.pll_pad) };
+  // iCE40 only: the PLL takes its input from its own pin (SB_PLL40_PAD) or
+  // from the clock network (SB_PLL40_CORE), and each builds only for its
+  // kind of pin. Automatic picks from where the board's clock is wired
+  // (its pll_pad, which Logix Engine works out from the FPGA's pins),
+  // whatever the input net's name; the results and the code say which.
+  var clock = boardClock(context);
+  var pllInput = parameters.pll_input || "auto";
+  var c = { pad: pllInput === "pin" || (pllInput === "auto" && !!(clock && clock.pll_pad)) };
+  // For the code's comment: why Automatic chose, by the clock's name when
+  // it's on the PLL's own pin (false when it isn't; null when not Automatic).
+  c.auto = pllInput !== "auto" ? null : c.pad ? clock.name : false;
 
   var range = inputRange(context);
   if (fin < range.min || fin > range.max) {
@@ -503,32 +538,29 @@ function run(parameters, context) {
     { id: "error", label: "Error", value: Number(fmt(errPct, 4)), unit: "%", emphasize: !exact },
     { id: "vco_mhz", label: "VCO", value: Number(fmt(s.vco, 4)), unit: "MHz" }
   ];
+  if (f === "ice40") {
+    results.push({ id: "pll_input", label: "PLL input", value: c.pad ? "PLL's own pin" : "Clock network" });
+  }
   var warnings = [];
   if (s.out < limits.outMin || s.out > limits.outMax) {
     warnings.push("The output, " + fmt(s.out, 6) + " MHz, is outside the PLL's range (" + limits.outMin + " to " + limits.outMax + " MHz).");
   }
 
-  // The header: enough to set the PLL up again by hand.
-  var header = [
-    "// " + fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " + fmt(s.out, 6) + " MHz out.",
-    "// FPGA: " + context.fpga.part_number + " (" + FAMILY_NAMES[f] + ")" + (context.board.name ? ", board: " + context.board.name : "") + "."
-  ];
-  made.setup.forEach(function (l) { header.push("// " + l); });
-  if (sim === "bypass") {
-    header.push("// In simulation the PLL is bypassed: its output is its input, and it's always locked.");
-  } else if (sim === "exact") {
-    header.push("// In simulation the output is an ideal " + fmt(s.out, 6) + " MHz clock, locked after 8 input clocks;");
-    header.push("// times are in ns (`timescale 1ns / 1ps).");
-  }
-  warnings.forEach(function (w) { header.push("// Warning: " + w); });
+  // The header: what the code doesn't say.
+  var header = comment("", [
+    fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " + fmt(s.out, 6) + " MHz out.",
+    "FPGA: " + context.fpga.part_number + " (" + FAMILY_NAMES[f] + ")" + (context.board.name ? ", board: " + context.board.name : "") + "."
+  ].concat(made.setup).concat(warnings.map(function (w) { return "Warning: " + w; })));
 
   var body = [];
   var halfNs = fmt(500 / s.out, 6);
   function simLines(ind) {
     if (sim === "bypass") {
-      return [ind + "assign " + cout + " = " + cin + ";", ind + "assign " + clocked + " = 1'b1;"];
+      return comment(ind, ["In simulation the PLL is bypassed: its output is its input,", "and it's always locked."]).concat([
+        ind + "assign " + cout + " = " + cin + ";", ind + "assign " + clocked + " = 1'b1;"]);
     }
-    var lines = [
+    var lines = comment(ind, ["In simulation the output is an ideal " + fmt(s.out, 6) + " MHz clock,",
+      "locked after 8 input clocks."]).concat([
       ind + "reg pll_sim_clk = 1'b0;",
       ind + "reg pll_sim_locked = 1'b0;",
       ind + "reg [2:0] pll_sim_count = 3'd0;",
@@ -539,12 +571,12 @@ function run(parameters, context) {
       ind + "  end",
       ind + "end",
       ind + "always begin",
-      ind + "  #" + halfNs + ";",
+      ind + "  #" + halfNs + "ns;",
       ind + "  pll_sim_clk = pll_sim_locked ? !pll_sim_clk : 1'b0;",
       ind + "end",
       ind + "assign " + cout + " = pll_sim_clk;",
       ind + "assign " + clocked + " = pll_sim_locked;"
-    ];
+    ]);
     return lines;
   }
   if (sim === "none") {
@@ -562,7 +594,7 @@ function run(parameters, context) {
     lines.push("module pll (");
     lines.push("    input  wire clk_in,   // " + fmt(fin, 6) + " MHz");
     lines.push("    output wire clk_out,  // " + fmt(s.out, 6) + " MHz");
-    lines.push("    output wire locked    // high once the PLL is locked");
+    lines.push("    output wire locked");
     lines.push(");");
     lines = lines.concat(body);
     lines.push("endmodule");
@@ -578,8 +610,8 @@ function run(parameters, context) {
     ].join("\n") + "\n";
   } else {
     var snippet = header.slice();
-    snippet.push("// Paste into the module that has " + inp + "; use " + out + " for your logic and pll_locked to wait for it.");
-    if (sim === "exact") snippet.push("// Your simulation needs `timescale 1ns / 1ps.");
+    snippet = snippet.concat(comment("", ["Paste into the module that has " + inp + ".",
+      "Use " + out + " for your logic, and pll_locked to wait for it."]));
     snippet.push("wire " + out + ";", "wire pll_locked;");
     // A snippet sits inside a module: indent the cell's lines one level less.
     body.forEach(function (l) { snippet.push(l.indexOf(indent) === 0 ? l.substring(indent.length) : l); });
