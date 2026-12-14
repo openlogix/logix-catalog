@@ -226,7 +226,7 @@ def schema_errors(validator, data):
 def resource_pins(r):
     """A resource's pins, as (field, pin) pairs, nulls left out."""
     out = []
-    for field in ("pin", "red", "green", "blue", "tx", "rx", "rts", "cts"):
+    for field in ("pin", "red", "green", "blue", "tx", "rx", "rts", "cts", "cs", "clk", "mosi", "miso", "wp", "hold"):
         if field in r:
             out.append((field, r[field]))
     for field in ("pins", "leds"):

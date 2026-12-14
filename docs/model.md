@@ -65,9 +65,12 @@ When a board has a variant that writes flash, the first variant writes flash.
 | `buttons` | `pins`, `active` | `"btn": {"type": "buttons", "pins": ["10"], "active": "low"}` |
 | `switches` | `pins`, `active` | like buttons |
 | `uart` | `tx`, `rx`, optional `rts`, `cts` (`tx` is the FPGA's output), optional `usb_interface` (see below) | `"uart": {"type": "uart", "tx": "9", "rx": "6"}` |
+| `spi_flash` | `cs`, `mosi`, `miso` (`mosi` is the FPGA's output), optional `clk`, `wp`, `hold` (see below) | `"flash": {"type": "spi_flash", "cs": "16", "clk": "15", "mosi": "14", "miso": "17"}` |
 | `pmod` | `pins`: the 8 signal pins in header order, 1 to 4 then 7 to 10 | `"pmod1a": {"type": "pmod", "pins": ["4", "2", "47", "45", "3", "48", "46", "44"]}` |
 | `header` | `positions`: what each position is wired to, by its ID; optional `grid` (see Headers) | headers that aren't PMODs |
 | `unclassified` | `pins`: every FPGA I/O pin no other resource lists (the user's rule, 2026-12-07) | see Partial knowledge |
+
+**SPI flash.** A `spi_flash` is the flash that holds the board's configuration, which designs can read and write once the FPGA has started (Logix Catalog's SPI flash Wizard does). `wp` and `hold` are the flash's IO2 and IO3, listed when the FPGA reaches them. `clk` is left out when the flash's clock is the FPGA's configuration clock pin, which a design can drive only through a primitive (ECP5's `USRMCLK`, the Xilinx 7-series' `STARTUPE2`), not as a pin. Its pins may be shared with other resources, such as a UART on the same pins; designs that use one don't use the other.
 
 **Addressable LEDs aren't `rgb_led`.** An `rgb_led` is three LEDs in one package, a pin each, lit by the pin's level. An addressable LED (WS2812, SK6812, "NeoPixel" and the like) has one data pin and its own controller: the FPGA sends it colors over a timed serial protocol, often to several LEDs in a chain. So it's a different type, which doesn't exist yet: no board here lists one (2026-11-24). Until it does, a board's addressable LED is an `unclassified` pin, with a `user_notes` line saying what it is, never an `rgb_led` (designs for an `rgb_led`, such as Logix IDE's `rgb-fade` example, would drive it wrongly).
 

@@ -106,6 +106,8 @@ def on_board(board):
         parts.append(plural(len(by_type["header"]), "header"))
     if by_type["uart"]:
         parts.append("UART")
+    if by_type["spi_flash"]:
+        parts.append("SPI flash")
     return " · ".join(parts)
 
 
