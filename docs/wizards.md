@@ -283,5 +283,6 @@ build them (icepll, ecppll, apycula, openXC7).
 }
 ```
 
-Logix Engine's own tests then build each Wizard's output with the real
-tools, for a board of each family it names.
+Logix Engine's own tests then build the PLL Wizard's code with the real
+tools, on a board of each family it names (GW5A on a custom board, since
+the catalog has no GW5A board yet).
