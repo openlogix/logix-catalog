@@ -202,7 +202,9 @@ which `$schema` names:
 - `fpga_pins`: the FPGA's package pins, as Logix Engine's `get_fpga_pins`
   gives them, from the FPGA's database: each pin's name and, when the
   database says, its `function` (for iCE40, `GBIN` for a global buffer
-  input and `PLL_PAD` for the PLL's input pin, joined by `/`). The PLL
+  input and `PLL_PAD` for the PLL's input pin, joined by `/`; no pin has
+  `PLL_PAD` in a package that can't use the PLL, such as the HX1K's VQ100
+  and the LP1K's CM36, where the PLL Wizard is unavailable). The PLL
   Wizard's `defaults()` starts its PLL cell on `SB_PLL40_PAD` (the PLL
   takes its input from its own pin) when the board's clock (the one the
   form starts with) is on a pin whose function has `PLL_PAD`, and on

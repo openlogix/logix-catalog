@@ -149,6 +149,17 @@
       "expect": {"unavailable": "no PLL"}
     },
     {
+      "name": "iCE40 HX1K in its VQ100 package, whose PLL is locked",
+      "board": "go-board",
+      "fpga_pins": [
+        {"pin": "15", "function": "GBIN"},
+        {"pin": "33", "function": "GBIN"},
+        {"pin": "1"}
+      ],
+      "parameters": {},
+      "expect": {"unavailable": "can't use its PLL"}
+    },
+    {
       "name": "ECP5, as ecppll",
       "board": "colorlight-5a-75b-v61",
       "parameters": {"output_mhz": 100},

@@ -41,6 +41,12 @@ function available(context) {
   if (f === "ice40" && context.fpga.nextpnr_device === "lp384") {
     return "The iCE40 LP384 has no PLL.";
   }
+  // Some packages can't use the iCE40's PLL (icebox's chip databases lock
+  // it there, such as the HX1K's VQ100 and the LP1K's CM36): Logix Engine
+  // then gives none of the FPGA's pins the PLL_PAD function.
+  if (f === "ice40" && (context.fpga_pins || []).length > 0 && !hasPllPad(context)) {
+    return "The " + context.fpga.part_number + " can't use its PLL: its package doesn't allow it.";
+  }
   if ((f === "gw1n" || f === "gw2a" || f === "gw5a") && !gowinLimits(context)) {
     return "Logix Engine can't build a PLL for the " + context.fpga.part_number + " yet.";
   }
@@ -76,6 +82,15 @@ function isPllPad(context, pin) {
   var pins = context.fpga_pins || [];
   for (var i = 0; i < pins.length; i++) {
     if (pins[i].pin === pin) return (pins[i].function || "").split("/").indexOf("PLL_PAD") >= 0;
+  }
+  return false;
+}
+
+// Whether any of the FPGA's pins is a PLL's own input pin (PLL_PAD).
+function hasPllPad(context) {
+  var pins = context.fpga_pins || [];
+  for (var i = 0; i < pins.length; i++) {
+    if ((pins[i].function || "").split("/").indexOf("PLL_PAD") >= 0) return true;
   }
   return false;
 }
