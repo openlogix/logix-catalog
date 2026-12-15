@@ -5,7 +5,7 @@
   "group": "clocks",
   "api": 1,
   "context": 1,
-  "version": 3,
+  "version": 4,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -15,7 +15,7 @@
       "label": "Module name",
       "type": "net",
       "default": "clock_divider",
-      "help": "The module's name, and its file's (clock_divider.v)."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as clock_divider_1khz; with Divide by Parameter, one module serves every divisor: clock_divider."
     },
     {
       "id": "divide_by",

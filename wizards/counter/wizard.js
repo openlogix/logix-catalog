@@ -73,11 +73,14 @@ function pad(s, n) { while (s.length < n) s += " "; return s; }
 function ports(list) {
   // Verible pads the ranges' left numbers to one width: [ 2:0] by [29:0].
   var msb = 0;
-  list.forEach(function (p) { if (p[2] > 1) msb = Math.max(msb, String(p[2] - 1).length); });
+  // A width may also be a parameter's name, such as W: [W-1:0].
+  var wide = function (p) { return typeof p[2] === "string" || p[2] > 1; };
+  var left = function (p) { return typeof p[2] === "string" ? p[2] + "-1" : String(p[2] - 1); };
+  list.forEach(function (p) { if (wide(p)) msb = Math.max(msb, left(p).length); });
   var rows = columns(list.map(function (p, i) {
-    var left = String(p[2] - 1);
-    while (left.length < msb) left = " " + left;
-    return [p[0], p[1], p[2] > 1 ? "[" + left + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
+    var l = left(p);
+    while (l.length < msb) l = " " + l;
+    return [p[0], p[1], wide(p) ? "[" + l + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
   }), "    ");
   return withComments(rows, list.map(function (p) { return p[4]; }));
 }
@@ -90,12 +93,21 @@ function withComments(lines, notes) {
 }
 
 // The instantiation of a module, as Verible formats it: its ports' names
-// aligned. `conns` is a list of [port, net].
-function instantiation(decls, name, conns) {
+// aligned. `conns` is a list of [port, net]; `overrides`, optional, a list
+// of [parameter, value].
+function instantiation(decls, name, conns, overrides) {
   var width = 0;
   conns.forEach(function (c) { if (c[0].length > width) width = c[0].length; });
   var lines = decls.slice();
-  lines.push(name + " " + name + "_i (");
+  if (overrides && overrides.length) {
+    lines.push(name + " #(");
+    overrides.forEach(function (o, i) {
+      lines.push("    ." + o[0] + "(" + o[1] + ")" + (i < overrides.length - 1 ? "," : ""));
+    });
+    lines.push(") " + name + "_i (");
+  } else {
+    lines.push(name + " " + name + "_i (");
+  }
   conns.forEach(function (c, i) {
     lines.push("    ." + pad(c[0], width) + "(" + c[1] + ")" + (i < conns.length - 1 ? "," : ""));
   });
@@ -107,8 +119,9 @@ function instantiation(decls, name, conns) {
 // its clock port (clk, or the one given) on the net clk, a port in fixed
 // on the board net it names, and every other port on a wire named
 // <module>_<port>, declared above it, which you rename or connect. A reset
-// input starts tied to 0, so the module runs as it is.
-function wiring(name, list, clock, fixed) {
+// input starts tied to 0, so the module runs as it is. `overrides`,
+// optional, sets the module's parameters ([parameter, value]).
+function wiring(name, list, clock, fixed, overrides) {
   var decls = [], conns = [];
   list.forEach(function (p) {
     var port = p[3].split(" ")[0];
@@ -119,7 +132,7 @@ function wiring(name, list, clock, fixed) {
       (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
-  return instantiation(decls, name, conns);
+  return instantiation(decls, name, conns, overrides);
 }
 
 // Checks names given in the form: the first problem, or null.
@@ -220,39 +233,65 @@ function run(params, context) {
   var name = params.module_name;
   var bad = badName("module name", name);
   if (bad) return { error: bad };
-  var n = params.modulus;
+  // With Values Parameter, MODULUS sets the number of values where the
+  // module is instantiated (a generic module); the instantiation shows 256.
+  var byParam = params.values_by === "parameter";
+  var n = byParam ? 256 : params.modulus;
   if (!(n >= 2 && n <= 4294967296 && n === Math.floor(n))) {
     return { error: "The counter must count 2 to 4294967296 values." };
   }
   var dir = params.direction;  // up, down or up_down
-  var w = bitsFor(n - 1);
-  var full = Math.pow(2, w) === n;
-  var last = dec(n - 1, w), zero = dec(0, w), one = dec(1, w);
+  // The values' names in comments, and the code's constants: numbers, or
+  // MODULUS's localparams in the generic module.
+  var N = byParam ? "MODULUS" : String(n), LASTV = byParam ? "LAST" : String(n - 1);
+  var w = byParam ? "W" : bitsFor(n - 1);
+  var full = !byParam && Math.pow(2, w) === n;
+  var last = byParam ? "LAST[W-1:0]" : dec(n - 1, w), zero = byParam ? "'0" : dec(0, w);
+  var one = byParam ? "1'b1" : dec(1, w);
   var L = comment("", [
     "Counter: " + (dir === "up" ? "counts up" : dir === "down" ? "counts down" : "counts up or down") +
-      " through " + n + " values, 0 to " + (n - 1) + ", one step a cycle" +
+      " through " + N + " values, 0 to " + LASTV + ", one step a cycle" +
       (params.enable ? " while enable is 1" : "") + ", and wraps around."
-  ]);
+  ].concat(byParam ? [
+    "MODULUS, 2 or more, must be set where the module is instantiated: it has no default."
+  ] : []).concat(usage(params, dir, N, LASTV)));
   var p = [["input", "wire", 1, "clk", "The clock"]];
   if (params.enable) p.push(["input", "wire", 1, "enable", "1: count this cycle"]);
   if (dir === "up_down") p.push(["input", "wire", 1, "down", "1: count down, 0: up"]);
   if (params.clear) p.push(["input", "wire", 1, "clear", "1: back to 0, before counting"]);
   if (params.load) {
     p.push(["input", "wire", 1, "load", "1: take load_value, before counting"]);
-    p.push(["input", "wire", w, "load_value", "At most " + (n - 1)]);
+    p.push(["input", "wire", w, "load_value", "At most " + LASTV]);
   }
-  p.push(["output", "reg", w, "count = " + zero, "The count, 0 to " + (n - 1)]);
+  p.push(["output", "reg", w, "count = " + zero, "The count, 0 to " + LASTV]);
   // Counting up with no enable, wrap is a register itself; otherwise registers
   // that follow count make it with the inputs.
   var regWrap = dir === "up" && !params.enable;
   var atLast = regWrap ? "wrap" : "at_last";
   var useLast = dir !== "down", useAbove = dir !== "up";
   p.push(["output", regWrap ? "reg" : "wire", 1, regWrap ? "wrap = 1'b0" : "wrap",
-    dir === "up" ? "1 in the step from " + (n - 1) + " to 0" :
-    dir === "down" ? "1 in the step from 0 to " + (n - 1) : "1 in a step that wraps around"]);
-  L.push("module " + name + " (");
+    dir === "up" ? "1 in the step from " + LASTV + " to 0" :
+    dir === "down" ? "1 in the step from 0 to " + LASTV : "1 in a step that wraps around"]);
+  if (byParam) {
+    // W is in the parameter list, since the ports' widths use it.
+    L.push("module " + name + " #(");
+    L.push("    parameter integer MODULUS,  // required, 2 to 2147483647");
+    L = L.concat(comment("    ", ["W is the count's width in bits, enough for the values 0 to MODULUS - 1."]));
+    L.push("    localparam W = $clog2(MODULUS)");
+    L.push(") (");
+  } else {
+    L.push("module " + name + " (");
+  }
   L = L.concat(ports(p));
   L.push(");");
+  if (byParam) {
+    var consts = [];
+    if (dir !== "down" || params.load) consts.push("LAST is the count's last value");
+    if (dir !== "down") consts.push("BEFORE_LAST the one before it");
+    L = L.concat(comment("  ", [consts.join(", ") + "."]));
+    L.push("  localparam integer LAST = MODULUS - 1;");
+    if (dir !== "down") L.push("  localparam integer BEFORE_LAST = MODULUS - 2;");
+  }
   var en = params.enable ? "enable && " : "";
   var up = "count == " + last, down = "count == " + zero;
   var upNext = full ? "count + " + one : "(" + up + ") ? " + zero + " : count + " + one;
@@ -260,11 +299,11 @@ function run(params, context) {
   // The flags are set in the same steps as count, a cycle early, so wrap comes
   // from registers rather than from comparing count.
   if (regWrap) {
-    L = L.concat(comment("  ", ["wrap is set a cycle early, in the step to " + (n - 1) +
+    L = L.concat(comment("  ", ["wrap is set a cycle early, in the step to " + LASTV +
       ", so it comes straight from a register."]));
   } else {
     var what = [];
-    if (useLast) what.push("at_last is 1 while count is " + (n - 1));
+    if (useLast) what.push("at_last is 1 while count is " + LASTV);
     if (useAbove) what.push("above_0 is 1 while count isn't 0 (that way round, so it starts at 0)");
     L = L.concat(comment("  ", [what.join(", and ") + ": " + (what.length > 1 ? "registers" : "a register") +
       " set a cycle early, in the same steps as count, so wrap needs no comparison of count."]));
@@ -281,9 +320,9 @@ function run(params, context) {
     if (useAbove) st.push("above_0 <= " + aboveIs + ";");
     return st;
   };
-  var lastM1 = dec(n - 2, w);
+  var lastM1 = byParam ? "BEFORE_LAST[W-1:0]" : dec(n - 2, w);
   var upStep = step(upNext, "count == " + lastM1, "count != " + last);
-  var downStep = step(downNext, "count == " + zero, "count != " + one);
+  var downStep = step(downNext, "count == " + zero, "count != " + (byParam ? "1" : one));
   // Opens a branch in begin, on the line of the end before it for an else.
   var open = function (ind, head) {
     var prev = L[L.length - 1];
@@ -300,7 +339,7 @@ function run(params, context) {
   };
   // What the count does after its last value, as the code shows it.
   var after = function (down) {
-    if (!full) return down ? "after 0 it goes back to " + (n - 1) : "after " + (n - 1) + " it goes back to 0";
+    if (!full) return down ? "after 0 it goes back to " + LASTV : "after " + LASTV + " it goes back to 0";
     var b = w === 1 ? "1 bit" : w + " bits";
     return down ? "after 0 it wraps to " + (n - 1) + " by itself (0 - 1 gives " + (n - 1) + " in " + b + ")" :
       "after " + (n - 1) + " it wraps to 0 by itself (" + n + " doesn't fit in " + b + ")";
@@ -333,8 +372,32 @@ function run(params, context) {
   }
   L.push("  end");
   L.push("endmodule");
+  // The instantiation's wires have the example's width.
+  var ex = p.map(function (q) { return q[2] === "W" ? [q[0], q[1], bitsFor(n - 1), q[3], q[4]] : q; });
   return {
-    text: verible(L), file: name + ".v", instantiation: wiring(name, p),
-    results: [{ id: "bits", label: "Bits", value: w }]
+    text: verible(L), file: name + (byParam ? ".sv" : ".v"),
+    instantiation: wiring(name, ex, null, null, byParam ? [["MODULUS", n]] : null),
+    results: byParam ? [] : [{ id: "bits", label: "Bits", value: w }],
+    module_name: byParam ? "counter" : "counter_" + n + "_" + dir
   };
+}
+
+// How to use the module (docs/wizards.md): what comes first, what load_value
+// may be, when wrap is 1 and how to chain counters.
+function usage(params, dir, N, LASTV) {
+  var u = [];
+  var ins = [];
+  if (params.clear) ins.push("clear");
+  if (params.load) ins.push("load");
+  if (ins.length) {
+    u.push((ins.length > 1 ? "When clear and load are 1 in the same cycle, clear wins; either " :
+      ins[0] + " ") + "acts" + (params.enable ? " whether or not enable is 1" : "") +
+      ", and that cycle doesn't count." +
+      (params.load ? " load_value must be at most " + LASTV + "." : ""));
+  }
+  u.push("wrap is 1 for one cycle each round, while count is " + (dir === "up" ? LASTV :
+    dir === "down" ? "0" : LASTV + " counting up, or 0 counting down") +
+    (params.enable ? ", and enable is 1" : "") +
+    ". Wire it to another counter's enable to count " + N + " times slower.");
+  return u;
 }

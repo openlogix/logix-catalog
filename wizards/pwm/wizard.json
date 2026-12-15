@@ -5,7 +5,7 @@
   "group": "io",
   "api": 1,
   "context": 1,
-  "version": 3,
+  "version": 4,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -15,7 +15,25 @@
       "label": "Module name",
       "type": "net",
       "default": "pwm",
-      "help": "The module's name, and its file's (pwm.v)."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as pwm_8bit_1khz; with Frequency Parameter, one module serves every frequency: pwm."
+    },
+    {
+      "id": "frequency_by",
+      "label": "Frequency",
+      "type": "choice",
+      "default": "frequency",
+      "choices": [
+        {
+          "value": "frequency",
+          "label": "Frequency",
+          "help": "Give the clock and the frequency wanted: the Wizard finds how many clock cycles make a step."
+        },
+        {
+          "value": "parameter",
+          "label": "Parameter",
+          "help": "The module takes the clock cycles per step as a Verilog parameter, DIVIDE, set where it's instantiated: one module serves several frequencies. The frequency is the clock divided by DIVIDE and by the steps of a period."
+        }
+      ]
     },
     {
       "id": "clock_mhz",
@@ -25,6 +43,7 @@
       "min": 1,
       "max": 1000,
       "default": 12,
+      "shown_when": {"frequency_by": ["frequency"]},
       "help": "The frequency of the clock the module runs on, such as the board's clock."
     },
     {
@@ -35,6 +54,7 @@
       "min": 0.001,
       "max": 10000,
       "default": 1,
+      "shown_when": {"frequency_by": ["frequency"]},
       "help": "How many periods a second. 1 kHz suits LEDs; motors often use 20 kHz."
     },
     {
@@ -60,6 +80,7 @@
   "ai_hints": [
     "pwm is on for duty steps of 2^bits: 0 is off, the largest duty is one step short of on.",
     "With several channels, channel i has its own input duty<i> and drives pwm[i].",
+    "With Frequency Parameter, set DIVIDE (1 or more): frequency = clock / DIVIDE / 2^bits.",
     "For an LED that is on when its pin is low, invert pwm where it drives the pin.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]

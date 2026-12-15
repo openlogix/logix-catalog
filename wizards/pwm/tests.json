@@ -8,6 +8,7 @@
         "results": {"frequency": 0.997, "error": 0.27, "divide": 47},
         "emphasized": [],
         "file": "pwm.v",
+        "module_name": "pwm_8bit_1khz",
         "contains": [
           "wire step = divide == 6'd46;",
           "always @(posedge clk) pwm <= count < duty;",
@@ -23,6 +24,7 @@
       "parameters": {"channels": 3, "bits": 10, "frequency_khz": 24.4},
       "expect": {
         "results": {"divide": 1},
+        "module_name": "pwm_3ch_10bit_24_4khz",
         "contains": [
           "input  wire [9:0] duty0,",
           "input  wire [9:0] duty2,",
@@ -40,6 +42,24 @@
       "board": "icesugar-1-5",
       "parameters": {"bits": 12, "frequency_khz": 2},
       "expect": {"results": {"divide": 1, "error": 46.48}, "emphasized": ["frequency", "error"]}
+    },
+    {
+      "name": "Frequency Parameter: one module for every frequency",
+      "board": "icesugar-1-5",
+      "parameters": {"frequency_by": "parameter"},
+      "expect": {
+        "file": "pwm.sv",
+        "module_name": "pwm",
+        "results": {},
+        "contains": [
+          "    parameter integer DIVIDE,  // required, 1 to 2147483647",
+          "    localparam W = DIVIDE > 1 ? $clog2(DIVIDE) : 1",
+          "  wire step = divide == LAST[W-1:0];",
+          "    if (step) count <= count + 8'd1;",
+          "    .DIVIDE(47)"
+        ],
+        "lacks": ["kHz"]
+      }
     },
     {
       "name": "Too fast",
