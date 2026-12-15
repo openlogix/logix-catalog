@@ -306,7 +306,7 @@ function run(params, context) {
   }
   var p = [
     ["input", "wire", 1, "clk", byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz"],
-    enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + n + " cycles"] :
+    enable ? ["output", "reg", 1, "enable = 1'b0", "1 for a cycle every " + n + " cycles"] :
       ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + n : freqText(actual)]
   ];
   if (params.reset) {
@@ -319,14 +319,21 @@ function run(params, context) {
     // the count's width, they compare without a width warning.
     var zero = "{W{1'b0}}";
     L.push("  localparam W = $clog2(DIVISOR);");
-    L.push("  localparam integer LAST = DIVISOR - 1;");
-    if (!enable) L.push("  localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;");
+    if (enable) {
+      L.push("  localparam integer BEFORE_LAST = DIVISOR - 2;");
+    } else {
+      L.push("  localparam integer LAST = DIVISOR - 1;");
+      L.push("  localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;");
+    }
     L.push("  reg [W-1:0] count = " + zero + ";");
     if (enable) {
-      L.push("  assign enable = count == LAST[W-1:0];");
+      // enable is a register, 1 while count is at its last value: set
+      // when count is one before it, so the logic it drives has the
+      // whole cycle.
       L.push("  always @(posedge clk) begin");
       L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + zero + ";");
       L.push("    else count <= count + 1'b1;");
+      L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == BEFORE_LAST[W-1:0];");
       L.push("  end");
     } else {
       L.push("  always @(posedge clk) begin");
@@ -348,10 +355,11 @@ function run(params, context) {
     }
   } else if (enable) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
-    L.push("  assign enable = count == " + dec(divide - 1, cw) + ";");
+    // As the Parameter mode's: a register, set one count before the last.
     L.push("  always @(posedge clk) begin");
     L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + dec(0, cw) + ";");
     L.push("    else count <= count + " + dec(1, cw) + ";");
+    L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == " + dec(divide - 2, cw) + ";");
     L.push("  end");
   } else {
     var half = Math.floor(divide / 2);
