@@ -26,8 +26,9 @@
     },
     {
       "id": "clocks",
-      "label": "Clocks",
+      "label": "Period",
       "type": "number",
+      "unit": "clocks",
       "min": 1,
       "max": 100000000,
       "default": 16,
