@@ -28,16 +28,6 @@
       "help": "The frequency of the clock the module runs on, such as the board's clock."
     },
     {
-      "id": "rate_hz",
-      "label": "Rate",
-      "type": "number",
-      "unit": "Hz",
-      "min": 0.01,
-      "max": 1000,
-      "default": 1,
-      "help": "How many blinks or beats a second."
-    },
-    {
       "id": "style",
       "label": "Style",
       "type": "choice",
@@ -46,6 +36,16 @@
         {"value": "blink", "label": "Blink", "help": "On half the time."},
         {"value": "beat", "label": "Heartbeat", "help": "Two short flashes, like a heartbeat."}
       ]
+    },
+    {
+      "id": "rate_hz",
+      "label": "Rate",
+      "type": "number",
+      "unit": "Hz",
+      "min": 0.01,
+      "max": 1000,
+      "default": 1,
+      "help": "How many blinks or beats a second."
     },
     {
       "id": "active",

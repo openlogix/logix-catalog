@@ -28,6 +28,24 @@
       "help": "The frequency of the clock the module runs on, such as the board's clock."
     },
     {
+      "id": "divide_by",
+      "label": "Divide by",
+      "type": "choice",
+      "default": "frequency",
+      "choices": [
+        {
+          "value": "frequency",
+          "label": "Frequency",
+          "help": "Give the frequency wanted: the Wizard finds the nearest whole number to divide by."
+        },
+        {
+          "value": "number",
+          "label": "Number",
+          "help": "Give the whole number to divide the clock by."
+        }
+      ]
+    },
+    {
       "id": "frequency_hz",
       "label": "Frequency",
       "type": "number",
@@ -35,7 +53,18 @@
       "min": 0.001,
       "max": 500000000,
       "default": 1000,
+      "shown_when": {"divide_by": ["frequency"]},
       "help": "The frequency wanted: the clock divided by a whole number, as close as it can."
+    },
+    {
+      "id": "divisor",
+      "label": "Number",
+      "type": "number",
+      "min": 2,
+      "max": 4294967296,
+      "default": 1000,
+      "shown_when": {"divide_by": ["number"]},
+      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from 12 MHz."
     },
     {
       "id": "output",
@@ -54,8 +83,16 @@
           "help": "A square wave, such as to drive a pin or a slow part of the design."
         }
       ]
+    },
+    {
+      "id": "restart",
+      "label": "Restart input",
+      "type": "boolean",
+      "default": false,
+      "help": "An input that holds the divider at its start while it's 1, then starts it again, such as to line its ticks up with an event or to wait for a PLL to lock."
     }
   ],
+  "summary": ["{clock_mhz} → {frequency_hz}", "{clock_mhz} ÷ {divisor}", "{output}"],
   "ai_hints": [
     "Prefer the clock enable: logic stays on clk and does its work when enable is 1.",
     "The divided clock is made by logic: fine for a pin or slow logic, not for precise timing.",

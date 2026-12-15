@@ -233,8 +233,17 @@ function run(params, context) {
   var bad = badName("module name", name);
   if (bad) return { error: bad };
   var clockHz = params.clock_mhz * 1e6;
-  var wanted = params.frequency_hz;
-  var divide = Math.round(clockHz / wanted);
+  var byNumber = params.divide_by === "number";
+  var divide;
+  if (byNumber) {
+    divide = params.divisor;
+    if (divide !== Math.floor(divide)) {
+      return { error: "The number must be a whole number, such as " + Math.round(divide) + "." };
+    }
+  } else {
+    divide = Math.round(clockHz / params.frequency_hz);
+  }
+  var wanted = byNumber ? clockHz / divide : params.frequency_hz;
   var most = clockHz / 2;
   if (divide < 2) {
     return {
@@ -248,7 +257,7 @@ function run(params, context) {
   var actual = clockHz / divide;
   var error = Math.abs(actual - wanted) / wanted * 100;
   var warnings = [];
-  if (error > 1) {
+  if (!byNumber && error > 1) {
     warnings.push("The frequency is " + freqText(actual) + ", " + fmt(error, 2) + "% from the " +
       freqText(wanted) + " asked for: the clock can't divide closer.");
   }
@@ -276,18 +285,31 @@ function run(params, context) {
     enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + divide + " cycles"] :
       ["output", "reg", 1, "clk_out = 1'b0", freqText(actual)]
   ];
+  if (params.restart) {
+    p.splice(1, 0, ["input", "wire", 1, "restart", "1: hold at the start, 0: run"]);
+  }
   L = L.concat(ports(p));
   L.push(");");
   if (enable) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  assign enable = count == " + dec(divide - 1, cw) + ";");
-    L.push("  always @(posedge clk) count <= enable ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
+    L.push("  always @(posedge clk) count <= " + (params.restart ? "restart || " : "") + "enable ? " +
+      dec(0, cw) + " : count + " + dec(1, cw) + ";");
   } else {
     var half = Math.floor(divide / 2);
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  always @(posedge clk) begin");
-    L.push("    count <= count == " + dec(divide - 1, cw) + " ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
-    L.push("    clk_out <= count >= " + dec(divide - half - 1, cw) + " && count != " + dec(divide - 1, cw) + ";");
+    var indent = "    ";
+    if (params.restart) {
+      L.push("    if (restart) begin");
+      L.push("      count <= " + dec(0, cw) + ";");
+      L.push("      clk_out <= 1'b0;");
+      L.push("    end else begin");
+      indent = "      ";
+    }
+    L.push(indent + "count <= count == " + dec(divide - 1, cw) + " ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
+    L.push(indent + "clk_out <= count >= " + dec(divide - half - 1, cw) + " && count != " + dec(divide - 1, cw) + ";");
+    if (params.restart) L.push("    end");
     L.push("  end");
   }
   L.push("endmodule");
@@ -295,11 +317,13 @@ function run(params, context) {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
     results: [
-      { id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 },
-      { id: "error", label: "Error", value: Math.round(error * 10000) / 10000, unit: "%", emphasize: error > 1 },
-      { id: "divide", label: "Divided by", value: divide }
+      { id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 }
     ]
   };
+  if (!byNumber) {
+    r.results.push({ id: "error", label: "Error", value: Math.round(error * 10000) / 10000, unit: "%", emphasize: error > 1 });
+    r.results.push({ id: "divide", label: "Divided by", value: divide });
+  }
   if (warnings.length) r.warnings = warnings;
   return r;
 }
