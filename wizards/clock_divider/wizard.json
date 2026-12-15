@@ -5,7 +5,7 @@
   "group": "clocks",
   "api": 1,
   "context": 1,
-  "version": 2,
+  "version": 3,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -16,16 +16,6 @@
       "type": "net",
       "default": "clock_divider",
       "help": "The module's name, and its file's (clock_divider.v)."
-    },
-    {
-      "id": "clock_mhz",
-      "label": "Clock",
-      "type": "number",
-      "unit": "MHz",
-      "min": 1,
-      "max": 1000,
-      "default": 12,
-      "help": "The frequency of the clock the module runs on, such as the board's clock."
     },
     {
       "id": "divide_by",
@@ -46,6 +36,17 @@
       ]
     },
     {
+      "id": "clock_mhz",
+      "label": "Clock",
+      "type": "number",
+      "unit": "MHz",
+      "min": 1,
+      "max": 1000,
+      "default": 12,
+      "shown_when": {"divide_by": ["frequency"]},
+      "help": "The frequency of the clock the module runs on, such as the board's clock."
+    },
+    {
       "id": "frequency_hz",
       "label": "Frequency",
       "type": "number",
@@ -64,7 +65,7 @@
       "max": 4294967296,
       "default": 1000,
       "shown_when": {"divide_by": ["number"]},
-      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from 12 MHz."
+      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from a 12 MHz clock."
     },
     {
       "id": "output",
@@ -92,7 +93,7 @@
       "help": "An input that holds the divider at its start while it's 1, such as to line its ticks up with an event or to wait for a PLL to lock."
     }
   ],
-  "summary": ["{clock_mhz} → {frequency_hz}", "{clock_mhz} ÷ {divisor}", "{output}"],
+  "summary": ["{clock_mhz} → {frequency_hz}", "÷ {divisor}", "{output}"],
   "ai_hints": [
     "Prefer the clock enable: logic stays on clk and does its work when enable is 1.",
     "The divided clock is made by logic: fine for a pin or slow logic, not for precise timing.",

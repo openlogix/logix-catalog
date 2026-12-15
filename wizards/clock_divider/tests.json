@@ -34,16 +34,16 @@
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "number", "divisor": 12000},
       "expect": {
-        "results": {"frequency": 1000},
         "emphasized": [],
-        "contains": ["assign enable = count == 14'd11999;"]
+        "contains": ["assign enable = count == 14'd11999;", "1 for a cycle every 12000 cycles"],
+        "lacks": ["MHz", "kHz", " Hz"]
       }
     },
     {
       "name": "Divide by a number, a divided clock",
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "number", "divisor": 3, "output": "clock"},
-      "expect": {"results": {"frequency": 4000000}, "contains": ["output reg  clk_out = 1'b0"]}
+      "expect": {"contains": ["output reg  clk_out = 1'b0", "// clk / 3"], "lacks": ["MHz"]}
     },
     {
       "name": "Divide by a number that isn't whole",
@@ -52,10 +52,10 @@
       "expect": {"error": "The number must be a whole number, such as 3."}
     },
     {
-      "name": "A frequency given while dividing by a number is ignored",
+      "name": "A clock and a frequency given while dividing by a number are ignored",
       "board": "icesugar-1-5",
-      "parameters": {"divide_by": "number", "divisor": 4, "frequency_hz": 1},
-      "expect": {"results": {"frequency": 3000000}}
+      "parameters": {"divide_by": "number", "divisor": 4, "clock_mhz": 50, "frequency_hz": 1},
+      "expect": {"emphasized": [], "contains": ["every 4 cycles."], "lacks": ["MHz"]}
     },
     {
       "name": "A clock enable with a reset input",
