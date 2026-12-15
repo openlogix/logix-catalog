@@ -8,7 +8,9 @@
         "results": {"bits": 2048},
         "file": "rom.v",
         "contains": [
-          "initial $readmemh(\"rom.hex\", mem);",
+          "$readmemh(\"rom.hex\", mem);",
+          "// mem's words at the start, one per line in hexadecimal, from the project's",
+          "// data gets addr's word on each rising edge of clk.",
           "always @(posedge clk) data <= mem[addr];"
         ]
       }

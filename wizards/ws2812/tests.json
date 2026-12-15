@@ -11,7 +11,10 @@
           "index = 3'd0,",
           "{color[15:8], color[23:16], color[7:0]}",
           "shift[23] ? 4'd10 : 4'd5",
-          "wire [23:0] ws2812_color;"
+          "wire [23:0] ws2812_color;",
+          "  // Counts a bit's clock cycles, from 0 to 14: data is 1 for the first 5 of",
+          "  // top, shift[23]: after each bit, {shift[22:0], 1'b0} moves every bit up one",
+          "      // 1 for the bit's first 5 or 10 cycles, by the bit sent."
         ]
       }
     },
@@ -28,7 +31,7 @@
       "name": "A clock too slow",
       "board": "icesugar-1-5",
       "parameters": {"clock_mhz": 2},
-      "expect": {"error": "too slow for WS2812"}
+      "expect": {"error": "too slow for WS2812 timing. Choose a faster clock"}
     }
   ]
 }

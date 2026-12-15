@@ -74,7 +74,7 @@
     },
     {
       "id": "init_file",
-      "label": "Start from file",
+      "label": "Start file",
       "type": "text",
       "default": "",
       "help": "Optional: a file in the project, such as data.hex, with the words the RAM starts with. Empty: every word starts at 0."
@@ -99,9 +99,10 @@
       "help": "How the file writes its words."
     }
   ],
+  "summary": ["{depth} of {width}", "{ports}", "{clocks}"],
   "ai_hints": [
     "A read gives its word one clock cycle after the address, as block RAM does.",
-    "A start file is read from the project folder, one word per line; missing words start as x.",
+    "A start file is read from the project folder, one word per line; missing words start at 0.",
     "Warns when it won't fit in the FPGA's block RAM (iCE40 UltraPlus SPRAM isn't counted).",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]

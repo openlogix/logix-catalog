@@ -108,9 +108,9 @@ parameters' values as `{id}`, the way people read them (a choice's
 label, a number with its unit), joined with ", ". A part whose parameter
 has no value, such as the iCE40's PLL cell on another family, is left
 out. The PLL Wizard's, `["{input_mhz} → {output_mhz}", "{pll_cell}",
-"{simulation}"]`, gives "12 MHz → 48 MHz, SB_PLL40_PAD, Pass the input
-clock through". Without it, the line has every value but the module's
-name, each with its label.
+"{simulation}"]`, gives "12 MHz → 48 MHz, SB_PLL40_PAD, Pass through".
+Without it, the line has every value but the module's name, each with
+its label.
 
 The engine offers a Wizard as unavailable, with a reason the client
 shows, when the board's FPGA isn't in `families` or the board lacks a
@@ -145,6 +145,117 @@ written as advice to weigh. The PLL Wizard's:
 do: Clocks, Memory, I/O, Communication, Math and Debug. Each has an ID,
 a `name` and a one-line `description`. Clients show only the groups that
 have a Wizard. A new group is a change to this file, rarely needed.
+
+## Rules for a Wizard's form and code
+
+Every Wizard follows these rules, so they look and work alike. They come
+from the user's review of the PLL and Clock Divider Wizards (the user's
+rules, 2026-12-13 and 2026-12-14, generalized to every Wizard at the
+user's request); points marked (Claude's) were added to them.
+
+### The form
+
+- The first field is `module_name`, and a field that turns another on or
+  off, or changes what it means, comes before it (wizard.json, above).
+- A field that doesn't apply to the values chosen is hidden
+  (`shown_when`), not shown greyed out: dividing by a number needs no
+  frequency fields.
+- Labels are short, a word or two, the way people say them: Input and
+  Output, not Input clock and Target clock; Reset input, not Restart
+  input. The name of a Wizard says what it makes, and clients leave out
+  the word Wizard where it goes without saying, such as in a menu of
+  Wizards.
+- Every choice that changes the code is a field people see, with a
+  sensible default: no hidden choice made for them, and never one made
+  from a net's name. A default may come from the board (`defaults()`),
+  such as the PLL cell that fits the board's clock pin.
+- Parameters that can't be used leave the code empty, with the error in
+  its place: the form keeps its shape.
+- An error is plain sentences, each standing on its own, with no colon
+  between a problem and its fix: "The iCE40 PLL takes 10 to 133 MHz in,
+  and 1 MHz is outside that range. Choose an input between 10 and 133
+  MHz."
+- Results that matter are values with units; one people should notice,
+  such as a frequency other than the one asked for, is emphasized.
+- `summary` is short: values and the words that tell them apart, such
+  as "12 MHz → 48 MHz, SB_PLL40_PAD, Pass through".
+
+### The code
+
+- A Wizard makes a module of its own, named by `module_name` (its file
+  `<module_name>.v`), with its instantiation: never lines to paste into
+  the user's module. So a project can have several, and its marks
+  enclose code no one edits.
+- Its comments are for beginners as well as experts: Open Logix is
+  meant for students, makers and beginners too. The module's first
+  lines say what it does; each port has a short comment (its frequency,
+  what 1 means: "1 for a cycle every 12000 cycles"); and each register
+  says what it holds or counts, and when and why it changes, including
+  a Verilog idiom a beginner may not know.
+- Comments say what the code doesn't show: never a cell's name, its
+  parameters' values or which ports are unused, and never how to use the
+  module (no "Paste into…" or "Use clk_pll for…": the instantiation, the
+  `help` lines and the AI hints say that).
+- Comments are neutral about the board: the code works on any board of
+  the families it's made for, so they name frequencies and counts, not
+  the board.
+- Clear code over dense code, when it costs nothing in the hardware:
+  an indented `if`/`else` rather than a long chain of `? :`. A short
+  `? :` that picks one of two values stays.
+- An output that drives the user's logic comes from a register (a
+  flip-flop) where that costs at most a cycle the code makes up for, so
+  the user's logic gets the whole clock cycle: the Clock Divider's
+  enable is set a cycle early.
+- A library cell is instantiated with every port, an unused one as
+  `.PORT()`, and only the parameters whose values differ from the
+  cell's defaults.
+- Numbers are written in decimal with their exact width (`14'd11998`,
+  `{W{1'b0}}`); binary or hex only for a bit pattern.
+- Lines are at most 80 characters, indentation included: a long comment
+  is broken where it reads well, not left for an editor to wrap (the
+  tests check it). Only a long name given in the form, such as a
+  module's, may push a line of code past it.
+- The code is laid out as Logix IDE's Format (Verible) would, so
+  formatting it changes nothing (Editing a Wizard's code again, below);
+  nothing tests the layout against Verible.
+- No warnings anywhere: lint (Verilator and Verible), builds, tests and
+  simulation, for every value the form allows (such as no `count >= 0`,
+  always true for an unsigned count, and a `timescale` where simulation
+  code needs one).
+- Code that differs between a build and a simulation uses
+  `` `ifdef SYNTHESIZE ``, which Logix Engine defines in builds (and in
+  lint, unless asked not to) and never in testbenches, and a comment about
+  the simulation code goes inside its branch.
+- Generated code follows Open Logix's rules for HDL code: every register
+  starts at 0, no reset unless the design needs one, and no x in a
+  simulation.
+- A module's clock is `clk` (`write_clk` and `read_clk` with two), and a
+  module that holds state a design may need to clear, such as a FIFO's
+  words or a bus transfer in progress, has a `reset` input, active high
+  and synchronous (one per clock domain, such as `write_reset`), always
+  there, not a parameter; what reset leaves as it was (a memory, the last
+  data read) is in an `always` block of its own. A module that needs no
+  reset may offer one as a field, Reset input (1: stop, back to its
+  start). (The reset rules are Claude's.)
+- The instantiation connects `clk` to `clk`, and every other port to a
+  wire named `<module>_<port>`, declared above it; a reset's wire is tied
+  to 0, with a comment. The form asks for no net names: people rename the
+  wires where they paste the instantiation. (Claude's.)
+- A value people may want to set where they instantiate the module can
+  be a Verilog parameter, as the Clock Divider's Divide by Parameter.
+  (Claude's.)
+
+### Changing a Wizard
+
+- A change that changes the code made for the same values reaches people
+  as an update they choose (Updating a Wizard's code, below), so make one
+  only for a reason worth it, and check every variant of the form: the
+  code with comments stripped is the same as before where it should be,
+  a simulation of the old and new modules matches, and Verible, both
+  Verilator lint runs (`--lint-only --timing` and `-Wall`) and a yosys
+  build print nothing. (Claude's.)
+- Its tests check the key lines and comments of the code (`contains`),
+  not the whole text. (Claude's.)
 
 ## The script API (api 1)
 
@@ -183,29 +294,8 @@ Wizards file (Logix IDE's `wizards.v`), which builds as it is: Logix
 Engine's `edit_wizards_file` adds, replaces, deletes and duplicates them
 there, and turns them off without deleting them, such as to try two PLLs
 (Logix IDE: its Wizards page).
-Text and messages are for people, in plain words. Generated code follows
-Open Logix's rules for HDL code: every register starts at 0, no reset
-unless the design needs one, and no x in a simulation.
-A module's clock is `clk` (`write_clk` and `read_clk` with two), and a
-module that holds state a design may need to clear, such as a FIFO's
-words or a bus transfer in progress, has a `reset` input, active high and
-synchronous (one per clock domain, such as `write_reset`), always there,
-not a parameter; what reset leaves as it was (a memory, the last data
-read) is in an `always` block of its own. The instantiation connects
-`clk` to `clk`, and every other port to a wire named `<module>_<port>`,
-declared above it; a reset's wire is tied to 0, with a comment.
-The form asks for no net names: people rename the wires where they paste
-the code.
-Its lines are at most 80 characters, indentation included: a long
-comment is broken where it reads well, not left for an editor to wrap
-(the tests check it). Only a long name given in the form, such as a module's,
-may push a line of code past it. Comments say what the code doesn't
-show: never a cell's name, its parameters' values or which ports are
-unused. Numbers are written in decimal (`7'd63`); binary or hex only for
-a bit pattern.
-Code that differs between a build and a simulation uses
-`` `ifdef SYNTHESIZE ``, which Logix Engine defines in builds (and in lint,
-unless asked not to) and never in testbenches.
+Text and messages are for people, in plain words, and the code follows
+the rules above (Rules for a Wizard's form and code).
 
 `context`, the **Wizard context**, tells the script about the board. It
 is the same for every Wizard (the values people chose come separately,

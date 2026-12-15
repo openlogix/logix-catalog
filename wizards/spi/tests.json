@@ -4,7 +4,15 @@
       "name": "iCESugar, the default: 1 MHz from 12 MHz",
       "board": "icesugar-1-5",
       "parameters": {},
-      "expect": {"file": "spi.v", "results": {"sck_hz": 1000000, "half": 6}, "emphasized": []}
+      "expect": {
+        "file": "spi.v",
+        "results": {"sck_hz": 1000000, "half": 6},
+        "emphasized": [],
+        "contains": [
+          "// count counts clock cycles, 0 to 5, in each half period of SCK.",
+          "// The bits still to send, the next one at bit 7: they move up one place"
+        ]
+      }
     },
     {
       "name": "Never faster than asked",

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -231,8 +231,7 @@ function run(params, context) {
   var L = comment("", [
     "Counter: " + (dir === "up" ? "counts up" : dir === "down" ? "counts down" : "counts up or down") +
       " through " + n + " values, 0 to " + (n - 1) + ", one step a cycle" +
-      (params.enable ? " while enable is 1" : "") + ", and wraps around.",
-    "wrap is 1 in the cycles where the count steps from its last value back to its first."
+      (params.enable ? " while enable is 1" : "") + ", and wraps around."
   ]);
   var p = [["input", "wire", 1, "clk", "The clock"]];
   if (params.enable) p.push(["input", "wire", 1, "enable", "1: count this cycle"]);
@@ -242,8 +241,9 @@ function run(params, context) {
     p.push(["input", "wire", 1, "load", "1: take load_value, before counting"]);
     p.push(["input", "wire", w, "load_value", "At most " + (n - 1)]);
   }
-  p.push(["output", "reg", w, "count = " + zero, "0 to " + (n - 1)]);
-  p.push(["output", "wire", 1, "wrap", "1 when the count wraps around"]);
+  p.push(["output", "reg", w, "count = " + zero, "The count, 0 to " + (n - 1)]);
+  p.push(["output", "wire", 1, "wrap", dir === "up" ? "1 in the step from " + (n - 1) + " to 0" :
+    dir === "down" ? "1 in the step from 0 to " + (n - 1) : "1 in a step that wraps around"]);
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
@@ -254,6 +254,19 @@ function run(params, context) {
   if (dir === "up") L.push("  assign wrap = " + en + up + ";");
   else if (dir === "down") L.push("  assign wrap = " + en + down + ";");
   else L.push("  assign wrap = " + en + "(down ? " + down + " : " + up + ");");
+  // What the count does after its last value, as the code shows it.
+  var after = function (down) {
+    if (!full) return down ? "after 0 it goes back to " + (n - 1) : "after " + (n - 1) + " it goes back to 0";
+    var b = w === 1 ? "1 bit" : w + " bits";
+    return down ? "after 0 it wraps to " + (n - 1) + " by itself (0 - 1 gives " + (n - 1) + " in " + b + ")" :
+      "after " + (n - 1) + " it wraps to 0 by itself (" + n + " doesn't fit in " + b + ")";
+  };
+  var steps = dir === "up_down" ? "Counting up, " + after(false) + "; counting down, " + after(true) + "." :
+    after(dir === "down").replace(/^a/, "A") + ".";
+  var first = params.clear && params.load ? " clear comes first, then load, then counting." :
+    params.clear ? " clear comes before counting." : params.load ? " load comes before counting." : "";
+  L = L.concat(comment("  ", ["count takes a step each cycle" + (params.enable ? " while enable is 1" : "") +
+    "." + first + " " + steps]));
   L.push("  always @(posedge clk) begin");
   var kw = "if";
   if (params.clear) {
@@ -265,8 +278,11 @@ function run(params, context) {
     kw = "else if";
   }
   var head = params.enable ? (kw + " (enable)") : (kw === "if" ? "" : "else");
-  if (dir === "up_down") {
-    L.push("    " + (head ? head + " " : "") + "begin");
+  if (dir === "up_down" && !head) {
+    L.push("    if (down) count <= " + downNext + ";");
+    L.push("    else count <= " + upNext + ";");
+  } else if (dir === "up_down") {
+    L.push("    " + head + " begin");
     L.push("      if (down) count <= " + downNext + ";");
     L.push("      else count <= " + upNext + ";");
     L.push("    end");

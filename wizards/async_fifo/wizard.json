@@ -38,10 +38,12 @@
       "help": "How many words it holds: a power of 2."
     }
   ],
+  "summary": ["{depth} of {width}"],
   "ai_hints": [
     "Each side uses its own clock's ports: write, write_data and full; read, read_data, empty.",
     "Positions cross in Gray code through two flip-flops: safe at any clock ratio.",
     "full and empty clear a few cycles late, never early; for one clock use the FIFO Wizard.",
+    "To empty it, hold both resets at 1 for two slow-clock cycles, with no write or read.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

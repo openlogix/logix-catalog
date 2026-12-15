@@ -10,7 +10,11 @@
         "contains": [
           "reg signed [3:0] quarters = 4'd0;",
           "count <= up ? count + 8'd1 : count - 8'd1;",
-          "wire rotary_encoder_a;"
+          "wire rotary_encoder_a;",
+          "  // A and B each pass through two registers, a synchronizer: a pin that changes",
+          "  // 1 when that step is up: A before is B now. ~^ is 1 when two bits are equal.",
+          "  // Counts quarter steps since the last detent, up and down, from -3 to 3",
+          "  // One more or one less after each step, by its direction."
         ]
       }
     },

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -251,12 +251,12 @@ function run(params, context) {
   var clockHz = params.clock_mhz * 1e6;
   // Each digit is lit for `divide` cycles in turn.
   var divide = n === 1 ? 1 : Math.round(clockHz / (params.refresh_hz * n));
-  if (n > 1 && divide < 2) return { error: "The refresh rate is too high for the clock." };
-  if (divide > 4294967296) return { error: "The refresh rate is too low for the clock." };
+  if (n > 1 && divide < 2) return { error: "The refresh rate is too high for the clock. Choose a lower rate or a faster clock." };
+  if (divide > 4294967296) return { error: "The refresh rate is too low for the clock. Choose a higher rate or a slower clock." };
   var actual = clockHz / (divide * n);
   var warnings = [];
   if (n > 1 && actual < 60) {
-    warnings.push("At " + fmt(actual, 1) + " Hz the display may flicker: 60 Hz or more doesn't.");
+    warnings.push("At " + fmt(actual, 1) + " Hz the display may flicker. Choose 60 Hz or more.");
   }
   var segLow = params.segments_active === "low";
   var digLow = params.digits_active === "low";
@@ -283,7 +283,13 @@ function run(params, context) {
   L = L.concat(ports(list));
   L.push(");");
   if (n > 1) {
-    L.push("  // The digit lit now, each for " + divide + " cycles.");
+    L = L.concat(comment("  ", [
+      "count counts clock cycles from 0 to " + (divide - 1) + ", then starts again: " +
+        "each digit is lit for " + divide + " cycles.",
+      "digit is the digit to light, 0 to " + (n - 1) + ": the next one each time " +
+        "count starts again" +
+        (Math.pow(2, dw) === n ? ", back to 0 after " + (n - 1) + " as it overflows." : ".")
+    ]));
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  reg " + range(dw) + "digit = " + dec(0, dw) + ";");
     L.push("  always @(posedge clk) begin");
@@ -299,8 +305,12 @@ function run(params, context) {
     L.push("    end");
     L.push("  end");
   }
+  if (n > 1) {
+    L = L.concat(comment("  ", ["The digit's 4 bits of value: [digit*4+:4] is 4 bits from bit digit*4 up."]));
+  }
   L.push("  wire [3:0] hex = " + (n > 1 ? "value[digit*4+:4]" : "value") + ";");
-  L.push("  // The digit's segments, g to a.");
+  L = L.concat(comment("  ", ["The segments that show hex, g to a, 1 for lit: a case picks them " +
+    "on every clock cycle."]));
   // Two spaces after reg: Verible lines it up with the wire above.
   L.push("  reg  [6:0] pattern = 7'd0;");
   L.push("  always @(posedge clk) begin");
@@ -311,15 +321,21 @@ function run(params, context) {
   L.push("    endcase");
   L.push("  end");
   if (n > 1) {
-    L.push("  // The lit digit, one cycle later, as pattern.");
+    L.push("  // The digit that pattern is for: digit, a cycle late as pattern is.");
     L.push("  reg " + range(dw) + "shown = " + dec(0, dw) + ";");
     L.push("  always @(posedge clk) shown <= digit;");
   }
   if (dots) {
+    L.push("  // The digit's decimal point, 1 for lit, a cycle later as pattern is.");
     L.push("  reg dot = 1'b0;");
     L.push("  always @(posedge clk) dot <= " + (n > 1 ? "dots[digit]" : "dots") + ";");
   }
   var lit = dots ? "{dot, pattern}" : "pattern";
+  var notes = [];
+  if (dots) notes.push("{a, b} joins bits.");
+  if (segLow || (digLow && n > 1)) notes.push("~ turns each 1 into 0 and each 0 into 1, for pins lit at 0.");
+  if (n > 1) notes.push("1 << shown is a 1 moved up to the bit of the digit shown.");
+  if (notes.length) L = L.concat(comment("  ", [notes.join(" ")]));
   L.push("  assign segments = " + (segLow ? "~" + lit : lit) + ";");
   if (n > 1) {
     L.push("  assign digits = " + (digLow ? "~(" + dec(1, n) + " << shown)" : dec(1, n) + " << shown") + ";");

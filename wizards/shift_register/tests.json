@@ -6,7 +6,12 @@
       "parameters": {},
       "expect": {
         "file": "shift_register.v",
-        "contains": ["data <= {data[6:0], serial_in};", "assign serial_out = data[7];"]
+        "contains": [
+          "data <= {data[6:0], serial_in};",
+          "assign serial_out = data[7];",
+          "// Shift register: 8 bits that move one place toward bit 7 at each rising",
+          "output wire       serial_out    // Bit 7, the next to leave"
+        ]
       }
     },
     {
@@ -16,7 +21,8 @@
       "expect": {
         "contains": [
           "if (load) data <= data_in;",
-          "else if (shift) data <= {serial_in, data[9:1]};"
+          "else if (shift) data <= {serial_in, data[9:1]};",
+          "// leaves and serial_in enters at bit 9. {serial_in, data[9:1]} joins"
         ]
       }
     }

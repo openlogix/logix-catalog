@@ -38,6 +38,7 @@
       "help": "The serial line's speed, the same in the script on the computer: 115200 works with every USB serial port."
     }
   ],
+  "summary": ["{baud}"],
   "ai_hints": [
     "Frames are SLIP (RFC 1055); the module's comment has a matching Python script.",
     "Send: tx_valid with tx_data when tx_ready; tx_end 1 with a frame's last byte.",

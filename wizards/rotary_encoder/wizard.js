@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -242,7 +242,13 @@ function run(params, context) {
   if (cb) list.push(["output", "reg", cb, "count = " + dec(0, cb), "Steps up minus steps down, wrapping"]);
   L = L.concat(ports(list));
   L.push(");");
-  L.push("  // A and B, synchronized to clk, then the values before.");
+  L = L.concat(comment("  ", [
+    "A and B each pass through two registers, a synchronizer: a pin that changes close to " +
+      "a clock edge can leave the first undecided for a moment, and the second gives it a " +
+      "cycle to settle. {x[0], pin} moves the pin in at the bottom on every clock cycle, so " +
+      "a_sync[1] and b_sync[1] are the pins' values to use.",
+    "a_last and b_last are a_sync[1] and b_sync[1] one cycle earlier, to see which changed."
+  ]));
   L.push("  reg [1:0] a_sync = 2'd0;");
   L.push("  reg [1:0] b_sync = 2'd0;");
   L.push("  reg       a_last = 1'b0;");
@@ -253,15 +259,21 @@ function run(params, context) {
   L.push("    a_last <= a_sync[1];");
   L.push("    b_last <= b_sync[1];");
   L.push("  end");
-  L.push("  // One of A and B changed: a quarter step, up when A before is B now.");
+  L.push("  // 1 when one of A and B changed: a quarter step. ^ is 1 when two bits differ.");
   L.push("  wire quarter = (a_sync[1] ^ a_last) ^ (b_sync[1] ^ b_last);");
+  L.push("  // 1 when that step is up: A before is B now. ~^ is 1 when two bits are equal.");
   L.push("  wire forward = a_last ~^ b_sync[1];");
   if (per === 1) {
     L.push("  always @(posedge clk) begin");
     L.push("    step <= quarter;");
     L.push("    if (quarter) up <= forward;");
   } else {
-    L.push("  // Quarter steps since the last detent, from -" + per + " to " + per + ".");
+    L = L.concat(comment("  ", [
+      "Counts quarter steps since the last detent, up and down, from -" + (per - 1) + " to " +
+        (per - 1) + " (signed: it can be below 0). One more up from " + (per - 1) +
+        ", or down from -" + (per - 1) + ", is a detent: it sets step for one cycle and up to " +
+        "its direction, and quarters back to 0."
+    ]));
     L.push("  reg signed " + range(sw) + "quarters = " + dec(0, sw) + ";");
     L.push("  always @(posedge clk) begin");
     L.push("    step <= 1'b0;");
@@ -281,6 +293,7 @@ function run(params, context) {
   }
   L.push("  end");
   if (cb) {
+    L.push("  // One more or one less after each step, by its direction.");
     L.push("  always @(posedge clk) begin");
     L.push("    if (step) count <= up ? count + " + dec(1, cb) + " : count - " + dec(1, cb) + ";");
     L.push("  end");

@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
   "name": "DDS Sine Wizard",
-  "description": "Makes a sine of a frequency you choose, one sample a clock cycle, by direct digital synthesis, and says how far off the frequency it gets is.",
+  "description": "Makes a sine of the frequency you choose, one sample a clock cycle, by direct digital synthesis.",
   "group": "math",
   "api": 1,
   "context": 1,
@@ -73,7 +73,7 @@
     },
     {
       "id": "output",
-      "label": "Samples",
+      "label": "Output",
       "type": "choice",
       "default": "unsigned",
       "choices": [
@@ -86,9 +86,10 @@
       ]
     }
   ],
+  "summary": ["{clock_mhz} → {frequency}", "{bits} bits", "{output}"],
   "ai_hints": [
     "Feed the samples to a PWM or a DAC, with a low-pass filter, to hear or see the sine.",
-    "Another frequency needs only another STEP: the comment at the top gives the formula.",
+    "Another frequency needs only another STEP: the comment above STEP gives the formula.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

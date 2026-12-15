@@ -7,7 +7,10 @@
       "expect": {
         "results": {"cycles": 2},
         "file": "reset_sync.v",
-        "contains": ["always @(posedge clk) ready <= {ready[0:0], 1'b1};"],
+        "contains": [
+          "always @(posedge clk) ready <= {ready[0:0], 1'b1};",
+          "// {ready[0:0], 1'b1} shifts ready one bit up, with a 1 coming in at bit 0."
+        ],
         "lacks": ["reset_in"]
       }
     },
@@ -16,7 +19,11 @@
       "board": "arty-s7-25",
       "parameters": {"reset_input": "active_low", "stages": 3, "output": "active_low"},
       "expect": {
-        "contains": ["always @(posedge clk or posedge request) begin", "assign reset_n = ready[2];"]
+        "contains": [
+          "always @(posedge clk or posedge request) begin",
+          "assign reset_n = ready[2];",
+          "// With posedge request in its list, the block runs as soon as request rises,"
+        ]
       }
     }
   ]

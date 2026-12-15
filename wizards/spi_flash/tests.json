@@ -13,9 +13,13 @@
           "wire spi_flash_reset = 1'b0;",
           "assign sck    = level;",
           "assign wp_n   = 1'b1;",
-          "{8'd32, where}"
+          "tx     <= 8'd32;",
+          "reg [23:0] header = 24'd0;",
+          "// The stages, between transfers:",
+          "the last assignment in a cycle wins",
+          "{rx[6:0], miso} moves rx up a bit"
         ],
-        "lacks": ["USRMCLK", "STARTUPE2"]
+        "lacks": ["USRMCLK", "STARTUPE2", "board", "Warning", "pulse start"]
       }
     },
     {
@@ -25,7 +29,12 @@
       "expect": {
         "results": {"sck_hz": 12500000, "half": 1, "free_from": "0x90000"},
         "emphasized": [],
-        "contains": ["USRMCLK sck_pin (", "{8'd216, where}", "output wire        hold_n"],
+        "contains": [
+          "USRMCLK sck_pin (",
+          "tx     <= 8'd216;",
+          "wire sck = level;",
+          "output wire        hold_n"
+        ],
         "lacks": ["STARTUPE2", "output wire sck"]
       }
     },
@@ -36,7 +45,7 @@
       "expect": {
         "results": {"sck_hz": 16666666.7, "half": 3, "free_from": "0x220000"},
         "emphasized": [],
-        "contains": ["STARTUPE2 sck_pin ("],
+        "contains": ["STARTUPE2 sck_pin (", ".CFGCLK   (),"],
         "lacks": ["USRMCLK"]
       }
     },
@@ -50,7 +59,7 @@
       "name": "Not on Gowin FPGAs",
       "board": "sipeed-tang-nano-9k",
       "parameters": {},
-      "expect": {"unavailable": "doesn't work on GW1N FPGAs"}
+      "expect": {"unavailable": "doesn't work on GW1N FPGAs. Their flash pins"}
     }
   ]
 }

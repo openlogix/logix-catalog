@@ -11,7 +11,8 @@
         "contains": [
           "if (reset) begin",
           "wire uart_reset = 1'b0;",
-          "localparam integer CYCLES = 104;",
+          "reg [6:0] tx_cycle = 7'd0;  // Cycles into the bit being sent",
+          "// {} joins bits: the stop bit, the byte, then the start bit at bit 0.",
           ".tx      (uart_tx)",
           ".rx      (uart_rx)",
           "tx_bits  <= {1'b1, tx_data, 1'b0};"
@@ -26,7 +27,7 @@
       "expect": {
         "results": {"cycles": 9, "error": 2.56},
         "emphasized": ["baud", "error"],
-        "contains": ["// Warning: The baud rate is"]
+        "contains": ["// Warning: The baud rate is 2.56% off 1300000, and more than 2% may"]
       }
     },
     {
@@ -34,7 +35,7 @@
       "board": "icesugar-1-5",
       "parameters": {"baud": 3000000},
       "expect": {
-        "error": "The clock must be at least 8 times the baud rate: 12 MHz can't make 3000000 baud."
+        "error": "A 12 MHz clock can't make 3000000 baud. The clock must be at least 8 times the baud rate."
       }
     },
     {
@@ -52,7 +53,13 @@
       "board": "icesugar-1-5",
       "parameters": {"parts": "rx", "fifo": "depth64"},
       "expect": {
-        "contains": ["uart_fifo rx_fifo (", "rx_lost <= rx_got && rx_full;", "mem[0:63]"],
+        "contains": [
+          "uart_fifo rx_fifo (",
+          "rx_lost <= rx_got && rx_full;",
+          "mem[0:63]",
+          "count > {6'd0, read_valid};",
+          "// The data bits read, each in at bit 7"
+        ],
         "lacks": ["tx_data"]
       }
     },

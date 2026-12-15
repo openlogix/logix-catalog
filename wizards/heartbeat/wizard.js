@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -240,8 +240,9 @@ function run(params, context) {
   var cw = bitsFor(divide - 1);
   var L = comment("", [
     "Heartbeat LED: " + (beat ? "two short flashes, like a heartbeat," : "a blink, on half the time,") +
-      " " + fmt(actual, 3) + " times a second, from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
-    "While it beats, the design is loaded and its clock runs."
+      " " + fmt(actual, 3) + (fmt(actual, 3) === "1" ? " time" : " times") + " a second, from a " +
+      fmt(params.clock_mhz, 6) + " MHz clock.",
+    "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs."
   ]);
   L.push("module " + name + " (");
   var p = [
@@ -250,8 +251,12 @@ function run(params, context) {
   ];
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  // Each period is 16 slices of " + divide + " cycles.");
   if (divide > 1) {
+    L = L.concat(comment("  ", [
+      "Each " + (beat ? "beat" : "blink") + " is 16 slices of " + divide + " cycles. count counts the cycles " +
+        "of a slice, 0 to " + (divide - 1) + ", then starts again; slice counts the slices, 0 to 15, and " +
+        "goes from 15 back to 0 by itself, since 16 doesn't fit in 4 bits."
+    ]));
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  reg [3:0] slice = 4'd0;");
     L.push("  always @(posedge clk) begin");
@@ -263,9 +268,15 @@ function run(params, context) {
     L.push("    end");
     L.push("  end");
   } else {
+    L = L.concat(comment("  ", [
+      "Each " + (beat ? "beat" : "blink") + " is 16 cycles. slice counts them, 0 to 15, and goes from 15 " +
+        "back to 0 by itself, since 16 doesn't fit in 4 bits."
+    ]));
     L.push("  reg [3:0] slice = 4'd0;");
     L.push("  always @(posedge clk) slice <= slice + 4'd1;");
   }
+  L.push(beat ? "  // The LED is lit in slices 0 and 2, two short flashes." :
+    "  // The LED is lit in slices 0 to 7, while bit 3 of slice is 0.");
   L.push("  wire lit = " + (beat ? "slice == 4'd0 || slice == 4'd2" : "!slice[3]") + ";");
   L.push("  assign led = " + (low ? "!lit" : "lit") + ";");
   L.push("endmodule");

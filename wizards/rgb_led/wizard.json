@@ -38,7 +38,7 @@
     },
     {
       "id": "current",
-      "label": "LED current",
+      "label": "Current",
       "type": "choice",
       "default": "ma4",
       "families": ["ice40"],
@@ -58,7 +58,7 @@
     },
     {
       "id": "active",
-      "label": "Lit when its pin is",
+      "label": "Lit at",
       "type": "choice",
       "default": "low",
       "choices": [
@@ -67,9 +67,10 @@
       ]
     }
   ],
+  "summary": ["Bits {bits}", "{clock_mhz}"],
   "ai_hints": [
     "On the board's RGB LED, the code follows its wiring: the iCE40 driver, or plain pins.",
-    "Lit when its pin is applies only to an LED that isn't one of the board's.",
+    "Lit at applies only to an LED that isn't one of the board's.",
     "Run it once per LED on boards with several; the module is the same for each.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]

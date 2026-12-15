@@ -29,7 +29,7 @@
     },
     {
       "id": "frequency_khz",
-      "label": "PWM frequency",
+      "label": "Frequency",
       "type": "number",
       "unit": "kHz",
       "min": 0.001,

@@ -63,7 +63,7 @@
     },
     {
       "id": "pulses",
-      "label": "Press and release pulses",
+      "label": "Pulses",
       "type": "boolean",
       "default": false,
       "help": "Adds on_press and on_release, each 1 for one clock cycle when a button is pressed or released."

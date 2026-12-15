@@ -10,9 +10,16 @@
         "contains": [
           ".RGB1    (led[0]),",
           "RGB0 green, RGB1 red, RGB2 blue",
-          "wire [7:0] rgb_led_driver_red;"
+          "wire [7:0] rgb_led_driver_red;",
+          "  // Counts clock cycles from 0 to 255, then overflows back to 0: one PWM",
+          "  // It's set on every clock cycle, from comparing each brightness with count;",
+          "// FPGA: ICE40UP5K-SG48 (iCE40)."
         ],
-        "lacks": ["wire [2:0] rgb_led;"]
+        "lacks": [
+          "wire [2:0] rgb_led;",
+          "board:",
+          "// The LED is on the FPGA's RGB LED driver (SB_RGBA_DRV)"
+        ]
       }
     },
     {
@@ -21,7 +28,8 @@
       "parameters": {"current": "ma24"},
       "expect": {
         "results": {"current": 24},
-        "contains": [".CURRENT_MODE(\"0b0\")", ".RGB0    (led[0]),"]
+        "contains": [".RGB0_CURRENT(\"0b111111\"),", ".RGB0    (led[0]),"],
+        "lacks": ["CURRENT_MODE"]
       }
     },
     {
@@ -48,7 +56,13 @@
       "name": "No RGB LED on the board, active low, on an ECP5",
       "board": "icesugar-pro",
       "parameters": {"active": "low"},
-      "expect": {"contains": ["assign led = ~lit;", "wire [2:0] rgb_led_driver_led;"]}
+      "expect": {
+        "contains": [
+          "assign led = ~lit;",
+          "wire [2:0] rgb_led_driver_led;",
+          "// ~ turns each 1 into 0 and each 0 into 1: a color is lit when its pin is 0."
+        ]
+      }
     },
     {
       "name": "A slow clock flickers",
