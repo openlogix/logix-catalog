@@ -103,7 +103,7 @@
         "file": "clock_divider.sv",
         "contains": [
           "module clock_divider #(",
-          "    parameter integer DIVISOR\n) (",
+          "    parameter integer DIVISOR  // required, 2 to 2147483647\n) (",
           "localparam integer BEFORE_LAST = DIVISOR - 2;",
           "enable <= count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",
