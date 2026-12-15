@@ -32,6 +32,11 @@
           "value": "number",
           "label": "Number",
           "help": "Give the whole number to divide the clock by."
+        },
+        {
+          "value": "parameter",
+          "label": "Parameter",
+          "help": "The module takes the number as a Verilog parameter, DIVISOR, set where it's instantiated: one module serves several dividers."
         }
       ]
     },
@@ -64,8 +69,8 @@
       "min": 2,
       "max": 4294967296,
       "default": 1000,
-      "shown_when": {"divide_by": ["number"]},
-      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from a 12 MHz clock."
+      "shown_when": {"divide_by": ["number", "parameter"]},
+      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from a 12 MHz clock. With Parameter, the value the instantiation and the parameter start with."
     },
     {
       "id": "output",
@@ -98,6 +103,7 @@
     "Prefer the clock enable: logic stays on clk and does its work when enable is 1.",
     "The divided clock is made by logic: fine for a pin or slow logic, not for precise timing.",
     "For a faster clock, or exact frequencies, use the PLL Wizard instead.",
+    "With Divide by Parameter, set DIVISOR (2 or more) in each instantiation.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }
