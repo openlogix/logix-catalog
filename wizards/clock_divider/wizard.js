@@ -243,7 +243,8 @@ function run(params, context) {
   var bad = badName("module name", name);
   if (bad) return { error: bad };
   // Parameter: the number is the module's DIVISOR, set where it's
-  // instantiated, so the code holds no number but the parameter's default.
+  // instantiated. DIVISOR has no default, so an instantiation without it is
+  // an error; that's SystemVerilog, so the module's file is .sv.
   var byParam = params.divide_by === "parameter";
   var byNumber = params.divide_by === "number" || byParam;
   // Dividing by a number needs no frequencies: the code then says none.
@@ -294,12 +295,12 @@ function run(params, context) {
     "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
       "use it for a slow clock or to drive a pin, not where its timing must match clk's."
   ]).concat(byParam ? [
-    "DIVISOR, 2 or more, is set where the module is instantiated." +
+    "DIVISOR, 2 or more, must be set where the module is instantiated: it has no default." +
       (enable ? "" : " With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0.")
   ] : []));
   if (byParam) {
     L.push("module " + name + " #(");
-    L.push("    parameter DIVISOR = " + divide);
+    L.push("    parameter integer DIVISOR");
     L.push(") (");
   } else {
     L.push("module " + name + " (");
@@ -395,7 +396,7 @@ function run(params, context) {
   L.push("  end");
   L.push("endmodule");
   var r = {
-    text: verible(L), file: name + ".v",
+    text: verible(L), file: name + (byParam ? ".sv" : ".v"),
     instantiation: wiring(name, p, null, null, byParam ? [["DIVISOR", divide]] : null),
     results: []
   };

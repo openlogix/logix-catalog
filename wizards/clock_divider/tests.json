@@ -100,9 +100,10 @@
       "parameters": {"divide_by": "parameter", "divisor": 500},
       "expect": {
         "emphasized": [],
+        "file": "clock_divider.sv",
         "contains": [
           "module clock_divider #(",
-          "    parameter DIVISOR = 500",
+          "    parameter integer DIVISOR\n) (",
           "localparam integer BEFORE_LAST = DIVISOR - 2;",
           "enable <= count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",

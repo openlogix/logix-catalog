@@ -183,8 +183,10 @@ user's request); points marked (Claude's) were added to them.
 ### The code
 
 - A Wizard makes a module of its own, named by `module_name` (its file
-  `<module_name>.v`), with its instantiation: never lines to paste into
-  the user's module. So a project can have several, and its marks
+  `<module_name>.v`, or `<module_name>.sv` for code that needs
+  SystemVerilog, such as the Clock Divider's DIVISOR, a parameter with no
+  default that each instantiation must set), with its instantiation:
+  never lines to paste into the user's module. So a project can have several, and its marks
   enclose code no one edits.
 - Its comments are for beginners as well as experts: Open Logix is
   meant for students, makers and beginners too. The module's first
@@ -298,8 +300,8 @@ defines three functions, and a fourth when it needs one:
   a version older than the Wizard's.
 
 The engine writes no files: it returns them, and the client decides where
-they go. A project can keep all its Wizard modules in one Verilog file, its
-Wizards file (Logix IDE's `wizards.v`), which builds as it is: Logix
+they go. A project can keep all its Wizard modules in one SystemVerilog
+file, its Wizards file (Logix IDE's `wizards.sv`), which builds as it is: Logix
 Engine's `edit_wizards_file` adds, replaces, deletes and duplicates them
 there, and turns them off without deleting them, such as to try two PLLs
 (Logix IDE: its Wizards page).
