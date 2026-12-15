@@ -68,7 +68,8 @@ The PLL Wizard's, shortened:
 | `families` | The FPGA families it works on (`fpgas/<family>.json`'s names). |
 | `requires` | Optional: the resource types the board must have, such as `clock`. |
 | `script` or `file` | Its script, or a fixed module's Verilog file: exactly one. |
-| `parameters` | What the user chooses, in the form's order (only with a script). |
+| `parameters` | What the user chooses, in the form's order (only with a script): the module's name, `module_name`, first. |
+| `summary` | Optional: the module's values in one short line, such as a list row's (below). |
 | `ai_hints` | Optional: hints for AI agents using the Wizard (below). Always the last field. |
 
 A parameter has an `id` (its key in the parameters the script gets), a
@@ -92,6 +93,16 @@ each key names a choice parameter listed before it, with the values it's
 shown for, such as `{"simulation": ["exact"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
+
+`summary` says how a module of the Wizard is described in one line, as
+Logix IDE's Wizards page lists them: its parts, each a text with
+parameters' values as `{id}`, the way people read them (a choice's
+label, a number with its unit), joined with ", ". A part whose parameter
+has no value, such as the iCE40's PLL cell on another family, is left
+out. The PLL Wizard's, `["{input_mhz} → {output_mhz}", "{pll_cell}",
+"{simulation}"]`, gives "12 MHz → 48 MHz, SB_PLL40_PAD, Pass the input
+clock through". Without it, the line has every value but the module's
+name, each with its label.
 
 The engine offers a Wizard as unavailable, with a reason the client
 shows, when the board's FPGA isn't in `families` or the board lacks a

@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "rgb_led_driver",
+      "help": "The module's name, and its file's (rgb_led_driver.v)."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -58,13 +65,6 @@
         {"value": "high", "label": "1 (active high)", "help": "A color is lit when its pin is 1."},
         {"value": "low", "label": "0 (active low)", "help": "A color is lit when its pin is 0."}
       ]
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "rgb_led_driver",
-      "help": "The module's name, and its file's (rgb_led_driver.v)."
     }
   ],
   "ai_hints": [

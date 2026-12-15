@@ -119,7 +119,8 @@ def wizard_schemas():
 def wizard_problems(wizard, folder, groups):
     """The rules wizard.json's schema can't express, as (where, what): a
     known group, its files in its folder, its tests (a script's), and
-    parameters whose ids, defaults, choices, families and shown_when fit."""
+    summary parts that name its parameters, and parameters whose ids,
+    defaults, choices, families and shown_when fit."""
     out = []
     if wizard["group"] not in groups:
         out.append(("group", f"Unknown group {wizard['group']!r}: wizards/groups.json lists the groups."))
@@ -128,6 +129,14 @@ def wizard_problems(wizard, folder, groups):
             out.append((field, f"No file {wizard[field]} in the Wizard's folder."))
     if "script" in wizard and not (folder / "tests.json").is_file():
         out.append(("(file)", "A Wizard with a script needs its tests, tests.json (tools/test_wizards.mjs runs them)."))
+    ids = {p["id"] for p in wizard.get("parameters", [])}
+    for i, part in enumerate(wizard.get("summary", [])):
+        names = re.findall(r"\{([^{}]*)\}", part)
+        if not names:
+            out.append((f"summary/{i}", "A summary part names no parameter, as {id}."))
+        for name in names:
+            if name not in ids:
+                out.append((f"summary/{i}", f"{{{name}}} isn't one of the Wizard's parameters."))
     seen = set()
     for i, p in enumerate(wizard.get("parameters", [])):
         where = f"parameters/{i}"

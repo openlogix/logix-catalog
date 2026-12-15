@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "seven_segment",
+      "help": "The module's name, and its file's (seven_segment.v)."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -65,13 +72,6 @@
         {"value": "high", "label": "1 (active high)", "help": "A digit is on when its pin is 1."},
         {"value": "low", "label": "0 (active low)", "help": "A digit is on when its pin is 0."}
       ]
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "seven_segment",
-      "help": "The module's name, and its file's (seven_segment.v)."
     }
   ],
   "ai_hints": [

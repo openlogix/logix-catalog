@@ -283,12 +283,13 @@ class Catalog(unittest.TestCase):
         w["parameters"][index["module_name"]].update(default="2clk")
         w["parameters"][index["simulation"]].update(default="later")
         w["families"] = ["ice40", "ecp5"]
+        w["summary"] = ["{input_mhz} to {nothing}", "plain words"]
         w["parameters"][index["pll_cell"]].update(families=["ice40", "gw1n"])
         w["parameters"][index["output_mhz"]].update(shown_when={"simulation": ["bypass"]})
         bad = sorted([index["input_mhz"], index["module_name"], index["simulation"], index["pll_cell"], index["output_mhz"],
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
-            "group", "script", *[f"parameters/{i}" for i in bad]])
+            "group", "script", "summary/0", "summary/1", *[f"parameters/{i}" for i in bad]])
         # The groups.
         self.assertEqual(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, **groups}), [])
         self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "Clocks": groups["clocks"]}))

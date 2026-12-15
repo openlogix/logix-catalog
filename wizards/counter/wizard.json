@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "counter",
+      "help": "The module's name, and its file's (counter.v)."
+    },
+    {
       "id": "modulus",
       "label": "Values",
       "type": "number",
@@ -50,13 +57,6 @@
       "type": "boolean",
       "default": false,
       "help": "Inputs that set the count to a given value."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "counter",
-      "help": "The module's name, and its file's (counter.v)."
     }
   ],
   "ai_hints": [

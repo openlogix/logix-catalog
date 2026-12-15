@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "pll",
+      "help": "The module's name, and its file's (pll.v). Give each PLL of a project its own, such as pll_video."
+    },
+    {
       "id": "input_mhz",
       "label": "Input",
       "type": "number",
@@ -29,13 +36,6 @@
       "max": 1000,
       "default": 48,
       "help": "The frequency you want. The Wizard finds the closest the PLL can make."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "pll",
-      "help": "The module's name, and its file's (pll.v). Give each PLL of a project its own, such as pll_video."
     },
     {
       "id": "pll_cell",
@@ -82,6 +82,7 @@
       "help": "What the module does when it's simulated, where the FPGA's PLL isn't there."
     }
   ],
+  "summary": ["{input_mhz} → {output_mhz}", "{pll_cell}", "{simulation}"],
   "ai_hints": [
     "Prefer it to a hand-written PLL cell: it keeps within the FPGA's divider and VCO limits.",
     "The output is the nearest frequency the PLL can make: results give it and its error.",

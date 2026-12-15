@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "ram",
+      "help": "The module's name, and its file's (ram.v)."
+    },
+    {
       "id": "width",
       "label": "Width",
       "type": "number",
@@ -90,13 +97,6 @@
         }
       ],
       "help": "How the file writes its words."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "ram",
-      "help": "The module's name, and its file's (ram.v)."
     }
   ],
   "ai_hints": [
