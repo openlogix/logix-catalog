@@ -207,6 +207,14 @@ function alignRanges(lines) {
 // The text of generated lines, lined up as Verible lines them up.
 function verible(lines) { return alignRanges(alignAssignments(lines)).join("\n") + "\n"; }
 
+// The declaration of `mem`, the memory's words, with its comment.
+function memoryDecl(width, depth) {
+  return comment("  ", [
+    "The words: mem is an array of " + depth + " words of " + width + (width > 1 ? " bits" : " bit") +
+      ", mem[0] to mem[" + (depth - 1) + "], which the FPGA keeps in its block RAM."
+  ]).concat(["  reg " + range(width) + "mem[0:" + (depth - 1) + "];"]);
+}
+
 // A FIFO module with one clock, first-word fall-through: read_data shows
 // the oldest word whenever empty is 0, and read takes it. `depth` is a
 // power of 2. Its lines, from "module" to "endmodule".
@@ -217,7 +225,7 @@ function fifoPorts(width, depth, noCount) {
     ["input", "wire", 1, "reset", "1: empty it"],
     ["input", "wire", width, "write_data", "The word to store"],
     ["input", "wire", 1, "write", "1: store write_data"],
-    ["output", "wire", 1, "full", "1: no room, write is ignored"],
+    ["output", "reg", 1, "full = 1'b0", "1: no room, write is ignored"],
     ["output", "reg", width, "read_data = " + dec(0, width), "The oldest word, unless empty"],
     ["output", "wire", 1, "empty", "1: nothing to read"],
     ["input", "wire", 1, "read", "1: take read_data"]
@@ -233,9 +241,11 @@ function fifoModule(name, width, depth, noCount) {
   var L = ["module " + name + " ("];
   L = L.concat(ports(fifoPorts(width, depth, noCount)));
   L.push(");");
-  L = L.concat(comment("  ", ["The words: mem is an array of " + depth + " words of " + width +
-    (width > 1 ? " bits" : " bit") + ", mem[0] to mem[" + (depth - 1) + "]."]));
-  L.push("  reg " + range(width) + "mem[0:" + (depth - 1) + "];");
+  L = L.concat(memoryDecl(width, depth));
+  if (noCount) {
+    L.push("  // The words it holds, read_data's included.");
+    L.push("  reg " + range(c) + "count = " + dec(0, c) + ";");
+  }
   L.push("  // Where the next word written goes, and where the next word read comes");
   L.push("  // from. Each moves on by one per word and, past the last word, wraps");
   L.push("  // around to 0 by itself.");
@@ -243,11 +253,6 @@ function fifoModule(name, width, depth, noCount) {
   L.push("  reg " + range(a) + "read_addr = " + dec(0, a) + ";");
   L.push("  // 1 while read_data holds a word, the oldest; empty is its opposite.");
   L.push("  reg read_valid = 1'b0;");
-  if (noCount) {
-    L.push("  // The words it holds, read_data's included: up by one when a word goes");
-    L.push("  // in, down by one when one goes out.");
-    L.push("  reg " + range(c) + "count = " + dec(0, c) + ";");
-  }
   L.push("  // put: a word goes in this cycle. take: read_data's word goes out.");
   L.push("  wire put = write && !full;");
   L.push("  wire take = read && read_valid;");
@@ -256,7 +261,6 @@ function fifoModule(name, width, depth, noCount) {
   L.push("  // counts read_data's word too). {" + (c - 1) + "'d0, read_valid} widens read_valid to");
   L.push("  // count's " + c + " bits.");
   L.push("  wire load = (!read_valid || take) && count > {" + dec(0, c - 1) + ", read_valid};");
-  L.push("  assign full  = count == " + dec(depth, c) + ";");
   L.push("  assign empty = !read_valid;");
   L.push("  // The memory and read_data, which reset leaves as they are.");
   L.push("  always @(posedge clk) begin");
@@ -269,18 +273,26 @@ function fifoModule(name, width, depth, noCount) {
   L.push("      read_addr <= " + dec(0, a) + ";");
   L.push("      read_valid <= 1'b0;");
   L.push("      count <= " + dec(0, c) + ";");
+  L.push("      full <= 1'b0;");
   L.push("    end else begin");
   L.push("      if (put) write_addr <= write_addr + " + dec(1, a) + ";");
   L.push("      if (load) read_addr <= read_addr + " + dec(1, a) + ";");
   L.push("      if (load) read_valid <= 1'b1;");
   L.push("      else if (take) read_valid <= 1'b0;");
+  L.push("      // count goes up by one when a word goes in, down when one goes out,");
+  L.push("      // and stays when both happen in the same cycle.");
   L.push("      if (put && !take) count <= count + " + dec(1, c) + ";");
   L.push("      else if (take && !put) count <= count - " + dec(1, c) + ";");
+  L.push("      // full turns on as a word fills the last free place, and off as a");
+  L.push("      // word goes out.");
+  L.push("      if (put && !take && count == " + dec(depth - 1, c) + ") full <= 1'b1;");
+  L.push("      else if (take) full <= 1'b0;");
   L.push("    end");
   L.push("  end");
   L.push("endmodule");
   return L;
 }
+
 // The checks both FIFO Wizards share; `least` is the smallest depth.
 function fifoChecks(params, least) {
   var bad = badName("module name", params.module_name);
