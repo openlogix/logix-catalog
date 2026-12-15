@@ -471,8 +471,12 @@ function run(params, context) {
   ]));
   L.push("  reg " + range(p) + "read_gray_w0 = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "read_gray_w1 = " + dec(0, p) + ";");
-  L.push("  // put: a word goes in this cycle.");
-  L.push("  wire put = write && !full;");
+  L.push("  // put: write_data goes in at this rising edge of write_clk, when write is 1,");
+  L.push("  // full is 0 and write_reset is 0. full means the memory's places are all");
+  L.push("  // taken (read_data may hold one word more). While full, write is ignored,");
+  L.push("  // even when a read in the same cycle makes room: full turns off about three");
+  L.push("  // write_clk cycles after the read.");
+  L.push("  wire put = write && !full && !write_reset;");
   L = L.concat(comment("  ", [
     "write_bin's next value: {" + a + "'d0, put} widens put to " + p + " bits, and " +
       "(x >> 1) ^ x turns a count x into Gray code."
@@ -509,11 +513,14 @@ function run(params, context) {
   L.push("  reg words = 1'b0;");
   L.push("  // 1 while read_data holds a word, the oldest; empty is its opposite.");
   L.push("  reg read_valid = 1'b0;");
-  L.push("  // take: read_data's word goes out this cycle.");
-  L.push("  wire take = read && read_valid;");
+  L.push("  // take: read_data's word goes out at this rising edge of read_clk, when read");
+  L.push("  // is 1, empty is 0 and read_reset is 0. While empty, read is ignored, even");
+  L.push("  // when a word is written in the same cycle: it shows on read_data, with");
+  L.push("  // empty 0, about four read_clk cycles after the write.");
+  L.push("  wire take = read && read_valid && !read_reset;");
   L.push("  // read_data takes the next word from the memory when it's free or being");
   L.push("  // taken, and the memory holds one.");
-  L.push("  wire load = (!read_valid || take) && words;");
+  L.push("  wire load = (!read_valid || take) && words && !read_reset;");
   L.push("  wire " + range(p) + "read_bin_next = read_bin + {" + a + "'d0, load};");
   L.push("  wire " + range(p) + "read_gray_next = (read_bin_next >> 1) ^ read_bin_next;");
   L.push("  assign empty = !read_valid;");
