@@ -8,7 +8,12 @@
         "results": {"frequency": 1000, "error": 0, "divide": 12000},
         "emphasized": [],
         "file": "clock_divider.v",
-        "contains": ["output reg  enable = 1'b0", "enable <= count == 14'd11998;"]
+        "contains": [
+          "output reg  enable = 1'b0",
+          "enable <= count == 14'd11998;",
+          "  // count counts clk's cycles",
+          "    // enable is 1 while count is 11999."
+        ]
       }
     },
     {
@@ -19,7 +24,8 @@
         "contains": [
           "if (count == 1'd1) count <= 1'd0;",
           "else count <= count + 1'd1;",
-          "clk_out <= count != 1'd1;"
+          "clk_out <= count != 1'd1;",
+          "    // clk_out is 0 while count is 0 and 1 while it's 1."
         ],
         "lacks": [">="]
       }
