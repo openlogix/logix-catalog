@@ -149,6 +149,9 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     for (const s of test.expect.lacks || []) {
       if (all.includes(s)) fail(where, `the output contains "${s}"`);
     }
+    if (test.expect.module_name !== undefined && out.module_name !== test.expect.module_name) {
+      fail(where, `module_name is ${out.module_name}, expected ${test.expect.module_name}`);
+    }
     if (test.expect.file !== undefined && out.file !== test.expect.file) fail(where, `file is ${out.file}, expected ${test.expect.file}`);
   }
 }

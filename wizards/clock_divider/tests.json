@@ -5,6 +5,7 @@
       "board": "icesugar-1-5",
       "parameters": {},
       "expect": {
+        "module_name": "clock_divider_1khz",
         "results": {"frequency": 1000, "error": 0, "divide": 12000},
         "emphasized": [],
         "file": "clock_divider.v",
@@ -53,6 +54,7 @@
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "number", "divisor": 12000},
       "expect": {
+        "module_name": "clock_divider_div12000",
         "emphasized": [],
         "contains": ["enable <= count == 14'd11998;", "1 for a cycle every 12000 cycles"],
         "lacks": ["MHz", "kHz", " Hz"]
@@ -99,6 +101,7 @@
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "parameter"},
       "expect": {
+        "module_name": "clock_divider",
         "emphasized": [],
         "file": "clock_divider.sv",
         "contains": [

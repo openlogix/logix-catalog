@@ -73,11 +73,14 @@ function pad(s, n) { while (s.length < n) s += " "; return s; }
 function ports(list) {
   // Verible pads the ranges' left numbers to one width: [ 2:0] by [29:0].
   var msb = 0;
-  list.forEach(function (p) { if (p[2] > 1) msb = Math.max(msb, String(p[2] - 1).length); });
+  // A width may also be a parameter's name, such as W: [W-1:0].
+  var wide = function (p) { return typeof p[2] === "string" || p[2] > 1; };
+  var left = function (p) { return typeof p[2] === "string" ? p[2] + "-1" : String(p[2] - 1); };
+  list.forEach(function (p) { if (wide(p)) msb = Math.max(msb, left(p).length); });
   var rows = columns(list.map(function (p, i) {
-    var left = String(p[2] - 1);
-    while (left.length < msb) left = " " + left;
-    return [p[0], p[1], p[2] > 1 ? "[" + left + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
+    var l = left(p);
+    while (l.length < msb) l = " " + l;
+    return [p[0], p[1], wide(p) ? "[" + l + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
   }), "    ");
   return withComments(rows, list.map(function (p) { return p[4]; }));
 }
@@ -90,12 +93,21 @@ function withComments(lines, notes) {
 }
 
 // The instantiation of a module, as Verible formats it: its ports' names
-// aligned. `conns` is a list of [port, net].
-function instantiation(decls, name, conns) {
+// aligned. `conns` is a list of [port, net]; `overrides`, optional, a list
+// of [parameter, value].
+function instantiation(decls, name, conns, overrides) {
   var width = 0;
   conns.forEach(function (c) { if (c[0].length > width) width = c[0].length; });
   var lines = decls.slice();
-  lines.push(name + " " + name + "_i (");
+  if (overrides && overrides.length) {
+    lines.push(name + " #(");
+    overrides.forEach(function (o, i) {
+      lines.push("    ." + o[0] + "(" + o[1] + ")" + (i < overrides.length - 1 ? "," : ""));
+    });
+    lines.push(") " + name + "_i (");
+  } else {
+    lines.push(name + " " + name + "_i (");
+  }
   conns.forEach(function (c, i) {
     lines.push("    ." + pad(c[0], width) + "(" + c[1] + ")" + (i < conns.length - 1 ? "," : ""));
   });
@@ -107,8 +119,9 @@ function instantiation(decls, name, conns) {
 // its clock port (clk, or the one given) on the net clk, a port in fixed
 // on the board net it names, and every other port on a wire named
 // <module>_<port>, declared above it, which you rename or connect. A reset
-// input starts tied to 0, so the module runs as it is.
-function wiring(name, list, clock, fixed) {
+// input starts tied to 0, so the module runs as it is. `overrides`,
+// optional, sets the module's parameters ([parameter, value]).
+function wiring(name, list, clock, fixed, overrides) {
   var decls = [], conns = [];
   list.forEach(function (p) {
     var port = p[3].split(" ")[0];
@@ -119,7 +132,7 @@ function wiring(name, list, clock, fixed) {
       (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
-  return instantiation(decls, name, conns);
+  return instantiation(decls, name, conns, overrides);
 }
 
 // Checks names given in the form: the first problem, or null.
@@ -226,11 +239,20 @@ function run(params, context) {
   if (bad) return { error: bad };
   var bits = params.bits;
   var n = params.channels;
+  // With Frequency Parameter, DIVIDE sets the clock cycles per step where
+  // the module is instantiated (a generic module). The Clock and Frequency
+  // fields are hidden then, so the instantiation's example DIVIDE is for
+  // 1 kHz from 12 MHz.
+  var byParam = params.frequency_by === "parameter";
+  if (byParam) {
+    params.clock_mhz = 12;
+    params.frequency_khz = 1;
+  }
   var clockHz = params.clock_mhz * 1e6;
   var steps = Math.pow(2, bits);
   var wanted = params.frequency_khz * 1000;
   var divide = Math.round(clockHz / (wanted * steps));
-  if (divide < 1) {
+  if (divide < 1 && !byParam) {
     return {
       error: "A " + fmt(params.clock_mhz, 6) + " MHz clock can't make " + bits + "-bit PWM at " +
         fmt(params.frequency_khz, 6) + " kHz. The most it can make is " + fmt(clockHz / steps / 1000, 3) +
@@ -240,20 +262,38 @@ function run(params, context) {
   var actual = clockHz / divide / steps;
   var error = Math.abs(actual - wanted) / wanted * 100;
   var warnings = [];
-  if (error > 5) {
+  if (byParam) divide = Math.max(divide, 1);
+  if (error > 5 && !byParam) {
     warnings.push("The frequency is " + fmt(actual / 1000, 4) + " kHz, " + fmt(error, 2) +
       "% from the " + fmt(params.frequency_khz, 6) + " kHz asked for. The clock can't divide closer.");
   }
   var dw = bitsFor(divide - 1);
   var one = n === 1;
   var L = comment("", [
-    "PWM: " + (one ? "a channel" : n + " channels") + " at " + fmt(actual / 1000, 4) + " kHz, each 1 for its duty out of " +
+    "PWM: " + (one ? "a channel" : n + " channels") + (byParam ? "" : " at " + fmt(actual / 1000, 4) + " kHz") +
+      ", each 1 for its duty out of " +
       steps + " steps of a period (" + bits + "-bit resolution): 0 is always off, " + (steps - 1) +
       " is on for " + (steps - 1) + (steps === 2 ? " step" : " steps") + " of " + steps + ".",
-    "From a " + fmt(params.clock_mhz, 6) + " MHz clock" + (divide > 1 ? ", each step " + divide + " cycles." : ", a step per cycle.")
-  ]);
-  L.push("module " + name + " (");
-  var p = [["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"]];
+    byParam ? "Each step is DIVIDE cycles of clk, so the frequency is clk's / DIVIDE / " + steps + "." :
+      "From a " + fmt(params.clock_mhz, 6) + " MHz clock" + (divide > 1 ? ", each step " + divide + " cycles." : ", a step per cycle.")
+  ].concat(byParam ? [
+    "DIVIDE, 1 or more, must be set where the module is instantiated: it has no default."
+  ] : []).concat([
+    (one ? "duty" : "A duty") + " can change at any time and acts from the next cycle of clk, so the period it" +
+      " changes in can have a pulse of neither the old length nor the new." +
+      (one ? "" : " The channels share one count, so their pulses all start together.")
+  ]));
+  if (byParam) {
+    // W is in the parameter list, since it comes from DIVIDE.
+    L.push("module " + name + " #(");
+    L.push("    parameter integer DIVIDE,  // required, 1 to 2147483647");
+    L = L.concat(comment("    ", ["W is divide's width in bits, enough for 0 to DIVIDE - 1, and 1 at least."]));
+    L.push("    localparam W = DIVIDE > 1 ? $clog2(DIVIDE) : 1");
+    L.push(") (");
+  } else {
+    L.push("module " + name + " (");
+  }
+  var p = [["input", "wire", 1, "clk", byParam ? "The clock" : fmt(params.clock_mhz, 6) + " MHz"]];
   if (one) {
     p.push(["input", "wire", bits, "duty", "0 to " + (steps - 1)]);
   } else {
@@ -265,7 +305,16 @@ function run(params, context) {
     one ? "1 for duty steps of each period" : "Channel i on pwm[i]"]);
   L = L.concat(ports(p));
   L.push(");");
-  if (divide > 1) {
+  if (byParam) {
+    L = L.concat(comment("  ", [
+      "divide counts the clock cycles of a step, 0 to LAST, DIVIDE - 1, then starts again; step is 1 " +
+        "in a step's last cycle, and always with DIVIDE 1. [W-1:0] takes LAST's low W bits, divide's width."
+    ]));
+    L.push("  localparam integer LAST = DIVIDE - 1;");
+    L.push("  reg [W-1:0] divide = '0;");
+    L.push("  wire step = divide == LAST[W-1:0];");
+    L.push("  always @(posedge clk) divide <= step ? '0 : divide + 1'b1;");
+  } else if (divide > 1) {
     L = L.concat(comment("  ", [
       "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ", then starts again; step is 1 " +
         "in a step's last cycle."
@@ -277,12 +326,12 @@ function run(params, context) {
   }
   L = L.concat(comment("  ", [
     "count is the step in the period, 0 to " + (steps - 1) + ": it takes a step " +
-      (divide > 1 ? "when step is 1" : "each cycle") + ", and goes from " + (steps - 1) +
+      (byParam || divide > 1 ? "when step is 1" : "each cycle") + ", and goes from " + (steps - 1) +
       " back to 0 by itself, since " + steps + " doesn't fit in " + (bits === 1 ? "1 bit" : bits + " bits") + "."
   ]));
   L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
   L.push("  always @(posedge clk) begin");
-  L.push(divide > 1 ? "    if (step) count <= count + " + dec(1, bits) + ";" : "    count <= count + " + dec(1, bits) + ";");
+  L.push(byParam || divide > 1 ? "    if (step) count <= count + " + dec(1, bits) + ";" : "    count <= count + " + dec(1, bits) + ";");
   L.push("  end");
   if (one) {
     L.push("  // pwm is 1 for the steps before duty: duty steps of each period.");
@@ -297,9 +346,18 @@ function run(params, context) {
     L.push("  end");
   }
   L.push("endmodule");
+  if (byParam) {
+    return {
+      text: verible(L), file: name + ".sv",
+      instantiation: wiring(name, p, null, null, [["DIVIDE", divide]]),
+      results: [], module_name: "pwm"
+    };
+  }
   return {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
+    module_name: "pwm_" + (one ? "" : n + "ch_") + bits + "bit_" +
+      (fmt(params.frequency_khz, 3) + "khz").replace(".", "_"),
     results: [
       { id: "frequency", label: "Frequency", value: Math.round(actual / 1000 * 1000) / 1000, unit: "kHz", emphasize: error > 5 },
       { id: "error", label: "Error", value: Math.round(error * 100) / 100, unit: "%", emphasize: error > 5 },

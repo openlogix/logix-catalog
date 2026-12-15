@@ -5,7 +5,7 @@
   "group": "math",
   "api": 1,
   "context": 1,
-  "version": 2,
+  "version": 3,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -15,15 +15,30 @@
       "label": "Module name",
       "type": "net",
       "default": "counter",
-      "help": "The module's name, and its file's (counter.v)."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as counter_256_up; with Values Parameter, one module serves every number of values: counter."
+    },
+    {
+      "id": "values_by",
+      "label": "Values",
+      "type": "choice",
+      "default": "number",
+      "choices": [
+        {"value": "number", "label": "Number", "help": "Give how many values it counts through."},
+        {
+          "value": "parameter",
+          "label": "Parameter",
+          "help": "The module takes how many values it counts through as a Verilog parameter, MODULUS, set where it's instantiated: one module serves several counters."
+        }
+      ]
     },
     {
       "id": "modulus",
-      "label": "Values",
+      "label": "Number",
       "type": "number",
       "min": 2,
       "max": 4294967296,
       "default": 256,
+      "shown_when": {"values_by": ["number"]},
       "help": "How many values it counts through, 0 to this number less 1, before it wraps around: 10 for a decade counter."
     },
     {
@@ -61,6 +76,7 @@
   ],
   "ai_hints": [
     "wrap is 1 in the cycle the count wraps: chain counters with it as the next enable.",
+    "With Values Parameter, each instantiation must set MODULUS (2 or more).",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

@@ -3,7 +3,7 @@
 A Wizard makes a module for a design from what the user chooses, such as
 a PLL from the frequencies wanted. Logix Catalog holds them, next to the
 boards, in `wizards/`, and Logix Engine runs them for every client
-(Logix IDE's Project > Wizards, AI agents, scripts) through its
+(Logix IDE's Project > Add Wizard Module, AI agents, scripts) through its
 `get_wizards` and `run_wizard` tools. A new Wizard, or a fix to one, needs
 only a pull request here and a catalog release: no engine release.
 
@@ -195,9 +195,18 @@ user's request); points marked (Claude's) were added to them.
   says what it holds or counts, and when and why it changes, including
   a Verilog idiom a beginner may not know.
 - Comments say what the code doesn't show: never a cell's name, its
-  parameters' values or which ports are unused, and never how to use the
-  module (no "Paste into…" or "Use clk_pll for…": the instantiation, the
-  `help` lines and the AI hints say that).
+  parameters' values or which ports are unused, and never where the
+  module goes in the user's design (no "Paste into…" or "Use clk_pll
+  for…": the instantiation, the `help` lines and the AI hints say that).
+- Above the module, after the lines that say what it does, a short
+  comment says how to use it and what its users should know: special
+  cases that are unclear, such as what a full FIFO does when it's written
+  and read in the same cycle, and anything else they should know (the
+  user's rule, 2026-12-15). Such as when an output is 1 and for how long,
+  which input wins when two act in the same cycle, what the smallest and
+  largest values do, and what the module can't do; a few lines, in the
+  module's own words (its ports and parameters), only what its code and
+  port comments don't make plain (Claude's).
 - Comments are neutral about the board: the code works on any board of
   the families it's made for, so they name frequencies and counts, not
   the board.
@@ -252,8 +261,19 @@ user's request); points marked (Claude's) were added to them.
   wire named `<module>_<port>`, declared above it; a reset's wire is tied
   to 0, with a comment. The form asks for no net names: people rename the
   wires where they paste the instantiation. (Claude's.)
-- A value people may want to set where they instantiate the module can
-  be a Verilog parameter, as the Clock Divider's Divide by Parameter.
+- Generic and specific modules: where it makes sense, a Wizard offers
+  both, a generic module whose values are set where it's instantiated
+  (Verilog parameters, such as the Clock Divider's DIVISOR), so one
+  module serves several uses, and a specific module, whose values are in
+  its code; a specific module's name says its values, such as
+  `clock_divider_1khz` (the user's rule, 2026-12-15). A generic module
+  keeps the Wizard's plain name (`clock_divider`). The Wizard suggests
+  the name from the values (`run`'s `module_name`, below), and a host's
+  Module name field follows it until people type a name of their own. A
+  generic module's parameters have no default, so each instantiation
+  sets them (SystemVerilog, an `.sv` file), and its instantiation shows
+  example values. A value that changes the module's ports, such as how
+  many channels it has or whether it has a reset input, stays a field.
   (Claude's.)
 
 ### Changing a Wizard
@@ -292,6 +312,7 @@ defines three functions, and a fourth when it needs one:
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
 | `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
 | `warnings` | Optional: lines the user should read, such as a frequency outside the PLL's range. |
+| `module_name` | Optional: the module name the Wizard suggests for these values, such as `clock_divider_1khz` (Generic and specific modules, above). A host's Module name field follows it until people type a name of their own. |
 
 - `upgrade(parameters, version, context)`: optional. Reads values saved by
   an older `version` of the Wizard's parameters (Updating a Wizard's code,

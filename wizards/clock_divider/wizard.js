@@ -73,11 +73,14 @@ function pad(s, n) { while (s.length < n) s += " "; return s; }
 function ports(list) {
   // Verible pads the ranges' left numbers to one width: [ 2:0] by [29:0].
   var msb = 0;
-  list.forEach(function (p) { if (p[2] > 1) msb = Math.max(msb, String(p[2] - 1).length); });
+  // A width may also be a parameter's name, such as W: [W-1:0].
+  var wide = function (p) { return typeof p[2] === "string" || p[2] > 1; };
+  var left = function (p) { return typeof p[2] === "string" ? p[2] + "-1" : String(p[2] - 1); };
+  list.forEach(function (p) { if (wide(p)) msb = Math.max(msb, left(p).length); });
   var rows = columns(list.map(function (p, i) {
-    var left = String(p[2] - 1);
-    while (left.length < msb) left = " " + left;
-    return [p[0], p[1], p[2] > 1 ? "[" + left + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
+    var l = left(p);
+    while (l.length < msb) l = " " + l;
+    return [p[0], p[1], wide(p) ? "[" + l + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
   }), "    ");
   return withComments(rows, list.map(function (p) { return p[4]; }));
 }
@@ -237,6 +240,20 @@ function freqText(hz) {
   return fmt(hz, 6) + " Hz";
 }
 
+// A frequency in a module name: 1khz, 2_5mhz, 0_5hz.
+function freqName(hz) {
+  return freqText(hz).replace(" ", "").replace(".", "_").toLowerCase();
+}
+
+// The module name for these values (docs/wizards.md, Generic and specific
+// modules): the plain name for the generic module, otherwise the name with
+// what it divides to, or by.
+function suggestedName(params) {
+  if (params.divide_by === "parameter") return "clock_divider";
+  if (params.divide_by === "number") return "clock_divider_div" + params.divisor;
+  return "clock_divider_" + freqName(params.frequency_hz);
+}
+
 function run(params, context) {
   var name = params.module_name;
   var enable = params.output === "enable";
@@ -300,7 +317,14 @@ function run(params, context) {
   ]).concat(byParam ? [
     "DIVISOR, 2 or more, must be set where the module is instantiated: it has no default." +
       (enable ? "" : " With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0.")
-  ] : []));
+  ] : []).concat([
+    // How to use it: when it starts and what reset does (docs/wizards.md).
+    enable ?
+      "It counts from power-up" + (params.reset ? ", and again from when reset goes back to 0 (enable stays 0 while reset is 1)" : "") +
+        ": enable is first 1 after " + (byParam ? "DIVISOR - 1" : String(divide - 1)) + " cycles of clk, then once every " + n + "." :
+      "clk_out starts at 0" + (params.reset ? ", and goes back to 0 while reset is 1" : "") +
+        "; it first rises after " + (byParam ? "DIVISOR - DIVISOR / 2" : String(divide - Math.floor(divide / 2))) + " cycles of clk."
+  ]));
   if (byParam) {
     L.push("module " + name + " #(");
     L.push("    parameter integer DIVISOR  // required, 2 to 2147483647");
@@ -401,7 +425,8 @@ function run(params, context) {
   var r = {
     text: verible(L), file: name + (byParam ? ".sv" : ".v"),
     instantiation: wiring(name, p, null, null, byParam ? [["DIVISOR", divide]] : null),
-    results: []
+    results: [],
+    module_name: suggestedName(params)
   };
   if (!byNumber) {
     r.results.push({ id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 });
