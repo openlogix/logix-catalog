@@ -17,7 +17,10 @@
           "// Gray code is the top two bits inverted and the others equal.",
           "input  wire       write_clk,         // The write side's clock",
           "full <= write_gray_next == {~read_gray_w1[4:3], read_gray_w1[2:0]};",
-          ".read_clk   (async_fifo_read_clk)"
+          ".read_clk   (async_fifo_read_clk)",
+          "wire put = write && !full && !write_reset;",
+          "wire take = read && read_valid && !read_reset;",
+          "// even when a read in the same cycle makes room"
         ]
       }
     },

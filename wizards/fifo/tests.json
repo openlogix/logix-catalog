@@ -15,7 +15,9 @@
           "if (put && !take && count == 5'd15) full <= 1'b1;",
           "output reg        full = 1'b0,       // 1: no room, write is ignored",
           "// The words: mem is an array of 16 words of 8 bits",
-          "wire load = (!read_valid || take) && count > {4'd0, read_valid};",
+          "wire put = write && !full && !reset;",
+          "wire take = read && read_valid && !reset;",
+          "wire load = (!read_valid || take) && count > {4'd0, read_valid} && !reset;",
           "// The words it holds, read_data's included."
         ],
         "lacks": ["fifo_count", ".count"]
