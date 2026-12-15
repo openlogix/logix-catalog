@@ -95,9 +95,9 @@
       "expect": {"contains": ["if (reset) begin", "clk_out <= 1'b0;"]}
     },
     {
-      "name": "Divide by a parameter: the instantiation sets DIVISOR",
+      "name": "Divide by a parameter: no Number, the instantiation sets an example DIVISOR",
       "board": "icesugar-1-5",
-      "parameters": {"divide_by": "parameter", "divisor": 500},
+      "parameters": {"divide_by": "parameter"},
       "expect": {
         "emphasized": [],
         "file": "clock_divider.sv",
@@ -107,15 +107,15 @@
           "localparam integer BEFORE_LAST = DIVISOR - 2;",
           "enable <= count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",
-          "clock_divider #(\n    .DIVISOR(500)\n) clock_divider_i ("
+          "clock_divider #(\n    .DIVISOR(1000)\n) clock_divider_i ("
         ],
-        "lacks": ["MHz", "499"]
+        "lacks": ["MHz", "999"]
       }
     },
     {
       "name": "Divide by a parameter, a divided clock with a reset input",
       "board": "icesugar-1-5",
-      "parameters": {"divide_by": "parameter", "divisor": 3, "output": "clock", "reset": true},
+      "parameters": {"divide_by": "parameter", "output": "clock", "reset": true},
       "expect": {
         "contains": [
           "localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;",

@@ -250,7 +250,10 @@ function run(params, context) {
   // Dividing by a number needs no frequencies: the code then says none.
   var clockHz = byNumber ? null : params.clock_mhz * 1e6;
   var divide;
-  if (byNumber) {
+  if (byParam) {
+    // No Number field: the instantiation shows an example DIVISOR, to set.
+    divide = 1000;
+  } else if (byNumber) {
     divide = params.divisor;
     if (divide !== Math.floor(divide)) {
       return { error: "The number must be a whole number, such as " + Math.round(divide) + "." };
