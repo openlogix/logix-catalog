@@ -1,0 +1,52 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: a power-on reset of 16 cycles",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "results": {"cycles": 16},
+        "file": "reset_gen.v",
+        "contains": [
+          "output reg  reset = 1'b0",
+          "reg [4:0] count = 5'd0;",
+          "always @(posedge clk) begin",
+          "if (count != 5'd16) count <= count + 5'd1;",
+          "reset <= count != 5'd16;"
+        ],
+        "lacks": ["reset_in", "ready"]
+      }
+    },
+    {
+      "name": "A reset input, 1000 cycles",
+      "board": "arty-s7-25",
+      "parameters": {"reset_input": true, "clocks": 1000},
+      "expect": {
+        "results": {"cycles": 1000, "after_input": 1002},
+        "contains": [
+          "input  wire reset_in,",
+          "reg [1:0] in = 2'd0;",
+          "in <= {in[0], reset_in};",
+          "if (in[1]) count <= 10'd0;",
+          "else if (count != 10'd1000) count <= count + 10'd1;",
+          "reset <= in[1] || count != 10'd1000;"
+        ],
+        "lacks": ["posedge reset_in"]
+      }
+    },
+    {
+      "name": "One cycle, the shortest",
+      "board": "icesugar-1-5",
+      "parameters": {"clocks": 1},
+      "expect": {"contains": ["reg count = 1'd0;", "reset <= count != 1'd1;"]}
+    },
+    {
+      "name": "Too many clocks",
+      "board": "icesugar-1-5",
+      "parameters": {"clocks": 100000001},
+      "expect": {
+        "error": "The reset lasts 1 to 100000000 cycles of the clock. Choose a whole number of clocks in that range."
+      }
+    }
+  ]
+}
