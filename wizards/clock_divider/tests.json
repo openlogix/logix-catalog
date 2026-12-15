@@ -58,18 +58,18 @@
       "expect": {"results": {"frequency": 3000000}}
     },
     {
-      "name": "A clock enable with a restart input",
+      "name": "A clock enable with a reset input",
       "board": "icesugar-1-5",
-      "parameters": {"restart": true},
+      "parameters": {"reset": true},
       "expect": {
-        "contains": ["input  wire restart", "count <= restart || enable ? 14'd0 : count + 14'd1;"]
+        "contains": ["input  wire reset", "count <= reset || enable ? 14'd0 : count + 14'd1;"]
       }
     },
     {
-      "name": "A divided clock with a restart input",
+      "name": "A divided clock with a reset input",
       "board": "icesugar-1-5",
-      "parameters": {"output": "clock", "divide_by": "number", "divisor": 4, "restart": true},
-      "expect": {"contains": ["if (restart) begin", "clk_out <= 1'b0;"]}
+      "parameters": {"output": "clock", "divide_by": "number", "divisor": 4, "reset": true},
+      "expect": {"contains": ["if (reset) begin", "clk_out <= 1'b0;"]}
     }
   ]
 }
