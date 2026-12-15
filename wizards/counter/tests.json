@@ -7,7 +7,11 @@
       "expect": {
         "results": {"bits": 8},
         "file": "counter.v",
-        "contains": ["count <= count + 8'd1;"]
+        "contains": [
+          "count <= count + 8'd1;",
+          "output wire       wrap           // 1 in the step from 255 to 0",
+          "// count takes a step each cycle. After 255 it wraps to 0 by itself (256"
+        ]
       }
     },
     {
@@ -20,7 +24,13 @@
         "clear": true,
         "load": true
       },
-      "expect": {"results": {"bits": 4}, "contains": ["if (clear) count <= 4'd0;"]}
+      "expect": {
+        "results": {"bits": 4},
+        "contains": [
+          "if (clear) count <= 4'd0;",
+          "// load, then counting. Counting up, after 9 it goes back to 0; counting down,"
+        ]
+      }
     },
     {
       "name": "Down by 1000",

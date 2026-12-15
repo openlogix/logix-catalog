@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -217,7 +217,6 @@ function defaults(context) {
   if (c.length) {
     out.clock_mhz = c[0].mhz;
   }
-  var leds = resource(context, "leds");
   return out;
 }
 
@@ -234,7 +233,7 @@ function run(params, context) {
   if (divide < 1) {
     return {
       error: "A " + fmt(params.clock_mhz, 6) + " MHz clock can't make " + bits + "-bit PWM at " +
-        fmt(params.frequency_khz, 6) + " kHz: at most " + fmt(clockHz / steps / 1000, 3) +
+        fmt(params.frequency_khz, 6) + " kHz. The most it can make is " + fmt(clockHz / steps / 1000, 3) +
         " kHz. Lower the frequency or the resolution."
     };
   }
@@ -243,14 +242,14 @@ function run(params, context) {
   var warnings = [];
   if (error > 5) {
     warnings.push("The frequency is " + fmt(actual / 1000, 4) + " kHz, " + fmt(error, 2) +
-      "% from the " + fmt(params.frequency_khz, 6) + " kHz asked for: the clock can't divide closer.");
+      "% from the " + fmt(params.frequency_khz, 6) + " kHz asked for. The clock can't divide closer.");
   }
   var dw = bitsFor(divide - 1);
   var one = n === 1;
   var L = comment("", [
     "PWM: " + (one ? "an output" : n + " outputs") + " at " + fmt(actual / 1000, 4) + " kHz, each 1 for duty out of " +
       steps + " steps of a period (" + bits + "-bit resolution): 0 is always off, " + (steps - 1) +
-      " is on for " + (steps - 1) + " steps of " + steps + ".",
+      " is on for " + (steps - 1) + (steps === 2 ? " step" : " steps") + " of " + steps + ".",
     "From a " + fmt(params.clock_mhz, 6) + " MHz clock" + (divide > 1 ? ", each step " + divide + " cycles." : ", a step per cycle.")
   ]);
   L.push("module " + name + " (");
@@ -262,19 +261,33 @@ function run(params, context) {
   L = L.concat(ports(p));
   L.push(");");
   if (divide > 1) {
-    L.push("  // A step every " + divide + " clock cycles.");
-    L.push("  reg " + range(dw) + "divide = " + dec(0, dw) + ";");
+    L = L.concat(comment("  ", [
+      "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ", then starts again; step is 1 " +
+        "in a step's last cycle."
+    ]));
+    // Verible lines a 1-bit reg up with the wire under it: "reg  divide".
+    L.push("  reg " + (dw === 1 ? " " : range(dw)) + "divide = " + dec(0, dw) + ";");
     L.push("  wire step = divide == " + dec(divide - 1, dw) + ";");
     L.push("  always @(posedge clk) divide <= step ? " + dec(0, dw) + " : divide + " + dec(1, dw) + ";");
   }
-  L.push("  // The step in the period.");
+  L = L.concat(comment("  ", [
+    "count is the step in the period, 0 to " + (steps - 1) + ": it takes a step " +
+      (divide > 1 ? "when step is 1" : "each cycle") + ", and goes from " + (steps - 1) +
+      " back to 0 by itself, since " + steps + " doesn't fit in " + (bits === 1 ? "1 bit" : bits + " bits") + "."
+  ]));
   L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
   L.push("  always @(posedge clk) begin");
   L.push(divide > 1 ? "    if (step) count <= count + " + dec(1, bits) + ";" : "    count <= count + " + dec(1, bits) + ";");
   L.push("  end");
   if (one) {
+    L.push("  // pwm is 1 for the steps before duty: duty steps of each period.");
     L.push("  always @(posedge clk) pwm <= count < duty;");
   } else {
+    L = L.concat(comment("  ", [
+      "Each output is 1 for the steps before its duty: duty steps of each period. The generate loop " +
+        "makes a copy for each output, and duty[i*" + bits + "+:" + bits + "] picks output i's duty, " +
+        (bits === 1 ? "bit i*1." : "the " + bits + " bits from bit i*" + bits + " up.")
+    ]));
     L.push("  genvar i;");
     L.push("  generate");
     L.push("    for (i = 0; i < " + n + "; i = i + 1) begin : channel");

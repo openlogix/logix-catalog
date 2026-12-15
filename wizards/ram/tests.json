@@ -12,6 +12,10 @@
           "reg [7:0] mem[0:255];",
           "initial for (i = 0; i < 256; i = i + 1) mem[i] = 8'd0;",
           "read_data <= mem[addr];",
+          "`ifndef SYNTHESIZE",
+          "// In a simulation, every word starts at 0, as it does on the FPGA.",
+          "// read_data gets addr's word as it was before the write.",
+          "input  wire       write,            // 1: write write_data at addr",
           "wire [7:0] ram_addr;",
           ".clk       (clk)"
         ],
@@ -34,7 +38,9 @@
         "results": {"bits": 16384},
         "file": "buffer.v",
         "contains": [
-          "initial $readmemb(\"data/start.bin\", mem);",
+          "$readmemb(\"data/start.bin\", mem);",
+          "// In a simulation, the words the file doesn't give start at 0, as they",
+          "input  wire        read_clk,          // The read port's clock",
           "always @(posedge read_clk) begin",
           ".read_clk  (buffer_read_clk)"
         ]

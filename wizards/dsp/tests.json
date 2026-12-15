@@ -11,8 +11,12 @@
           "SB_MAC16 #(",
           ".A         ({{4{a[11]}}, a}),",
           "assign p = o[21:0];",
-          "wire [21:0] multiplier_p;"
+          "wire [21:0] multiplier_p;",
+          ".A_SIGNED                (1'b1),",
+          "output wire signed [21:0] p     // a * b, 2 cycles after them",
+          "// bits. a and b are widened to the block's 16 bits, with copies of their sign"
         ],
+        "lacks": ["board", "adders and accumulators"],
         "warnings": 0
       }
     },
@@ -20,13 +24,13 @@
       "name": "iCESugar v1.5, 16 by 16 bits uses all of O",
       "board": "icesugar-1-5",
       "parameters": {"width_a": 16, "width_b": 16},
-      "expect": {"contains": ["assign p = o;", ".A_SIGNED                (1'b0)"]}
+      "expect": {"contains": ["assign p = o;"], "lacks": ["A_SIGNED", "B_SIGNED"]}
     },
     {
       "name": "iCESugar v1.5, more than 16 bits is an error",
       "board": "icesugar-1-5",
       "parameters": {"width_a": 18},
-      "expect": {"error": "up to 16 by 16 bits"}
+      "expect": {"error": "up to 16 by 16 bits. Make A and B 16 bits or less."}
     },
     {
       "name": "Alhambra II, no DSP blocks",

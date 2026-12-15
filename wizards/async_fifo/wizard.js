@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -245,7 +245,7 @@ function fitWarning(context, bits) {
   var have = blockRamBits(context);
   if (have === null || bits <= have) return null;
   return "It needs " + bitsText(bits) + " of memory, and the " + context.fpga.part_number +
-    " has " + bitsText(have) + " of block RAM in all: it won't fit. Make it smaller.";
+    " has " + bitsText(have) + " of block RAM in all, so it won't fit. Make it smaller.";
 }
 // The checks the RAM and ROM Wizards share: names, sizes and the data file.
 function memoryChecks(params, file) {
@@ -264,23 +264,46 @@ function memoryChecks(params, file) {
   return null;
 }
 
-// The lines that fill `mem` at the start: the file, or zeros.
+// The declaration of `mem`, the memory's words, with its comment.
+function memoryDecl(width, depth) {
+  return comment("  ", [
+    "The words: mem is an array of " + depth + " words of " + width + (width > 1 ? " bits" : " bit") +
+      ", mem[0] to mem[" + (depth - 1) + "], which the FPGA keeps in its block RAM."
+  ]).concat(["  reg " + range(width) + "mem[0:" + (depth - 1) + "];"]);
+}
+
+// The lines that fill `mem` at the start: the file, or zeros. In a
+// simulation, every word the file doesn't give starts at 0, as on the FPGA,
+// not x; a build leaves the loop out (Logix Engine defines SYNTHESIZE), since
+// the FPGA's block RAM starts at 0 by itself and yosys would unroll it.
 function memoryInit(params, file, aw) {
+  var zeros = "for (i = 0; i < " + params.depth + "; i = i + 1) mem[i] = " + dec(0, params.width) + ";";
   if (file) {
-    return [
-      "  // Its words at the start, one per line in " +
-        (params.file_format === "binary" ? "binary" : "hexadecimal") + ", from the project's",
-      "  // " + file + ".",
-      "  initial $readmem" + (params.file_format === "binary" ? "b" : "h") + "(\"" + file + "\", mem);"
-    ];
+    var binary = params.file_format === "binary";
+    return comment("  ", [
+      "mem's words at the start, one per line in " + (binary ? "binary" : "hexadecimal") +
+        ", from the project's file " + file + ". $readmem" + (binary ? "b" : "h") +
+        " reads it into mem: in a build, its words go into the FPGA's block RAM."
+    ]).concat([
+      "`ifndef SYNTHESIZE",
+      "  integer i;",
+      "`endif",
+      "  initial begin",
+      "`ifndef SYNTHESIZE",
+      "    // In a simulation, the words the file doesn't give start at 0, as they",
+      "    // do on the FPGA, instead of unknown (x).",
+      "    " + zeros,
+      "`endif",
+      "    $readmem" + (binary ? "b" : "h") + "(\"" + file + "\", mem);",
+      "  end"
+    ]);
   }
-  // The FPGA's block RAM starts at 0 by itself; a simulation needs the loop,
-  // which yosys (it defines SYNTHESIS) would unroll word by word.
   return [
-    "`ifndef SYNTHESIS",
-    "  // In a simulation, every word starts at 0, as it does on the FPGA.",
+    "`ifndef SYNTHESIZE",
+    "  // In a simulation, every word starts at 0, as it does on the FPGA. A",
+    "  // build leaves this loop out: the block RAM starts at 0 by itself.",
     "  integer i;",
-    "  initial for (i = 0; i < " + params.depth + "; i = i + 1) mem[i] = " + dec(0, params.width) + ";",
+    "  initial " + zeros,
     "`endif"
   ];
 }
@@ -304,13 +327,13 @@ function memoryResults(context, params, bits) {
 function fifoPorts(width, depth) {
   var c = bitsFor(depth);
   return [
-    ["input", "wire", 1, "clk", ""],
+    ["input", "wire", 1, "clk", "Acts on its rising edges"],
     ["input", "wire", 1, "reset", "1: empty it"],
-    ["input", "wire", width, "write_data", ""],
+    ["input", "wire", width, "write_data", "The word to store"],
     ["input", "wire", 1, "write", "1: store write_data"],
-    ["output", "wire", 1, "full", ""],
+    ["output", "reg", 1, "full = 1'b0", "1: no room, write is ignored"],
     ["output", "reg", width, "read_data = " + dec(0, width), "The oldest word, unless empty"],
-    ["output", "wire", 1, "empty", ""],
+    ["output", "wire", 1, "empty", "1: nothing to read"],
     ["input", "wire", 1, "read", "1: take read_data"],
     ["output", "reg", c, "count = " + dec(0, c), "The words it holds"]
   ];
@@ -322,15 +345,22 @@ function fifoModule(name, width, depth) {
   var L = ["module " + name + " ("];
   L = L.concat(ports(fifoPorts(width, depth)));
   L.push(");");
-  L.push("  reg " + range(width) + "mem[0:" + (depth - 1) + "];");
+  L = L.concat(memoryDecl(width, depth));
+  L.push("  // Where the next word written goes, and where the next word read comes");
+  L.push("  // from. Each moves on by one per word and, past the last word, wraps");
+  L.push("  // around to 0 by itself.");
   L.push("  reg " + range(a) + "write_addr = " + dec(0, a) + ";");
   L.push("  reg " + range(a) + "read_addr = " + dec(0, a) + ";");
-  L.push("  reg read_valid = 1'b0;  // read_data holds a word");
+  L.push("  // 1 while read_data holds a word, the oldest; empty is its opposite.");
+  L.push("  reg read_valid = 1'b0;");
+  L.push("  // put: a word goes in this cycle. take: read_data's word goes out.");
   L.push("  wire put = write && !full;");
   L.push("  wire take = read && read_valid;");
-  L.push("  // read_data takes the next word from the memory when it's free.");
-  L.push("  wire load = (!read_valid || take) && count > read_valid;");
-  L.push("  assign full  = count == " + dec(depth, c) + ";");
+  L.push("  // read_data takes the next word from the memory when it's free or being");
+  L.push("  // taken, and the memory holds a word that isn't in read_data yet (count");
+  L.push("  // counts read_data's word too). {" + (c - 1) + "'d0, read_valid} widens read_valid to");
+  L.push("  // count's " + c + " bits.");
+  L.push("  wire load = (!read_valid || take) && count > {" + dec(0, c - 1) + ", read_valid};");
   L.push("  assign empty = !read_valid;");
   L.push("  // The memory and read_data, which reset leaves as they are.");
   L.push("  always @(posedge clk) begin");
@@ -343,18 +373,26 @@ function fifoModule(name, width, depth) {
   L.push("      read_addr <= " + dec(0, a) + ";");
   L.push("      read_valid <= 1'b0;");
   L.push("      count <= " + dec(0, c) + ";");
+  L.push("      full <= 1'b0;");
   L.push("    end else begin");
   L.push("      if (put) write_addr <= write_addr + " + dec(1, a) + ";");
   L.push("      if (load) read_addr <= read_addr + " + dec(1, a) + ";");
   L.push("      if (load) read_valid <= 1'b1;");
   L.push("      else if (take) read_valid <= 1'b0;");
+  L.push("      // count goes up by one when a word goes in, down when one goes out,");
+  L.push("      // and stays when both happen in the same cycle.");
   L.push("      if (put && !take) count <= count + " + dec(1, c) + ";");
   L.push("      else if (take && !put) count <= count - " + dec(1, c) + ";");
+  L.push("      // full turns on as a word fills the last free place, and off as a");
+  L.push("      // word goes out.");
+  L.push("      if (put && !take && count == " + dec(depth - 1, c) + ") full <= 1'b1;");
+  L.push("      else if (take) full <= 1'b0;");
   L.push("    end");
   L.push("  end");
   L.push("endmodule");
   return L;
 }
+
 // The checks both FIFO Wizards share; `least` is the smallest depth.
 function fifoChecks(params, least) {
   var bad = badName("module name", params.module_name);
@@ -391,37 +429,51 @@ function run(params, context) {
       "word whenever empty is 0 (first-word fall-through), and read takes it.",
     "Each side sees the other's position in Gray code (one bit changes at a time) " +
       "through two flip-flops, so full and empty may stay on a few cycles longer than " +
-      "needed, never too short.",
-    "To empty it, hold write_reset and read_reset at 1 together for at least two " +
-      "cycles of the slower clock; neither side should write or read meanwhile."
+      "needed, never too short."
   ]);
   L.push("module " + name + " (");
   var portList = [
-    ["input", "wire", 1, "write_clk", ""],
+    ["input", "wire", 1, "write_clk", "The write side's clock"],
     ["input", "wire", 1, "write_reset", "1: empty it, with read_reset"],
-    ["input", "wire", w, "write_data", ""],
+    ["input", "wire", w, "write_data", "The word to store"],
     ["input", "wire", 1, "write", "1: store write_data"],
-    ["output", "reg", 1, "full = 1'b0", ""],
-    ["input", "wire", 1, "read_clk", ""],
+    ["output", "reg", 1, "full = 1'b0", "1: no room, write is ignored"],
+    ["input", "wire", 1, "read_clk", "The read side's clock"],
     ["input", "wire", 1, "read_reset", "1: empty it, with write_reset"],
     ["output", "reg", w, "read_data = " + dec(0, w), "The oldest word, unless empty"],
-    ["output", "wire", 1, "empty", ""],
+    ["output", "wire", 1, "empty", "1: nothing to read"],
     ["input", "wire", 1, "read", "1: take read_data"]
   ];
   L = L.concat(ports(portList));
   L.push(");");
-  L.push("  reg " + range(w) + "mem[0:" + (depth - 1) + "];");
-  L.push("  // Each side's position, in binary and in Gray code, and the write");
-  L.push("  // side's copy of the read side's Gray position, through two flip-flops.");
+  L = L.concat(memoryDecl(w, depth));
+  L = L.concat(comment("  ", [
+    "Each side's position: the words written (write_bin) or taken from the memory " +
+      "(read_bin) since the start, counted with one bit more than an address needs, " +
+      "so a lap ahead (full) differs from level (nothing in the memory). Its low " +
+      a + " bits are the address in mem. write_gray and read_gray hold the same " +
+      "count in Gray code, for the other side to read."
+  ]));
   L.push("  reg " + range(p) + "write_bin = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "write_gray = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "read_bin = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "read_gray = " + dec(0, p) + ";");
+  L = L.concat(comment("  ", [
+    "The write side's copy of read_gray, through two flip-flops on write_clk: " +
+      "the first may catch it while it changes, and the second gives it a whole " +
+      "cycle to settle."
+  ]));
   L.push("  reg " + range(p) + "read_gray_w0 = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "read_gray_w1 = " + dec(0, p) + ";");
+  L.push("  // put: a word goes in this cycle.");
   L.push("  wire put = write && !full;");
+  L = L.concat(comment("  ", [
+    "write_bin's next value: {" + a + "'d0, put} widens put to " + p + " bits, and " +
+      "(x >> 1) ^ x turns a count x into Gray code."
+  ]));
   L.push("  wire " + range(p) + "write_bin_next = write_bin + {" + a + "'d0, put};");
   L.push("  wire " + range(p) + "write_gray_next = (write_bin_next >> 1) ^ write_bin_next;");
+  L.push("  // The memory, which reset leaves as it is.");
   L.push("  always @(posedge write_clk) begin");
   L.push("    if (put) mem[write_bin[" + (a - 1) + ":0]] <= write_data;");
   L.push("  end");
@@ -437,22 +489,29 @@ function run(params, context) {
   L.push("      write_gray   <= write_gray_next;");
   L.push("      read_gray_w0 <= read_gray;");
   L.push("      read_gray_w1 <= read_gray_w0;");
-  L.push("      // Full: the write side is a whole lap ahead of the read side.");
+  L.push("      // Full: the write side is a whole lap ahead of the read side, which in");
+  L.push("      // Gray code is the top two bits inverted and the others equal.");
   L.push("      full         <= write_gray_next == {~read_gray_w1" + top + ", read_gray_w1" + rest + "};");
   L.push("    end");
   L.push("  end");
-  L.push("  // The read side's copy of the write side's position. words: the memory");
-  L.push("  // holds words that read_data hasn't taken.");
+  L.push("  // The read side's copy of write_gray, through two flip-flops on read_clk.");
   L.push("  reg " + range(p) + "write_gray_r0 = " + dec(0, p) + ";");
   L.push("  reg " + range(p) + "write_gray_r1 = " + dec(0, p) + ";");
+  L.push("  // 1 while the memory holds words that read_data hasn't taken: the read");
+  L.push("  // side's position, after this cycle's load, isn't level with the write");
+  L.push("  // side's.");
   L.push("  reg words = 1'b0;");
-  L.push("  reg read_valid = 1'b0;  // read_data holds a word");
+  L.push("  // 1 while read_data holds a word, the oldest; empty is its opposite.");
+  L.push("  reg read_valid = 1'b0;");
+  L.push("  // take: read_data's word goes out this cycle.");
   L.push("  wire take = read && read_valid;");
-  L.push("  // read_data takes the next word from the memory when it's free.");
+  L.push("  // read_data takes the next word from the memory when it's free or being");
+  L.push("  // taken, and the memory holds one.");
   L.push("  wire load = (!read_valid || take) && words;");
   L.push("  wire " + range(p) + "read_bin_next = read_bin + {" + a + "'d0, load};");
   L.push("  wire " + range(p) + "read_gray_next = (read_bin_next >> 1) ^ read_bin_next;");
   L.push("  assign empty = !read_valid;");
+  L.push("  // read_data, which reset leaves as it is.");
   L.push("  always @(posedge read_clk) begin");
   L.push("    if (load) read_data <= mem[read_bin[" + (a - 1) + ":0]];");
   L.push("  end");

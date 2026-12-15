@@ -87,6 +87,7 @@
       "help": "Bytes waiting to be sent, and those received but not yet taken, wait in a FIFO."
     }
   ],
+  "summary": ["{baud}", "{parts}", "FIFO {fifo}"],
   "ai_hints": [
     "8N1 bytes at one baud rate; the board's USB serial port is its uart resource.",
     "Results give the real baud rate and its error: keep the error within 2%.",

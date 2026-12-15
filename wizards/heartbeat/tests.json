@@ -7,14 +7,24 @@
       "expect": {
         "results": {"rate": 1, "error": 0},
         "file": "heartbeat.v",
-        "contains": ["assign led = !lit;", ".led(heartbeat_led)"]
+        "contains": [
+          "assign led = !lit;",
+          ".led(heartbeat_led)",
+          "// The LED is lit in slices 0 to 7, while bit 3 of slice is 0."
+        ]
       }
     },
     {
       "name": "Arty S7: a beat on a net of its own",
       "board": "arty-s7-25",
       "parameters": {"style": "beat", "rate_hz": 1.5},
-      "expect": {"contains": ["wire lit = slice == 4'd0 || slice == 4'd2;", "wire heartbeat_led;"]}
+      "expect": {
+        "contains": [
+          "wire lit = slice == 4'd0 || slice == 4'd2;",
+          "wire heartbeat_led;",
+          "// The LED is lit in slices 0 and 2, two short flashes."
+        ]
+      }
     }
   ]
 }

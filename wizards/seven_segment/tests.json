@@ -11,7 +11,10 @@
         "contains": [
           "wire [3:0] hex = value[digit*4+:4];",
           "assign segments = ~{dot, pattern};",
-          "assign digits   = ~(4'd1 << shown);"
+          "assign digits   = ~(4'd1 << shown);",
+          "  // count counts clock cycles from 0 to 11999, then starts again: each digit is",
+          "  // The digit's 4 bits of value: [digit*4+:4] is 4 bits from bit digit*4 up.",
+          "  // {a, b} joins bits. ~ turns each 1 into 0 and each 0 into 1, for pins lit at"
         ]
       }
     },

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -255,7 +255,8 @@ function run(params, context) {
     "After starting the LCD it sends every character again and again, about " + Math.round(fps) +
       " times a second, asking for each character by its position: 0 to " + (cols - 1) + " is the first row, " +
       cols + " to " + (2 * cols - 1) + " the second, and so on.",
-    "The LCD's RW pin must be at 0 (ground), and its D0 to D3 pins are unused."
+    "Each byte goes in two halves of 4 bits, top half first, on d: the LCD " +
+      "reads each half as e falls from 1 to 0."
   ]);
   L.push("module " + name + " (");
   var p = [
@@ -296,28 +297,56 @@ function run(params, context) {
   L.push("      default: row_start = " + dec(starts[rows - 1], 7) + ";");
   L.push("    endcase");
   L.push("  endfunction");
-  L.push("  reg started = 1'b0;  // The 50 ms after power on are over");
-  L.push("  reg [3:0] step = 4'd0;  // The start's step; 9 once it's done");
-  L.push("  reg in_row = 1'b0;  // 0: the row's address is next; 1: a character");
+  L = L.concat(comment("  ", ["1 once the 50 ms after power on are over."]));
+  L.push("  reg started = 1'b0;");
+  L = L.concat(comment("  ", ["The start's step, 0 to 8; it goes up after each step's byte, and " +
+    "stays at 9 once the LCD is started."]));
+  L.push("  reg [3:0] step = 4'd0;");
+  L = L.concat(comment("  ", ["0 while a row's address is sent, then 1 while its characters are."]));
+  L.push("  reg in_row = 1'b0;");
+  L = L.concat(comment("  ", ["The row and the column of the character being sent; they move on " +
+    "after each character, and back to 0 after the last."]));
   L.push("  reg " + range(roww) + "row = " + dec(0, roww) + ";");
   L.push("  reg " + range(colw) + "col = " + dec(0, colw) + ";");
-  L.push("  reg low = 1'b0;  // Sending the byte's low 4 bits");
-  L.push("  reg [1:0] part = 2'd0;  // 0: d set, 1: e at 1, 2: e back at 0");
-  L.push("  reg [" + (cw - 1) + ":0] count = " + dec(0, cw) + ";");
-  L.push("  wire running = step == 4'd9;");
-  L.push("  // A row's address, then its characters.");
+  L = L.concat(comment("  ", ["1 while the byte's low 4 bits are sent."]));
+  L.push("  reg low = 1'b0;");
+  L = L.concat(comment("  ", ["The part of sending 4 bits: 0 sets d, 1 raises e, 2 lowers e. " +
+    "Each part lasts until count reaches wait_for."]));
+  L.push("  reg [1:0] part = 2'd0;");
+  L = L.concat(comment("  ", ["Counts clock cycles from 0 up to wait_for, then starts again at 0 " +
+    "as the next part begins."]));
+  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
+  L.push("  wire running = step == 4'd9;  // 1 once the LCD is started");
+  L = L.concat(comment("  ", ["The byte to send: a row's address, then its characters. {a, b} " +
+    "joins bits: the 1 on top makes the address a command that moves the LCD's cursor."]));
   L.push("  wire [7:0] text_byte = in_row ? character : {1'b1, row_start(row)};");
   L.push("  wire [7:0] byte_out = running ? text_byte : start(step);");
-  L.push("  // The start's first 4 steps send only their top 4 bits.");
+  L = L.concat(comment("  ", ["1 while the 4 bits sent are the byte's last: its low half, or the " +
+    "top half alone in the start's first 4 steps."]));
   L.push("  wire last = low || step < 4'd4;");
   L.push("  assign rs = running && in_row;");
   L.push("  assign d  = low ? byte_out[3:0] : byte_out[7:4];");
-  L.push("  wire [" + (cw - 1) + ":0] wait_for = !started ? POWER :");
-  L.push("      part != 2'd2 || !last ? PULSE :");
-  L.push("      step < 4'd4 ? SLOW : !running ? CLEAR : CHAR;");
+  L = L.concat(comment("  ", ["How long the part being sent lasts. always @(*) makes logic, not " +
+    "registers: wait_for follows the values it reads at once."]));
+  L.push("  reg " + range(cw) + "wait_for;");
+  L.push("  always @(*) begin");
+  L.push("    if (!started) begin");
+  L.push("      wait_for = POWER;");
+  L.push("    end else if (part != 2'd2 || !last) begin");
+  L.push("      wait_for = PULSE;");
+  L.push("    end else if (step < 4'd4) begin");
+  L.push("      wait_for = SLOW;");
+  L.push("    end else if (!running) begin");
+  L.push("      wait_for = CLEAR;");
+  L.push("    end else begin");
+  L.push("      wait_for = CHAR;");
+  L.push("    end");
+  L.push("  end");
   L.push("  always @(posedge clk) begin");
-  L.push("    count <= count == wait_for ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
-  L.push("    if (count == wait_for) begin");
+  L.push("    if (count != wait_for) begin");
+  L.push("      count <= count + " + dec(1, cw) + ";");
+  L.push("    end else begin");
+  L.push("      count <= " + dec(0, cw) + ";");
   L.push("      if (!started) begin");
   L.push("        started <= 1'b1;");
   L.push("      end else if (part == 2'd0) begin");

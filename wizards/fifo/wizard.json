@@ -38,6 +38,7 @@
       "help": "How many words it holds: a power of 2."
     }
   ],
+  "summary": ["{depth} of {width}"],
   "ai_hints": [
     "First-word fall-through: read_data is the oldest word while empty is 0; read takes it.",
     "write is ignored while full, read while empty; count says how many words it holds.",

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -236,7 +236,7 @@ function run(params, context) {
   var off = Math.abs(real - asked) / asked > 0.005;
   var warnings = [];
   if (asked > clockHz / 2) {
-    warnings.push("SCK can be at most half the clock: " + fmt(real / 1e6, 6) + " MHz.");
+    warnings.push("SCK can be at most half the clock, " + fmt(real / 1e6, 6) + " MHz.");
   }
   var top = n - 1;
   var cw = bitsFor(half - 1), tw = bitsFor(2 * n + 1);
@@ -265,15 +265,25 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  localparam integer HALF = " + half + ";  // Clock cycles per half period of SCK");
+  L = L.concat(comment("  ", ["1 from start until the transfer ends, while start is ignored."]));
   L.push("  reg busy = 1'b0;");
+  L = L.concat(comment("  ", ["1 while cs_n is low: from start until the transfer ends, " +
+    "or on to the next transfer with hold."]));
   L.push("  reg selected = 1'b0;");
   L.push("  reg keep = 1'b0;  // hold, from the transfer's start");
   L.push("  reg level = 1'b0;  // 1 between SCK's first and second edges");
+  L = L.concat(comment("  ", ["count counts clock cycles, 0 to " + (half - 1) +
+    ", in each half period of SCK."]));
   L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
-  L.push("  // Half periods of SCK: SCK's edges, then time for the device after them.");
+  L = L.concat(comment("  ", ["step counts SCK's half periods: SCK changes as steps 0 to " +
+    (2 * n - 1) + " end, the transfer ends with step " + (2 * n) + ", and without hold, step " +
+    (2 * n + 1) + " keeps cs_n high for a half period."]));
   L.push("  reg " + range(tw) + "step = " + dec(0, tw) + ";");
+  L = L.concat(comment("  ", ["The bits still to send, the next one at bit " + (msb ? top : 0) +
+    ": they move " + (msb ? "up" : "down") + " one place after each bit sent."]));
   L.push("  reg " + range(n) + "tx_bits = " + dec(0, n) + ";");
+  L = L.concat(comment("  ", ["The bits read so far: each one read from miso comes in at bit " +
+    (msb ? 0 : top) + ", moving the others " + (msb ? "up" : "down") + " one place."]));
   L.push("  reg " + range(n) + "rx_bits = " + dec(0, n) + ";");
   L.push("  assign ready = !busy;");
   L.push("  assign cs_n  = !selected;");

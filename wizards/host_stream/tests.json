@@ -13,6 +13,8 @@
           "wire stream_reset = 1'b0;",
           "module stream (",
           "localparam [7:0] END = 8'd192;",
+          "reg [6:0] tx_cycle = 7'd0;  // Cycles into the bit being sent",
+          "// {1'b0, x} widens a 1-bit x to tx_count's 2 bits.",
           "port = serial.Serial(\"COM3\", 115200)"
         ]
       }
@@ -31,7 +33,9 @@
       "name": "A clock too slow for the baud rate",
       "board": "icesugar-1-5",
       "parameters": {"baud": 3000000},
-      "expect": {"error": "The clock must be at least 8 times the baud rate"}
+      "expect": {
+        "error": "A 12 MHz clock can't make 3000000 baud. The clock must be at least 8 times the baud rate."
+      }
     }
   ]
 }

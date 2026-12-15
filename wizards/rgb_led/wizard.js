@@ -71,11 +71,10 @@ function comment(ind, parts) {
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
-// The header's last line: the FPGA and the board the code was made for.
+// The header's last line: the FPGA the code was made for.
 function fpgaLine(context) {
   var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
+  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ").";
 }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -128,7 +127,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -297,15 +296,16 @@ function run(params, context) {
   var warnings = [];
   var pwmHz = params.clock_mhz * 1e6 / steps;
   if (bits > 1 && pwmHz < 200) {
-    warnings.push("The PWM runs at " + fmt(pwmHz, 3) + " Hz, slow enough to flicker: " +
-      "use fewer bits or a faster clock.");
+    warnings.push("The PWM runs at " + fmt(pwmHz, 3) + " Hz, slow enough to flicker. " +
+      "Choose fewer bits or a faster clock.");
   }
   var lpMa = cur.lp;
   if (drv && drv.kind === "lp" && lpMa !== cur.ma) {
-    warnings.push("The iCE5LP's LED driver has no " + cur.ma + " mA setting: it uses " + lpMa + " mA.");
+    warnings.push("The iCE5LP's LED driver has no " + cur.ma + " mA setting, so it uses " +
+      lpMa + " mA.");
   }
-  var where = drv ? "the FPGA's RGB LED driver (" + (drv.kind === "up" ? "SB_RGBA_DRV" : "SB_RGB_DRV") +
-    "), which sinks " + (drv.kind === "up" ? cur.ma : lpMa) + " mA through each color while it's lit" :
+  var where = drv ? "the FPGA's RGB LED driver, which sinks " + (drv.kind === "up" ? cur.ma : lpMa) +
+    " mA through each color while it's lit" :
     "plain pins, lit when " + (low ? "0" : "1");
   var L = comment("", [
     "RGB LED: lights each color of an RGB LED at " +
@@ -325,12 +325,15 @@ function run(params, context) {
   L = L.concat(ports(portList));
   L.push(");");
   if (bits > 1) {
-    L.push("  // The step in the PWM period: a color is lit while its brightness is");
-    L.push("  // more than the step.");
+    L = L.concat(comment("  ", ["Counts clock cycles from 0 to " + (steps - 1) +
+      ", then overflows back to 0: one PWM period. A color is lit while its " +
+      "brightness is more than count."]));
     L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
     L.push("  always @(posedge clk) count <= count + " + dec(1, bits) + ";");
   }
-  L.push("  // Each color is lit while its bit here is 1: [0] red, [1] green, [2] blue.");
+  L = L.concat(comment("  ", ["Each color is lit while its bit here is 1: [0] red, [1] green, " +
+    "[2] blue. It's set on every clock cycle" + (bits > 1 ? ", from comparing each brightness " +
+    "with count" : "") + "; {a, b, c} joins bits, c lowest."]));
   L.push("  reg [2:0] lit = 3'd0;");
   if (bits > 1) {
     L.push("  always @(posedge clk) lit <= {blue > count, green > count, red > count};");
@@ -343,21 +346,22 @@ function run(params, context) {
     var byPad = [];
     COLORS.forEach(function (c, i) { byPad[drv.pads[i]] = i; });
     L.push("`ifdef SYNTHESIZE");
-    L.push("  // The LED's pads can only be driven through " + cell + ", which pulls a");
-    L.push("  // pad to 0 (lighting its color) while its PWM input is 1.");
+    L.push("  // The LED's pads can only be driven through the FPGA's RGB LED driver,");
+    L.push("  // which pulls a pad to 0 (lighting its color) while its PWM input is 1.");
     if (drv.kind === "lp") {
-      L.push("  wire led_power;  // The driver's current reference is up");
+      L.push("  // Turns on the current reference the LED driver needs.");
+      L.push("  wire led_power;  // 1 once the current reference is up");
       L.push("  SB_LED_DRV_CUR led_current (");
       L.push("      .EN   (1'b1),");
       L.push("      .LEDPU(led_power)");
       L.push("  );");
     }
     var ma = drv.kind === "up" ? cur.ma : lpMa;
-    L.push("  // " + ma + " mA through each color" +
-      (drv.kind === "up" ? (cur.up[0] === "0b1" ? ", in half current mode." : ", in full current mode.") : "."));
+    L.push("  // " + ma + " mA through each color.");
     L.push("  " + cell + " #(");
     var ps = [];
-    if (drv.kind === "up") ps.push(["CURRENT_MODE", "\"" + cur.up[0] + "\""]);
+    // CURRENT_MODE "0b0" (full current) is the cell's default.
+    if (drv.kind === "up" && cur.up[0] !== "0b0") ps.push(["CURRENT_MODE", "\"" + cur.up[0] + "\""]);
     [0, 1, 2].forEach(function (k) { ps.push(["RGB" + k + "_CURRENT", "\"" + pinsBits + "\""]); });
     var conns = [];
     if (drv.kind === "up") conns.push(["CURREN", "1'b1"]);
@@ -385,7 +389,8 @@ function run(params, context) {
     L.push("  assign led = ~lit;");
     L.push("`endif");
   } else {
-    L.push("  assign led = " + (low ? "~lit;  // Lit when 0" : "lit;  // Lit when 1"));
+    if (low) L.push("  // ~ turns each 1 into 0 and each 0 into 1: a color is lit when its pin is 0.");
+    L.push("  assign led = " + (low ? "~lit;" : "lit;  // Lit when 1"));
   }
   L.push("endmodule");
   var results = [{ id: "on", label: "Driven by", value: drv ? (drv.kind === "up" ? "SB_RGBA_DRV" : "SB_RGB_DRV") : "Pins" }];

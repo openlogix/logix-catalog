@@ -38,6 +38,7 @@
       "help": "I2C's clock, at most what every chip on the bus allows: 100000 (standard), 400000 (fast) or 1000000 (fast plus). The frequency made is never higher."
     }
   ],
+  "summary": ["{scl_hz}"],
   "ai_hints": [
     "A transfer: start, write the address byte (address * 2, + 1 to read), then bytes, stop.",
     "Check acked after each write: 0 means no chip answered (wrong address, no pull-ups).",

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -221,33 +221,44 @@ function run(params, context) {
   var bad = badName("module name", name);
   if (bad) return { error: bad };
   var w = params.bits;
-  if (!(w >= 2 && w <= 1024 && w === Math.floor(w))) return { error: "The bits must be 2 to 1024." };
+  if (!(w >= 2 && w <= 1024 && w === Math.floor(w))) {
+    return { error: "A shift register holds 2 to 1024 bits. Choose a number in that range." };
+  }
   var msb = params.order === "msb_first";
   var top = w - 1;
+  var inBit = msb ? 0 : top;
+  var outBit = msb ? top : 0;
   var L = comment("", [
-    "Shift register: " + w + " bits that move one place a cycle" +
-      (params.enable ? " while shift is 1" : "") + ", " +
-      (msb ? "toward the top bit: serial_in enters at bit 0 and serial_out is bit " + top :
-        "toward bit 0: serial_in enters at bit " + top + " and serial_out is bit 0") +
-      (msb ? ", so the first bit in is the top bit after " + w + " shifts." :
-        ", so the first bit in is bit 0 after " + w + " shifts."),
-    (params.load ? "load takes data_in all at once, to send it out bit by bit; " : "") +
-      "data shows every bit, to take bits in one by one and read them at once."
+    "Shift register: " + w + " bits that move one place toward bit " + outBit +
+      " at each rising edge of clk" + (params.enable ? " where shift is 1" : "") + ". serial_in enters at bit " +
+      inBit + " and serial_out is bit " + outBit + ", so the first bit in reaches bit " + outBit +
+      " after " + w + " shifts.",
+    (params.load ? "load takes data_in all at once, to send it out bit by bit. " : "") +
+      "data shows every bit, to take bits in one by one and read them all at once."
   ]);
-  var p = [["input", "wire", 1, "clk", "The clock"]];
+  var p = [["input", "wire", 1, "clk", "Shifts at its rising edge"]];
   if (params.enable) p.push(["input", "wire", 1, "shift", "1: shift this cycle"]);
-  p.push(["input", "wire", 1, "serial_in", "The bit to shift in"]);
+  p.push(["input", "wire", 1, "serial_in", "The bit that enters at bit " + inBit]);
   if (params.load) {
-    p.push(["input", "wire", 1, "load", "1: take data_in, instead of shifting"]);
+    p.push(["input", "wire", 1, "load", "1: take data_in, not shift"]);
     p.push(["input", "wire", w, "data_in", "The bits load takes"]);
   }
-  p.push(["output", "reg", w, "data = " + dec(0, w), "Every bit"]);
-  p.push(["output", "wire", 1, "serial_out", "The bit that leaves next"]);
+  p.push(["output", "reg", w, "data = " + dec(0, w), "Every bit, bit " + inBit + " the newest"]);
+  p.push(["output", "wire", 1, "serial_out", "Bit " + outBit + ", the next to leave"]);
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  assign serial_out = data[" + (msb ? top : 0) + "];");
+  L.push("  assign serial_out = data[" + outBit + "];");
   var shifted = msb ? "{data[" + (top - 1) + ":0], serial_in}" : "{serial_in, data[" + top + ":1]}";
+  var rest = w === 2 ? "bit " + (msb ? 0 : 1) : msb ? "bits " + (top - 1) + " to 0" : "bits " + top + " to 1";
+  var joins = msb ? rest + " and serial_in" : "serial_in and " + rest;
+  L = L.concat(comment("  ", [
+    "data holds the bits, 0 at the start. " +
+      (params.load ? "Where load is 1, it takes data_in. " : "") +
+      (params.load ? "Otherwise" : "At each rising edge of clk") + (params.enable ? ", where shift is 1" : "") +
+      ", every bit moves one place toward bit " + outBit + ", bit " + outBit + " leaves and serial_in enters at bit " +
+      inBit + ". " + shifted + " joins " + joins + " into " + w + " bits: data shifted by one."
+  ]));
   L.push("  always @(posedge clk) begin");
   if (params.load) {
     L.push("    if (load) data <= data_in;");

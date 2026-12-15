@@ -12,7 +12,9 @@
           "reg [7:0] sine[0:255];",
           "sine[64]  = 8'd255;",
           "assign sample = value;",
-          "wire [7:0] dds_sample;"
+          "wire [7:0] dds_sample;",
+          "// STEP is f * 2^32 / 12000000, rounded, for a sine of f Hz: each 1 of STEP",
+          "output wire [7:0] sample  // 1 to 255, a new one each cycle"
         ]
       }
     },
@@ -26,7 +28,7 @@
       "name": "Too few phase bits",
       "board": "icesugar-1-5",
       "parameters": {"phase_bits": 8, "frequency": 10},
-      "expect": {"error": "the lowest frequency is"}
+      "expect": {"error": "the lowest frequency is 46875 Hz. Use more phase bits."}
     },
     {
       "name": "Above half the clock",

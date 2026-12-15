@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -241,15 +241,28 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  // Fills with 1s from bit 0, one a cycle, once the reset input ends;");
-  L.push("  // the reset lasts until the last bit is 1.");
+  L = L.concat(comment("  ", [
+    "ready fills with 1s from bit 0, one a cycle, " + (input === "none" ? "from the start" :
+      "once the reset input ends, and empties at once when it asks again") +
+      "; the reset lasts until its last bit is 1."
+  ]));
   L.push("  reg " + range(n) + "ready = " + dec(0, n) + ";");
   var next = "{ready[" + (n - 2) + ":0], 1'b1}";
   if (input === "none") {
+    L = L.concat(comment("  ", [
+      "{ready[" + (n - 2) + ":0], 1'b1} shifts ready one bit up, with a 1 coming in at bit 0."
+    ]));
     L.push("  always @(posedge clk) ready <= " + next + ";");
   } else {
     var req = input === "active_high" ? "reset_in" : "!reset_in";
+    L.push(input === "active_high" ? "  // request is 1 while reset_in asks for a reset." :
+      "  // request is 1 while reset_in asks for a reset, so it's reset_in inverted.");
     L.push("  wire request = " + req + ";");
+    L = L.concat(comment("  ", [
+      "With posedge request in its list, the block runs as soon as request rises, without waiting for " +
+        "clk, and clears ready; {ready[" + (n - 2) + ":0], 1'b1} shifts ready one bit up, with a 1 coming " +
+        "in at bit 0."
+    ]));
     L.push("  always @(posedge clk or posedge request) begin");
     L.push("    if (request) ready <= " + dec(0, n) + ";");
     L.push("    else ready <= " + next + ";");

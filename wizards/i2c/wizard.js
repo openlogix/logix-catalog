@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -231,7 +231,7 @@ function run(params, context) {
   var real = clockHz / (4 * quarter);
   var warnings = [];
   if (asked > clockHz / 16) {
-    warnings.push("SCL can be at most a 16th of the clock: " + fmtHz(clockHz / 16) + ".");
+    warnings.push("SCL can be at most a 16th of the clock, " + fmtHz(clockHz / 16) + ".");
   }
   var cw = bitsFor(quarter - 1);
   var L = comment("", [
@@ -239,7 +239,9 @@ function run(params, context) {
       " MHz clock, slower while a target holds SCL low (clock stretching).",
     "Commands, one at a time: 0 start (or a repeated start), 1 write tx_data and read " +
       "the target's ACK into acked, 2 read a byte into rx_data and answer ACK if ack_read " +
-      "is 1, 3 stop. SCL and SDA are only pulled low or let go: they need pull-ups."
+      "is 1, 3 stop.",
+    "It only pulls SCL and SDA low or lets them go, so both lines need pull-up " +
+      "resistors, which make them 1 when nothing pulls them low."
   ].concat(warnings.map(function (w) { return "Warning: " + w; })));
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
@@ -258,21 +260,31 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  localparam integer QUARTER = " + quarter + ";  // Clock cycles per quarter of SCL");
   L.push("  reg scl_low = 1'b0;  // 1: pull SCL low");
   L.push("  reg sda_low = 1'b0;  // 1: pull SDA low");
-  L.push("  assign scl = scl_low ? 1'b0 : 1'bz;");
-  L.push("  assign sda = sda_low ? 1'b0 : 1'bz;");
-  L.push("  // SCL and SDA as read, in step with the clock.");
+  L = L.concat(comment("  ", [
+    "bufif1 drives its output with its input (0 here) while its enable is 1, " +
+      "and lets it go (z, no drive) while it's 0: an open-drain output."
+  ]));
+  L.push("  bufif1 scl_drive (scl, 1'b0, scl_low);");
+  L.push("  bufif1 sda_drive (sda, 1'b0, sda_low);");
+  L = L.concat(comment("  ", [
+    "SCL and SDA as read, shifted in each cycle: bit 1 is the value two cycles " +
+      "ago, safe to use since it has settled in step with the clock."
+  ]));
   L.push("  reg [1:0] scl_in = 2'd0;");
   L.push("  reg [1:0] sda_in = 2'd0;");
-  L.push("  reg busy = 1'b0;");
+  L.push("  reg busy = 1'b0;  // 1 from go until the command ends");
   L.push("  reg [1:0] op = 2'd0;  // The command running");
   L.push("  reg [1:0] step = 2'd0;  // The quarter of SCL's period");
   L.push("  reg [3:0] bit_n = 4'd0;  // The bit of a byte, 8 for its ACK");
-  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
   L.push("  reg [8:0] bits = 9'd0;  // The bits to send: the byte, then the ACK bit");
-  L.push("  reg [7:0] got = 8'd0;");
+  L.push("  reg [7:0] got = 8'd0;  // The bits read so far, the newest at bit 0");
+  L = L.concat(comment("  ", [
+    "count counts clock cycles, 0 to " + (quarter - 1) + ", in each quarter of " +
+      "SCL's period."
+  ]));
+  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
   L.push("  assign ready = !busy;");
   L.push("  always @(posedge clk) begin");
   L.push("    scl_in <= {scl_in[0], scl};");
@@ -300,7 +312,13 @@ function run(params, context) {
   L.push("        count <= " + dec(0, cw) + ";");
   L.push("        step  <= step + 2'd1;");
   L.push("        case (step)");
-  L.push("          2'd0: sda_low <= op == 2'd0 ? 1'b0 : op == 2'd3 ? 1'b1 : !bits[8];");
+  L.push("          2'd0: begin");
+  L.push("            // SCL is low: let SDA go before a start, pull it low");
+  L.push("            // before a stop, else set it to the next bit.");
+  L.push("            if (op == 2'd0) sda_low <= 1'b0;");
+  L.push("            else if (op == 2'd3) sda_low <= 1'b1;");
+  L.push("            else sda_low <= !bits[8];");
+  L.push("          end");
   L.push("          2'd1: scl_low <= 1'b0;");
   L.push("          2'd2: begin");
   L.push("            // Start: SDA falls while SCL is high. Stop: SDA rises.");
@@ -311,6 +329,7 @@ function run(params, context) {
   L.push("          end");
   L.push("          default: begin");
   L.push("            if (op != 2'd3) scl_low <= 1'b1;");
+  L.push("            // Shift the next bit to send into bit 8.");
   L.push("            bits  <= {bits[7:0], 1'b0};");
   L.push("            bit_n <= bit_n + 4'd1;");
   L.push("            if (op == 2'd0 || op == 2'd3 || bit_n == 4'd8) begin");

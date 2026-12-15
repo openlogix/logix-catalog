@@ -71,13 +71,6 @@ function comment(ind, parts) {
 
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
-// The header's last line: the FPGA and the board the code was made for.
-function fpgaLine(context) {
-  var f = context.fpga;
-  return "FPGA: " + f.part_number + " (" + (FAMILY_NAMES[f.family] || f.family) + ")" +
-    (context.board.name ? ", board: " + context.board.name : "") + ".";
-}
-
 // A module's ports, as Verible formats them: direction, kind, width and
 // name in columns, and the comments lined up after the longest line.
 // `list` is a list of [direction, kind, width, name, comment], where name
@@ -128,7 +121,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -199,6 +192,8 @@ function alignRanges(lines) {
     if (!m) { i++; continue; }
     var j = i, width = 0, all = true;
     while (j < out.length) {
+      // Verible lines up a group across its comment lines.
+      if (/^\s*\/\//.test(out[j])) { j++; continue; }
       var d = decl.exec(out[j]);
       if (!d || d[1] !== m[1]) break;
       var n = re.exec(out[j]);
@@ -207,6 +202,7 @@ function alignRanges(lines) {
     }
     for (var k = i; all && k < j; k++) {
       var p = re.exec(out[k]);
+      if (!p) continue;
       var msb = p[3];
       while (msb.length < width) msb = " " + msb;
       out[k] = p[1] + p[2] + " [" + msb + ":0] " + p[4];
@@ -221,14 +217,13 @@ function verible(lines) { return alignRanges(alignAssignments(lines)).join("\n")
 // ---------- The SPI Flash Wizard ----------
 
 // Why a family can't use it (families it can: iCE40, ECP5, Artix-7, Spartan-7).
+var GOWIN_PINS = "Their flash pins are the FPGA's configuration pins, which a design can use " +
+  "only with a build option Logix Engine doesn't give.";
 var NOT_ON = {
-  gw1n: "its flash pins are the FPGA's configuration pins, which a design can use only with " +
-    "a build option Logix Engine doesn't give",
-  gw2a: "its flash pins are the FPGA's configuration pins, which a design can use only with " +
-    "a build option Logix Engine doesn't give",
-  gw5a: "its flash pins are the FPGA's configuration pins, which a design can use only with " +
-    "a build option Logix Engine doesn't give",
-  zynq7000: "its flash belongs to the processor, not to the FPGA's logic"
+  gw1n: GOWIN_PINS,
+  gw2a: GOWIN_PINS,
+  gw5a: GOWIN_PINS,
+  zynq7000: "Their flash belongs to the processor, not to the FPGA's logic."
 };
 
 // The first 64 KB block after the bitstream, by device (the uncompressed
@@ -257,7 +252,7 @@ function available(context) {
   var why = NOT_ON[context.fpga.family];
   if (why) {
     return "The SPI Flash Wizard doesn't work on " + FAMILY_NAMES[context.fpga.family] +
-      " FPGAs: " + why + ".";
+      " FPGAs. " + why;
   }
   if (!resource(context, "spi_flash")) {
     return "The SPI Flash Wizard needs a board whose SPI flash is described, and " +
@@ -300,25 +295,21 @@ function run(params, context) {
   var off = Math.abs(real - asked) / asked > 0.005;
   var warnings = [];
   if (asked > clockHz / 2) {
-    warnings.push("SCK can be at most half the clock: " + fmt(real / 1e6, 6) + " MHz.");
+    warnings.push("SCK can be at most half the clock, so it gets " + fmt(real / 1e6, 6) + " MHz.");
   }
   // Release from power-down takes a few µs; 50 µs covers every flash.
   var wake = Math.ceil(50e-6 * clockHz);
   var cw = bitsFor(half - 1), ww = bitsFor(wake);
   var end = bitstreamEnd(context);
   var L = comment("", [
-    "SPI flash, such as the board's configuration flash: reads, programs pages and erases " +
-      (erase === 0x20 ? "4 KB sectors" : "64 KB blocks") + ", with SCK at " + fmtHz(real) +
-      " from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
-    "When ready is 1, pulse start with op, address and length. Read gives length bytes " +
-      "on rd_data, each with a pulse on rd_valid. Program writes length bytes (1 to 256, " +
-      "all in one 256-byte page) to erased memory: have the first byte on wr_data at start, " +
-      "and the next one after each pulse on wr_taken. Erase sets the " + (erase === 0x20 ? "4 KB sector" : "64 KB block") +
-      " holding address to 1s. ready waits until the flash has finished.",
-    end ? "The FPGA's own bitstream comes first in the flash: from " + hex(end) +
-      " on, the memory is free." : "The FPGA's own bitstream comes first in the flash.",
-    fpgaLine(context)
-  ].concat(warnings.map(function (w) { return "Warning: " + w; })));
+    "SPI flash: reads, programs and erases the SPI flash the FPGA loads its design from, " +
+      "with SCK at " + fmtHz(real) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock. " +
+      "A read gives bytes one by one, a program writes 1 to 256 bytes in one 256-byte page " +
+      "of erased memory, and an erase sets a " + (erase === 0x20 ? "4 KB sector" : "64 KB block") +
+      " to 1s.",
+    end ? "The FPGA's own bitstream comes first in the flash, and the memory from " + hex(end) +
+      " on is free." : "The FPGA's own bitstream comes first in the flash."
+  ]);
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
     ["input", "wire", 1, "reset", "1: stop, start again"],
@@ -341,14 +332,33 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
+  L = L.concat(comment("  ", [
+    "The stages, between transfers: START sends clocks with cs_n high, WAKE_UP and WAKING " +
+      "wake the flash, IDLE waits for start, COMMAND sends a program or an erase, and POLL " +
+      "and CHECK read the flash's status until it has finished."
+  ]));
   L.push("  localparam [2:0] START = 3'd0, WAKE_UP = 3'd1, WAKING = 3'd2, IDLE = 3'd3,");
   L.push("    COMMAND = 3'd4, POLL = 3'd5, CHECK = 3'd6;");
+  L = L.concat(comment("  ", [
+    "The phases of a transfer: NONE between transfers, HEADER sends a command and its " +
+      "address, DATA the data bytes, and GAP waits a byte's time with cs_n high."
+  ]));
   L.push("  localparam [1:0] NONE = 2'd0, HEADER = 2'd1, DATA = 2'd2, GAP = 2'd3;");
-  L.push("  // Bytes go out and in over 8 SCK periods (SPI mode 0), each half period");
-  L.push("  // " + half + " clock cycle" + (half > 1 ? "s" : "") + ".");
+  L = L.concat(comment("  ", [
+    "Every register starts at 0, and reset sets the ones that need it back.",
+    "A byte goes out and comes in over 8 SCK periods (SPI mode 0), each half period " + half +
+      " clock cycle" + (half > 1 ? "s" : "") + ". count counts the cycles of the half period, " +
+      "and edges the SCK edges left in the byte. level is SCK, which flips at the end of " +
+      "each half period."
+  ]));
   L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
   L.push("  reg [4:0] edges = 5'd0;  // SCK edges left in the byte");
   L.push("  reg level = 1'b0;");
+  L = L.concat(comment("  ", [
+    "tx holds the byte going out, its top bit on mosi, and moves up a bit as SCK falls. rx " +
+      "takes in miso's bit as SCK rises. selected is 1 while a transfer talks to the flash, " +
+      "with cs_n low."
+  ]));
   L.push("  reg [7:0] tx = 8'd0;");
   L.push("  reg [7:0] rx = 8'd0;");
   L.push("  reg selected = 1'b0;");
@@ -356,27 +366,38 @@ function run(params, context) {
   L.push("  // cs_n high.");
   L.push("  reg [2:0] stage = 3'd0;");
   L.push("  reg [1:0] phase = 2'd0;");
+  L = L.concat(comment("  ", [
+    "kind, where and size keep op, address and length from start, for the program or erase " +
+      "that follows the write enable."
+  ]));
   L.push("  reg [1:0] kind = 2'd0;  // The op started last");
   L.push("  reg [23:0] where = 24'd0;");
   L.push("  reg [23:0] size = 24'd0;  // Its length");
-  L.push("  reg [31:0] header = 32'd0;");
+  L = L.concat(comment("  ", [
+    "header holds the address bytes still to send after the command, the next one in its " +
+      "top 8 bits, and header_left counts the header's bytes left, the current one included."
+  ]));
+  L.push("  reg [23:0] header = 24'd0;");
   L.push("  reg [2:0] header_left = 3'd0;");
   L.push("  reg [23:0] left = 24'd0;  // Data bytes left, the current one included");
+  L = L.concat(comment("  ", [
+    "writing is 1 while the data bytes come from wr_data, in a program."
+  ]));
   L.push("  reg writing = 1'b0;");
   L.push("  reg to_user = 1'b0;  // Bytes read go to rd_data");
-  L.push("  reg busy_bit = 1'b0;  // The status register's WIP bit");
+  L.push("  reg busy_bit = 1'b0;  // The status register's WIP bit, 1 while busy");
   L.push("  reg " + range(ww) + "timer = " + dec(0, ww) + ";  // The 50 us wake-up");
-  L.push("  wire shifting = edges != 5'd0;");
+  L.push("  wire shifting = edges != 5'd0;  // 1 while a byte goes out and in");
   var assigns = [["ready", "stage == IDLE && phase == NONE"], ["cs_n", "!selected"],
     ["mosi", "tx[7]"]];
   if (f.wp) assigns.push(["wp_n", "1'b1"]);
   if (f.hold) assigns.push(["hold_n", "1'b1"]);
   if (!cell) assigns.push(["sck", "level"]);
-  else L.push("  wire sck = level;");
   var aw = Math.max.apply(null, assigns.map(function (x) { return x[0].length; }));
   assigns.forEach(function (x) { L.push("  assign " + pad(x[0], aw) + " = " + x[1] + ";"); });
   if (cell) {
     L.push("`ifdef SYNTHESIZE");
+    L.push("  wire sck = level;");
     if (cell === "USRMCLK") {
       L.push("  // The flash's clock pin is the FPGA's configuration clock.");
       L.push("  USRMCLK sck_pin (");
@@ -386,6 +407,10 @@ function run(params, context) {
     } else {
       L.push("  // The flash's clock pin is the FPGA's configuration clock (CCLK).");
       L.push("  STARTUPE2 sck_pin (");
+      L.push("      .CFGCLK   (),");
+      L.push("      .CFGMCLK  (),");
+      L.push("      .EOS      (),");
+      L.push("      .PREQ     (),");
       L.push("      .CLK      (1'b0),");
       L.push("      .GSR      (1'b0),");
       L.push("      .GTS      (1'b0),");
@@ -399,6 +424,14 @@ function run(params, context) {
     }
     L.push("`endif");
   }
+  L = L.concat(comment("  ", [
+    "At each rising edge of clk: while a byte goes, SCK flips every half period. As it " +
+      "rises, rx takes in miso ({rx[6:0], miso} moves rx up a bit and puts miso in bit 0); " +
+      "as it falls, tx moves up a bit, so mosi shows the next. After a byte comes the next " +
+      "one or the gap, and between transfers the stage says what comes next.",
+    "rd_valid and wr_taken are set to 0 first, so they are 1 only in a cycle where the lines " +
+      "after set them: the last assignment in a cycle wins."
+  ]));
   L.push("  always @(posedge clk) begin");
   L.push("    rd_valid <= 1'b0;");
   L.push("    wr_taken <= 1'b0;");
@@ -432,12 +465,13 @@ function run(params, context) {
   L.push("          end");
   L.push("        end else begin");
   L.push("          header_left <= header_left - 3'd1;");
-  L.push("          header      <= {header[23:0], 8'd0};");
+  L.push("          header      <= {header[15:0], 8'd0};");
   L.push("        end");
   L.push("        edges <= 5'd16;");
   L.push("        if (phase == HEADER && header_left != 3'd1) begin");
   L.push("          tx <= header[23:16];");
-  L.push("        end else if (phase == HEADER ? left != 24'd0 : left != 24'd1) begin");
+  L.push("        end else if (left != (phase == HEADER ? 24'd0 : 24'd1)) begin");
+  L.push("          // Data bytes are left: left counts the current byte in DATA.");
   L.push("          phase    <= DATA;");
   L.push("          tx       <= writing ? wr_data : 8'd0;");
   L.push("          wr_taken <= writing;");
@@ -457,7 +491,7 @@ function run(params, context) {
   L.push("            stage <= WAKE_UP;");
   L.push("          end");
   L.push("          WAKE_UP: begin  // Release from power-down");
-  L.push("            header <= {8'd171, 24'd0};");
+  L.push("            header <= 24'd0;");
   L.push("            left   <= 24'd0;");
   L.push("            stage  <= WAKING;");
   L.push("            phase  <= HEADER;");
@@ -481,12 +515,12 @@ function run(params, context) {
   L.push("              selected <= 1'b1;");
   L.push("              edges    <= 5'd16;");
   L.push("              if (op == 2'd0) begin  // Read");
-  L.push("                header      <= {8'd3, address};");
+  L.push("                header      <= address;");
   L.push("                header_left <= 3'd4;");
   L.push("                left        <= length;");
   L.push("                tx          <= 8'd3;");
   L.push("              end else begin  // Write enable, before program and erase");
-  L.push("                header      <= {8'd6, 24'd0};");
+  L.push("                header      <= 24'd0;");
   L.push("                header_left <= 3'd1;");
   L.push("                left        <= 24'd0;");
   L.push("                tx          <= 8'd6;");
@@ -501,18 +535,18 @@ function run(params, context) {
   L.push("            header_left <= 3'd4;");
   L.push("            stage       <= POLL;");
   L.push("            if (kind == 2'd1) begin  // Page program");
-  L.push("              header  <= {8'd2, where};");
+  L.push("              header  <= where;");
   L.push("              left    <= size;");
   L.push("              writing <= 1'b1;");
   L.push("              tx      <= 8'd2;");
   L.push("            end else begin  // Erase");
-  L.push("              header <= {" + dec(erase, 8) + ", where};");
+  L.push("              header <= where;");
   L.push("              left   <= 24'd0;");
   L.push("              tx     <= " + dec(erase, 8) + ";");
   L.push("            end");
   L.push("          end");
   L.push("          POLL: begin  // Read the status register");
-  L.push("            header      <= {8'd5, 24'd0};");
+  L.push("            header      <= 24'd0;");
   L.push("            header_left <= 3'd1;");
   L.push("            left        <= 24'd1;");
   L.push("            writing     <= 1'b0;");
@@ -522,7 +556,7 @@ function run(params, context) {
   L.push("            tx          <= 8'd5;");
   L.push("            stage       <= CHECK;");
   L.push("          end");
-  L.push("          default: stage <= busy_bit ? POLL : IDLE;  // CHECK");
+  L.push("          default: stage <= busy_bit ? POLL : IDLE;  // CHECK: done yet?");
   L.push("        endcase");
   L.push("      end");
   L.push("    end");

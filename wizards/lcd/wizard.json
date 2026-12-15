@@ -43,6 +43,7 @@
       "help": "Characters per row, and rows."
     }
   ],
+  "summary": ["{size}", "{clock_mhz}"],
   "ai_hints": [
     "Wire the LCD's RW to ground; D0 to D3 stay unconnected.",
     "Give the character from position, such as a ROM of the text or logic that shows numbers.",

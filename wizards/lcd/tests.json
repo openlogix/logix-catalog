@@ -11,8 +11,12 @@
           "output reg  [4:0] position = 5'd0,",
           "localparam POWER = 20'd599999;",
           "default: row_start = 7'd64;",
-          "wire [7:0] lcd_character;"
-        ]
+          "wire [7:0] lcd_character;",
+          "// The part of sending 4 bits: 0 sets d, 1 raises e, 2 lowers e. Each part",
+          "always @(*) makes logic, not registers:",
+          "      wait_for = CHAR;"
+        ],
+        "lacks": ["RW pin", " ? POWER :"]
       }
     },
     {

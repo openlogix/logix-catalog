@@ -64,6 +64,7 @@
       "help": "How the file writes its words."
     }
   ],
+  "summary": ["{depth} of {width}", "{data_file}"],
   "ai_hints": [
     "A read gives its word one clock cycle after the address, as block RAM does.",
     "The data file is read from the project folder, one word per line; write every word.",

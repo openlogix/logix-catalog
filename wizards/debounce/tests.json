@@ -11,7 +11,8 @@
           "input  wire [3:0] buttons,",
           "sync0 <= buttons;",
           "begin : button",
-          ".buttons(debounce_buttons)"
+          ".buttons(debounce_buttons)",
+          "// The generate loop makes a copy of this logic for each button, i."
         ],
         "lacks": ["on_press"]
       }
@@ -29,7 +30,13 @@
       "expect": {
         "results": {"cycles": 60000},
         "file": "key.v",
-        "contains": ["sync0 <= ~buttons;", "on_release <= !sync1;", "wire key_on_press;"],
+        "contains": [
+          "sync0 <= ~buttons;",
+          "on_release <= !sync1;",
+          "wire key_on_press;",
+          "// sync0 and sync1 hold the pins, inverted so 1 means pressed, one cycle",
+          "// on_press and on_release are 0 unless set below: in an always block, the"
+        ],
         "lacks": ["genvar"]
       }
     },

@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -244,7 +244,7 @@ function run(params, context) {
   var step = Math.round(want * full / hz);
   if (step < 1) {
     return { error: "With " + p + " phase bits, the lowest frequency is " + fmt(hz / full, 6) +
-      " Hz: use more phase bits." };
+      " Hz. Use more phase bits." };
   }
   var got = step * hz / full;
   var err = got - want;
@@ -261,20 +261,32 @@ function run(params, context) {
       fmt(err, 6) + " Hz, " + fmt(ppm, 3) + " ppm), one " + b + "-bit sample a clock cycle, " +
       (signed ? "signed: -" + (half - 1) + " to " + (half - 1) + "." :
         "unsigned: 1 to " + (2 * half - 1) + ", " + half + " at the middle."),
-    "A " + p + "-bit phase grows by STEP each cycle; its top " + a + " bits read a table of " + n +
-      " samples. Another frequency f needs STEP = f * 2^" + p + " / " + fmt(hz, 9) +
-      " (" + fmt(hz / full, 6) + " Hz a step)."
+    "A " + p + "-bit phase grows by STEP each cycle, and its top " + a + " bits pick one of the " + n +
+      " samples of a table that holds one period of the sine."
   ]);
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
-    ["output", "wire", b, "sample", signed ? "Signed" : "Unsigned"]
+    ["output", "wire", b, "sample",
+      (signed ? "-" + (half - 1) + " to " + (half - 1) : "1 to " + (2 * half - 1)) + ", a new one each cycle"]
   ];
   L = L.concat(ports(portList));
   L.push(");");
+  L = L.concat(comment("  ", [
+    "STEP is f * 2^" + p + " / " + fmt(hz, 9) + ", rounded, for a sine of f Hz: each 1 of STEP adds " +
+      fmt(hz / full, 6) + " Hz."
+  ]));
   L.push("  localparam STEP = " + dec(step, p) + ";");
+  L = L.concat(comment("  ", [
+    "phase grows by STEP each cycle. It keeps only " + p + " bits, so past 2^" + p +
+      " - 1 it wraps around: one round is one period of the sine."
+  ]));
   L.push("  reg " + range(p) + "phase = " + dec(0, p) + ";");
-  L.push("  // The table holds a whole period with " + half + " at the middle.");
+  L = L.concat(comment("  ", [
+    "sine is a table of " + n + " samples, one period of the sine, with " + half +
+      " at the middle. The initial block fills it as the FPGA starts, and a build makes it a " +
+      "memory or logic."
+  ]));
   L.push("  reg " + range(b) + "sine[0:" + (n - 1) + "];");
   L.push("  initial begin");
   for (var i = 0; i < n; i++) {
@@ -282,13 +294,21 @@ function run(params, context) {
     L.push(pad("    sine[" + i + "]", 10 + String(n - 1).length) + " = " + dec(v, b) + ";");
   }
   L.push("  end");
+  L = L.concat(comment("  ", ["value holds the sample read from the table, 0 at the start."]));
   L.push("  reg " + range(b) + "value = " + dec(0, b) + ";");
+  L = L.concat(comment("  ", [
+    "At each rising edge of clk, phase grows by STEP and value takes the sample that phase's top " +
+      a + " bits, phase[" + (p - 1) + ":" + (p - a) + "], pick."
+  ]));
   L.push("  always @(posedge clk) begin");
   L.push("    phase <= phase + STEP;");
   L.push("    value <= sine[phase[" + (p - 1) + ":" + (p - a) + "]];");
   L.push("  end");
   if (signed) {
-    L.push("  // The top bit flipped makes it signed, 0 at the middle.");
+    L = L.concat(comment("  ", [
+      "Flipping value's top bit (~) makes it signed, 0 at the middle: " + half + " becomes 0, " +
+        (2 * half - 1) + " becomes " + (half - 1) + " and 1 becomes -" + (half - 1) + "."
+    ]));
     L.push("  assign sample = {~value[" + (b - 1) + "], value[" + (b - 2) + ":0]};");
   } else {
     L.push("  assign sample = value;");

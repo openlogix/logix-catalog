@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -274,8 +274,8 @@ function run(params, context) {
 
   var cycles = Math.round(clockHz / baud);
   if (cycles < 8) {
-    return { error: "The clock must be at least 8 times the baud rate: " + fmt(params.clock_mhz, 6) +
-      " MHz can't make " + baud + " baud." };
+    return { error: "A " + fmt(params.clock_mhz, 6) + " MHz clock can't make " + baud +
+      " baud. The clock must be at least 8 times the baud rate." };
   }
   var real = clockHz / cycles;
   var errorPct = (real - baud) / baud * 100;
@@ -283,7 +283,7 @@ function run(params, context) {
   var warnings = [];
   if (tooFar) {
     warnings.push("The baud rate is " + fmt(Math.abs(errorPct), 2) + "% off " + baud +
-      ": more than 2% may lose bytes. Choose a baud rate that divides the clock better.");
+      ", and more than 2% may lose bytes. Choose a baud rate that divides the clock better.");
   }
 
   var cw = bitsFor(cycles - 1);
@@ -318,7 +318,6 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  localparam integer CYCLES = " + cycles + ";  // Clock cycles per bit");
   L.push("  localparam [7:0] END = 8'd192;  // Ends a frame");
   L.push("  localparam [7:0] ESC = 8'd219;  // 219 220 is a 192, 219 221 a 219");
 
@@ -326,14 +325,15 @@ function run(params, context) {
   L = L.concat(comment("  ", ["Sending: each byte taken becomes up to 3 bytes in the queue (219 and" +
     " its code for a 192 or a 219, then END after a frame's last byte), sent from bit 0 of the" +
     " queue: a start bit (0), the 8 data bits from bit 0, then a stop bit (1). The line rests at 1."]));
-  L.push("  reg [23:0] tx_queue = 24'd0;");
+  L.push("  reg [23:0] tx_queue = 24'd0;  // The bytes to send, the next at bits 7:0");
   L.push("  reg [1:0] tx_count = 2'd0;  // The bytes in tx_queue");
   L.push("  reg [9:0] tx_bits = 10'd0;  // The bits to send, the next at bit 0");
   L.push("  reg [3:0] tx_left = 4'd0;  // The bits left to send");
-  L.push("  reg " + range(cw) + "tx_cycle = " + dec(0, cw) + ";");
+  L.push("  reg " + range(cw) + "tx_cycle = " + dec(0, cw) + ";  // Cycles into the bit being sent");
   L.push("  wire tx_idle = tx_left == 4'd0;");
   L.push("  wire tx_escape = tx_data == END || tx_data == ESC;");
-  L.push("  wire [7:0] tx_code = tx_data == END ? 8'd220 : 8'd221;");
+  L.push("  wire [7:0] tx_code = tx_data == END ? 8'd220 : 8'd221;  // After ESC");
+  L.push("  // {} joins bits: bit 1 says it needs ESC, bit 0 that it ends a frame.");
   L.push("  wire [1:0] tx_kind = {tx_escape, tx_end};");
   L.push("  assign tx_ready = tx_count == 2'd0;");
   L.push("  assign tx = tx_idle ? 1'b1 : tx_bits[0];");
@@ -350,9 +350,11 @@ function run(params, context) {
   L.push("            2'b10:   tx_queue <= {8'd0, tx_code, ESC};");
   L.push("            default: tx_queue <= {END, tx_code, ESC};");
   L.push("          endcase");
+  L.push("          // {1'b0, x} widens a 1-bit x to tx_count's 2 bits.");
   L.push("          tx_count <= 2'd1 + {1'b0, tx_escape} + {1'b0, tx_end};");
   L.push("        end");
   L.push("      end else if (tx_idle) begin");
+  L.push("        // The stop bit, the next byte, then the start bit at bit 0.");
   L.push("        tx_bits  <= {1'b1, tx_queue[7:0], 1'b0};");
   L.push("        tx_queue <= tx_queue >> 8;");
   L.push("        tx_count <= tx_count - 2'd1;");
@@ -374,13 +376,14 @@ function run(params, context) {
   L.push("");
   L = L.concat(comment("  ", ["Receiving: it finds a start bit by the line's fall, reads each bit" +
     " in its middle, then undoes SLIP's codes."]));
-  L.push("  // The line, inverted, through two flip-flops, since it doesn't follow");
-  L.push("  // clk, and its value before: 0 while the line rests.");
+  L = L.concat(comment("  ", ["rx, inverted, shifted in each cycle: bit 1 has gone through two " +
+    "flip-flops, so it has settled in step with clk, and bit 2 is its value a cycle before. " +
+    "All 0 while the line rests at 1."]));
   L.push("  reg [2:0] rx_low = 3'd0;");
-  L.push("  wire low = rx_low[1];");
+  L.push("  wire low = rx_low[1];  // 1 while the line is low");
   L.push("  reg [3:0] rx_left = 4'd0;  // The bits left to read: 10 at the start bit");
   L.push("  reg " + range(cw) + "rx_wait = " + dec(0, cw) + ";  // Cycles to the next bit's middle");
-  L.push("  reg [7:0] rx_bits = 8'd0;");
+  L.push("  reg [7:0] rx_bits = 8'd0;  // The data bits read, each in at bit 7");
   L.push("  reg rx_escaped = 1'b0;  // 1: the last byte was ESC");
   L.push("  reg rx_any = 1'b0;  // 1: the frame has bytes");
   L.push("  always @(posedge clk) begin");

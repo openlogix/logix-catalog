@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -243,12 +243,13 @@ function run(params, context) {
     "Button debounce: " + (one ? "a button's" : n + " buttons'") + " state, changed only after " +
       (one ? "its pin keeps" : "a pin keeps") + " its new level for " + fmt(params.time_ms, 3) +
       " ms, so a button's bounces count as one press.",
-    "From a " + fmt(params.clock_mhz, 6) + " MHz clock: " + cycles + " clock cycles."
+    "The " + fmt(params.time_ms, 3) + " ms are " + cycles + " cycles of the " + fmt(params.clock_mhz, 6) +
+      " MHz clock."
   ]);
   var w = n;
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
-    ["input", "wire", w, "buttons", "The pins, " + (low ? "0" : "1") + " while pressed"],
+    ["input", "wire", w, "buttons", (one ? "The pin, " : "The pins, ") + (low ? "0" : "1") + " while pressed"],
     ["output", "reg", w, "pressed = " + dec(0, w), "1 while pressed"]
   ];
   if (pulses) {
@@ -258,10 +259,10 @@ function run(params, context) {
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  localparam integer CYCLES = " + cycles + ";  // Clock cycles in " +
-    fmt(params.time_ms, 3) + " ms");
-  L.push("  // The pins, as 1 while pressed, through two flip-flops, since they");
-  L.push("  // don't follow clk.");
+  L = L.concat(comment("  ", [
+    "sync0 and sync1 hold the pins, " + (low ? "inverted so 1 means pressed, " : "") + "one cycle " +
+      "apart: a pin can change at any time, so it goes through two flip-flops before the logic uses it."
+  ]));
   L.push("  reg " + range(w) + "sync0 = " + dec(0, w) + ";");
   L.push("  reg " + range(w) + "sync1 = " + dec(0, w) + ";");
   L.push("  always @(posedge clk) begin");
@@ -270,9 +271,17 @@ function run(params, context) {
   L.push("  end");
   var body = function (ind) {
     var B = [];
-    B.push(ind + "reg " + range(cw) + "count = " + dec(0, cw) + ";  // Cycles the pin has differed");
+    B = B.concat(comment(ind, [
+      "count counts the cycles " + (one ? "the pin has" : "this button's pin has") + " differed from " +
+        "pressed, and starts again when they agree. After " + cycles + " cycles in a row, pressed takes " +
+        "the pin's level."
+    ]));
+    B.push(ind + "reg " + range(cw) + "count = " + dec(0, cw) + ";");
     B.push(ind + "always @(posedge clk) begin");
     if (pulses) {
+      B = B.concat(comment(ind + "  ", [
+        "on_press and on_release are 0 unless set below: in an always block, the last value given wins."
+      ]));
       B.push(ind + "  " + at("on_press") + " <= 1'b0;");
       B.push(ind + "  " + at("on_release") + " <= 1'b0;");
     }
@@ -294,7 +303,7 @@ function run(params, context) {
   if (one) {
     L = L.concat(body("  "));
   } else {
-    L.push("  // Each button's own counter.");
+    L.push("  // The generate loop makes a copy of this logic for each button, i.");
     L.push("  genvar i;");
     L.push("  generate");
     L.push("    for (i = 0; i < " + n + "; i = i + 1) begin : button");

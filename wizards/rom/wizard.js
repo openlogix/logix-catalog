@@ -116,7 +116,7 @@ function wiring(name, list, clock, fixed) {
     if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
     var net = name + "_" + port;
     decls.push("wire " + range(p[2]) + net +
-      (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
+      (p[0] === "input" && /reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
   return instantiation(decls, name, conns);
@@ -245,7 +245,7 @@ function fitWarning(context, bits) {
   var have = blockRamBits(context);
   if (have === null || bits <= have) return null;
   return "It needs " + bitsText(bits) + " of memory, and the " + context.fpga.part_number +
-    " has " + bitsText(have) + " of block RAM in all: it won't fit. Make it smaller.";
+    " has " + bitsText(have) + " of block RAM in all, so it won't fit. Make it smaller.";
 }
 // The checks the RAM and ROM Wizards share: names, sizes and the data file.
 function memoryChecks(params, file) {
@@ -264,23 +264,46 @@ function memoryChecks(params, file) {
   return null;
 }
 
-// The lines that fill `mem` at the start: the file, or zeros.
+// The declaration of `mem`, the memory's words, with its comment.
+function memoryDecl(width, depth) {
+  return comment("  ", [
+    "The words: mem is an array of " + depth + " words of " + width + (width > 1 ? " bits" : " bit") +
+      ", mem[0] to mem[" + (depth - 1) + "], which the FPGA keeps in its block RAM."
+  ]).concat(["  reg " + range(width) + "mem[0:" + (depth - 1) + "];"]);
+}
+
+// The lines that fill `mem` at the start: the file, or zeros. In a
+// simulation, every word the file doesn't give starts at 0, as on the FPGA,
+// not x; a build leaves the loop out (Logix Engine defines SYNTHESIZE), since
+// the FPGA's block RAM starts at 0 by itself and yosys would unroll it.
 function memoryInit(params, file, aw) {
+  var zeros = "for (i = 0; i < " + params.depth + "; i = i + 1) mem[i] = " + dec(0, params.width) + ";";
   if (file) {
-    return [
-      "  // Its words at the start, one per line in " +
-        (params.file_format === "binary" ? "binary" : "hexadecimal") + ", from the project's",
-      "  // " + file + ".",
-      "  initial $readmem" + (params.file_format === "binary" ? "b" : "h") + "(\"" + file + "\", mem);"
-    ];
+    var binary = params.file_format === "binary";
+    return comment("  ", [
+      "mem's words at the start, one per line in " + (binary ? "binary" : "hexadecimal") +
+        ", from the project's file " + file + ". $readmem" + (binary ? "b" : "h") +
+        " reads it into mem: in a build, its words go into the FPGA's block RAM."
+    ]).concat([
+      "`ifndef SYNTHESIZE",
+      "  integer i;",
+      "`endif",
+      "  initial begin",
+      "`ifndef SYNTHESIZE",
+      "    // In a simulation, the words the file doesn't give start at 0, as they",
+      "    // do on the FPGA, instead of unknown (x).",
+      "    " + zeros,
+      "`endif",
+      "    $readmem" + (binary ? "b" : "h") + "(\"" + file + "\", mem);",
+      "  end"
+    ]);
   }
-  // The FPGA's block RAM starts at 0 by itself; a simulation needs the loop,
-  // which yosys (it defines SYNTHESIS) would unroll word by word.
   return [
-    "`ifndef SYNTHESIS",
-    "  // In a simulation, every word starts at 0, as it does on the FPGA.",
+    "`ifndef SYNTHESIZE",
+    "  // In a simulation, every word starts at 0, as it does on the FPGA. A",
+    "  // build leaves this loop out: the block RAM starts at 0 by itself.",
     "  integer i;",
-    "  initial for (i = 0; i < " + params.depth + "; i = i + 1) mem[i] = " + dec(0, params.width) + ";",
+    "  initial " + zeros,
     "`endif"
   ];
 }
@@ -320,15 +343,16 @@ function run(params, context) {
       "the next clock cycle, as block RAM does."
   ]);
   var p = [
-    ["input", "wire", 1, "clk", ""],
+    ["input", "wire", 1, "clk", "Acts on its rising edges"],
     ["input", "wire", aw, "addr", "The word read"],
     ["output", "reg", w, "data = " + dec(0, w), "The word at addr, a cycle later"]
   ];
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L.push("  reg " + range(w) + "mem[0:" + (depth - 1) + "];");
+  L = L.concat(memoryDecl(w, depth));
   L = L.concat(memoryInit(params, file, aw));
+  L.push("  // data gets addr's word on each rising edge of clk.");
   L.push("  always @(posedge clk) data <= mem[addr];");
   L.push("endmodule");
   var r = memoryResults(context, params, w * depth);

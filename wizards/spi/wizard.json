@@ -90,6 +90,7 @@
       ]
     }
   ],
+  "summary": ["{sck_hz}", "{mode}", "{bits} bits", "{order}"],
   "ai_hints": [
     "Wait for ready, then pulse start for a cycle; rx_valid pulses when rx_data is in.",
     "For a command then its data, set hold on every transfer but the last: cs_n stays low.",

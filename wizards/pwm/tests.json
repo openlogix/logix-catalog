@@ -11,7 +11,9 @@
         "contains": [
           "wire step = divide == 6'd46;",
           "always @(posedge clk) pwm <= count < duty;",
-          ".duty(pwm_duty)"
+          ".duty(pwm_duty)",
+          "// divide counts the clock cycles of a step, 0 to 46, then starts again; step",
+          "// pwm is 1 for the steps before duty: duty steps of each period."
         ]
       }
     },
@@ -21,7 +23,11 @@
       "parameters": {"channels": 3, "bits": 10, "frequency_khz": 24.4},
       "expect": {
         "results": {"divide": 1},
-        "contains": ["input  wire [29:0] duty,", "pwm[i] <= count < duty[i*10+:10];"],
+        "contains": [
+          "input  wire [29:0] duty,",
+          "pwm[i] <= count < duty[i*10+:10];",
+          "// The generate loop makes a copy for each output, and duty[i*10+:10] picks"
+        ],
         "lacks": ["wire step"]
       }
     },
@@ -36,7 +42,7 @@
       "board": "icesugar-1-5",
       "parameters": {"bits": 16, "frequency_khz": 1},
       "expect": {
-        "error": "A 12 MHz clock can't make 16-bit PWM at 1 kHz: at most 0.183 kHz. Lower the frequency or the resolution."
+        "error": "A 12 MHz clock can't make 16-bit PWM at 1 kHz. The most it can make is 0.183 kHz. Lower the frequency or the resolution."
       }
     }
   ]
