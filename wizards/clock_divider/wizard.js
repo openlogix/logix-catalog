@@ -314,75 +314,85 @@ function run(params, context) {
   }
   L = L.concat(ports(p));
   L.push(");");
+  // The body, with comments for beginners: what count does, when the
+  // output is 1, and why it's set one cycle early (a register).
+  var z = byParam ? "{W{1'b0}}" : dec(0, cw);
+  var lastText = byParam ? (enable ? "DIVISOR - 1" : "LAST") : String(divide - 1);
   if (byParam) {
-    // The count's width and the counts it acts at follow DIVISOR. Cut to
-    // the count's width, they compare without a width warning.
-    var zero = "{W{1'b0}}";
+    // The counts it acts at follow DIVISOR. Cut to the count's width, they
+    // compare without a width warning.
+    L = L.concat(comment("  ", ["W is the count's width in bits, enough for the counts 0 to DIVISOR - 1."]));
     L.push("  localparam W = $clog2(DIVISOR);");
     if (enable) {
+      L = L.concat(comment("  ", ["BEFORE_LAST is the count's value just before its last, DIVISOR - 1."]));
       L.push("  localparam integer BEFORE_LAST = DIVISOR - 2;");
     } else {
+      L = L.concat(comment("  ", ["LAST is the count's last value, RISE the last where clk_out stays 0."]));
       L.push("  localparam integer LAST = DIVISOR - 1;");
       L.push("  localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;");
     }
-    L.push("  reg [W-1:0] count = " + zero + ";");
-    if (enable) {
-      // enable is a register, 1 while count is at its last value: set
-      // when count is one before it, so the logic it drives has the
-      // whole cycle.
-      L.push("  always @(posedge clk) begin");
-      L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + zero + ";");
-      L.push("    else count <= count + 1'b1;");
-      L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == BEFORE_LAST[W-1:0];");
-      L.push("  end");
-    } else {
-      L.push("  always @(posedge clk) begin");
-      var ind = "    ";
-      if (params.reset) {
-        L.push("    if (reset) begin");
-        L.push("      count <= " + zero + ";");
-        L.push("      clk_out <= 1'b0;");
-        L.push("    end else begin");
-        ind = "      ";
-      }
-      // 1 from RISE to LAST, as the fixed divider's; RISE == 0 || keeps
-      // count >= 0, always true, from a warning when DIVISOR is 2.
-      L.push(ind + "if (count == LAST[W-1:0]) count <= " + zero + ";");
-      L.push(ind + "else count <= count + 1'b1;");
-      L.push(ind + "clk_out <= (RISE == 0 || count >= RISE[W-1:0]) && count != LAST[W-1:0];");
-      if (params.reset) L.push("    end");
-      L.push("  end");
-    }
-  } else if (enable) {
-    L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
-    // As the Parameter mode's: a register, set one count before the last.
-    L.push("  always @(posedge clk) begin");
-    L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + dec(0, cw) + ";");
-    L.push("    else count <= count + " + dec(1, cw) + ";");
-    L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == " + dec(divide - 2, cw) + ";");
-    L.push("  end");
+  }
+  L = L.concat(comment("  ", [
+    "count counts clk's cycles: " + (byParam || divide > 3 ? "0, 1, 2 and so on up to " + lastText : divide === 2 ? "0, 1" : "0, 1, 2") + ", then 0 again" +
+      (enable ? "." : ". Each round of it is one cycle of clk_out.") +
+      (byParam ? " {W{1'b0}} is W bits of 0." : "")
+  ]));
+  L.push("  reg " + (byParam ? "[W-1:0] " : range(cw)) + "count = " + z + ";");
+  L.push("  always @(posedge clk) begin");
+  var cut = byParam ? " [W-1:0] takes the low W bits of a number, the count's width." : "";
+  if (enable) {
+    L = L.concat(comment("    ", [
+      (params.reset ? "On reset, or once" : "Once") + " count is at its last value, " + lastText +
+        " (enable is 1 then), it starts again from 0."
+    ]));
+    L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + z + ";");
+    L.push("    else count <= count + " + (byParam ? "1'b1" : dec(1, cw)) + ";");
+    L = L.concat(comment("    ", [
+      "enable is 1 while count is " + lastText + ". It's set one cycle early, when count is " +
+        (byParam ? "BEFORE_LAST" : String(divide - 2)) + ", so it comes from a register (a flip-flop): " +
+        "the logic it drives gets the whole clock cycle." +
+        (params.reset ? " !reset keeps it at 0 after a reset." : "") + cut
+    ]));
+    L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == " +
+      (byParam ? "BEFORE_LAST[W-1:0]" : dec(divide - 2, cw)) + ";");
   } else {
-    var half = Math.floor(divide / 2);
-    L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
-    L.push("  always @(posedge clk) begin");
-    var indent = "    ";
+    var ind = "    ";
     if (params.reset) {
       L.push("    if (reset) begin");
-      L.push("      count <= " + dec(0, cw) + ";");
+      L = L.concat(comment("      ", ["Reset: back to the start, with clk_out at 0."]));
+      L.push("      count <= " + z + ";");
       L.push("      clk_out <= 1'b0;");
       L.push("    end else begin");
-      indent = "      ";
+      ind = "      ";
     }
-    L.push(indent + "if (count == " + dec(divide - 1, cw) + ") count <= " + dec(0, cw) + ";");
-    L.push(indent + "else count <= count + " + dec(1, cw) + ";");
-    // 1 from RISE to LAST; dividing by 2, RISE is 0 and count >= 0 is left
-    // out, as always true.
-    var rise = divide - half - 1;
-    L.push(indent + "clk_out <= " + (rise ? "count >= " + dec(rise, cw) + " && " : "") +
-      "count != " + dec(divide - 1, cw) + ";");
+    L = L.concat(comment(ind, ["After its last value, " + lastText + ", count starts again from 0." + cut]));
+    if (byParam) {
+      L.push(ind + "if (count == LAST[W-1:0]) count <= " + z + ";");
+      L.push(ind + "else count <= count + 1'b1;");
+      L = L.concat(comment(ind, [
+        "clk_out is 0 while count is 0 to RISE and 1 while it's RISE + 1 to LAST: about half each. " +
+          "It's set one cycle early, from the count before, so it comes from a register (a flip-flop) " +
+          "and changes right on clk's rising edge.",
+        "RISE == 0 || avoids a warning for DIVISOR 2: count >= 0 is always true."
+      ]));
+      L.push(ind + "clk_out <= (RISE == 0 || count >= RISE[W-1:0]) && count != LAST[W-1:0];");
+    } else {
+      var rise = divide - Math.floor(divide / 2) - 1;
+      var span = function (a, b) { return a === b ? String(a) : a + " to " + b; };
+      L.push(ind + "if (count == " + dec(divide - 1, cw) + ") count <= " + z + ";");
+      L.push(ind + "else count <= count + " + dec(1, cw) + ";");
+      L = L.concat(comment(ind, [
+        "clk_out is 0 while count is " + span(0, rise) + " and 1 while it's " + span(rise + 1, divide - 1) +
+          ". It's set one cycle early, from the count before, so it comes from a register (a flip-flop) " +
+          "and changes right on clk's rising edge."
+      ]));
+      // Dividing by 2, rise is 0 and count >= 0 is left out, as always true.
+      L.push(ind + "clk_out <= " + (rise ? "count >= " + dec(rise, cw) + " && " : "") +
+        "count != " + dec(divide - 1, cw) + ";");
+    }
     if (params.reset) L.push("    end");
-    L.push("  end");
   }
+  L.push("  end");
   L.push("endmodule");
   var r = {
     text: verible(L), file: name + ".v",
