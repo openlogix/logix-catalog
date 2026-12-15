@@ -221,13 +221,13 @@ var MAX_CLOCKS = 100000000;
 function run(params, context) {
   var name = params.module_name;
   var input = params.reset_input === true;
-  var n = params.clocks;
+  var n = params.period;
   var bad = badName("module name", name);
   if (bad) return { error: bad };
   if (!(n >= 1 && n <= MAX_CLOCKS && n === Math.floor(n))) {
     return {
       error: "The reset lasts 1 to " + MAX_CLOCKS + " cycles of the clock. " +
-        "Choose a whole number of clocks in that range."
+        "Choose a whole number of clocks for the period in that range."
     };
   }
   var w = bitsFor(n);

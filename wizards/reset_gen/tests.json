@@ -20,7 +20,7 @@
     {
       "name": "A reset input, 1000 cycles",
       "board": "arty-s7-25",
-      "parameters": {"reset_input": true, "clocks": 1000},
+      "parameters": {"reset_input": true, "period": 1000},
       "expect": {
         "results": {"cycles": 1000, "after_input": 1002},
         "contains": [
@@ -37,15 +37,15 @@
     {
       "name": "One cycle, the shortest",
       "board": "icesugar-1-5",
-      "parameters": {"clocks": 1},
+      "parameters": {"period": 1},
       "expect": {"contains": ["reg count = 1'd0;", "reset <= count != 1'd1;"]}
     },
     {
-      "name": "Too many clocks",
+      "name": "Too long a period",
       "board": "icesugar-1-5",
-      "parameters": {"clocks": 100000001},
+      "parameters": {"period": 100000001},
       "expect": {
-        "error": "The reset lasts 1 to 100000000 cycles of the clock. Choose a whole number of clocks in that range."
+        "error": "The reset lasts 1 to 100000000 cycles of the clock. Choose a whole number of clocks for the period in that range."
       }
     }
   ]
