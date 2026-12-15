@@ -151,7 +151,7 @@ have a Wizard. A new group is a change to this file, rarely needed.
 Logix Engine runs a Wizard's script in a sandbox (QuickJS): plain
 JavaScript (ES2020), with no files or network, and a time limit. Its
 output depends only on its inputs: no time or random numbers. The script
-defines three functions:
+defines three functions, and a fourth when it needs one:
 
 - `available(context)`: `null`, or a short reason the Wizard can't be used
   for this board, such as "The iCE40 LP384 has no PLL." The engine calls it
@@ -170,6 +170,12 @@ defines three functions:
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
 | `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
 | `warnings` | Optional: lines the user should read, such as a frequency outside the PLL's range. |
+
+- `upgrade(parameters, version, context)`: optional. Reads values saved by
+  an older `version` of the Wizard's parameters (Updating a Wizard's code,
+  below) and returns them for the current version, by parameter ID, or
+  `{ "error": "<reason>" }` when it can't. Logix Engine calls it only for
+  a version older than the Wizard's.
 
 The engine writes no files: it returns them, and the client decides where
 they go. A project can keep all its Wizard modules in one Verilog file, its
@@ -295,6 +301,38 @@ formatted later is still the Wizard's own.
 A Wizard's `version` goes up by one when a parameter is renamed or
 dropped or its values change meaning, never for a new parameter (code made before it
 gets its default). An ID is never reused for another Wizard.
+
+## Updating a Wizard's code
+
+A Wizard can be improved (a fix, or better code) in a newer Logix Catalog,
+and code it made before stays as it was in people's projects: nothing
+makes it again by itself, not even a build. Logix Engine's
+`update_wizard_code` makes each block again with the Wizard the catalog has
+now and the block's own values, and tells which blocks' code would change
+(compared as the checksum compares code), so a client can offer to update
+them (Logix IDE: its Wizards page, Update available, Update and Update
+all). Code is made again only when the user asks.
+
+So a change to a script that changes its code for the same values, even
+a fix, reaches people as an update they choose. Change the code only for
+a reason worth an update, and keep everything else the same: spacing and
+comments don't count, but a reordered port or a renamed wire does.
+
+When the code was made by an older `version` of the parameters, the
+script reads the old values in `upgrade()` (above). Without one, the
+values are kept as they are. Either way, values of parameters the Wizard no
+longer has are left out, and parameters without a value get their defaults
+for the board. For example, a Wizard whose `clock_khz` became `clock_mhz` in
+version 2:
+
+```js
+function upgrade(p, version, context) {
+  if (version < 2) {
+    p.clock_mhz = p.clock_khz / 1000;
+  }
+  return p;
+}
+```
 
 ## Tests
 
