@@ -3,7 +3,7 @@
 A Wizard makes a module for a design from what the user chooses, such as
 a PLL from the frequencies wanted. Logix Catalog holds them, next to the
 boards, in `wizards/`, and Logix Engine runs them for every client
-(Logix IDE's Tools > Wizards, AI agents, scripts) through its
+(Logix IDE's Project > Wizards, AI agents, scripts) through its
 `get_wizards` and `run_wizard` tools. A new Wizard, or a fix to one, needs
 only a pull request here and a catalog release: no engine release.
 
