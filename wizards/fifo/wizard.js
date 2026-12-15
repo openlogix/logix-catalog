@@ -340,7 +340,7 @@ function fifoPorts(width, depth, noCount) {
   return list;
 }
 
-// With `noCount`, count is kept inside, not a port (the UART Wizard's).
+// With `noCount`, count is kept inside, not a port (the FIFO and UART Wizards').
 function fifoModule(name, width, depth, noCount) {
   var a = bitsFor(depth - 1);
   var c = bitsFor(depth);
@@ -433,10 +433,10 @@ function run(params, context) {
       "they went in. read_data shows the oldest word whenever empty is 0 (first-word " +
       "fall-through), and read takes it."
   ]);
-  L = L.concat(fifoModule(name, w, depth));
+  L = L.concat(fifoModule(name, w, depth, true));
   var r = memoryResults(context, params, w * depth);
   return {
-    text: verible(L), file: name + ".v", instantiation: wiring(name, fifoPorts(w, depth)),
+    text: verible(L), file: name + ".v", instantiation: wiring(name, fifoPorts(w, depth, true)),
     results: r.results, warnings: r.warnings
   };
 }

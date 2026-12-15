@@ -16,8 +16,9 @@
           "output reg        full = 1'b0,       // 1: no room, write is ignored",
           "// The words: mem is an array of 16 words of 8 bits",
           "wire load = (!read_valid || take) && count > {4'd0, read_valid};",
-          "wire [4:0] fifo_count;"
-        ]
+          "// The words it holds, read_data's included."
+        ],
+        "lacks": ["fifo_count", ".count"]
       }
     },
     {

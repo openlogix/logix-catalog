@@ -59,6 +59,25 @@
       "expect": {
         "error": "The file, my data.hex, must be a path in the project made of letters, digits, and . _ - / only."
       }
+    },
+    {
+      "name": "Size by parameters, two ports",
+      "board": "icesugar-1-5",
+      "parameters": {"size": "parameters", "ports": "dual", "width": 32},
+      "expect": {
+        "file": "ram.sv",
+        "contains": [
+          "module ram #(",
+          "    parameter integer WIDTH,  // required, 1 or more",
+          "    localparam integer AW = $clog2(DEPTH)  // the address's width",
+          "    input  wire [   AW-1:0] write_addr,",
+          "    output reg  [WIDTH-1:0] read_data = '0",
+          "  reg [WIDTH-1:0] mem[0:DEPTH-1];",
+          "    .DEPTH(256)\n) ram_i (",
+          "wire [7:0] ram_read_data;"
+        ],
+        "lacks": ["32", "[0:255]"]
+      }
     }
   ]
 }
