@@ -69,8 +69,8 @@
       "min": 2,
       "max": 4294967296,
       "default": 1000,
-      "shown_when": {"divide_by": ["number", "parameter"]},
-      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from a 12 MHz clock. With Parameter, the value the instantiation starts with: the module's DIVISOR has no default, so each instantiation must set it."
+      "shown_when": {"divide_by": ["number"]},
+      "help": "The whole number the clock is divided by, such as 1000 for 12 kHz from a 12 MHz clock."
     },
     {
       "id": "output",
