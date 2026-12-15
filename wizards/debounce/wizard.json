@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "debounce",
+      "help": "The module's name, and its file's (debounce.v)."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -60,13 +67,6 @@
       "type": "boolean",
       "default": false,
       "help": "Adds on_press and on_release, each 1 for one clock cycle when a button is pressed or released."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "debounce",
-      "help": "The module's name, and its file's (debounce.v)."
     }
   ],
   "ai_hints": [

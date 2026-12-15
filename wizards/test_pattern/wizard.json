@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "test_pattern",
+      "help": "The module's name, and its file's (test_pattern.v)."
+    },
+    {
       "id": "bits",
       "label": "Bits",
       "type": "number",
@@ -55,13 +62,6 @@
           "help": "Checks values that should follow the pattern."
         }
       ]
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "test_pattern",
-      "help": "The module's name, and its file's (test_pattern.v)."
     }
   ],
   "ai_hints": [

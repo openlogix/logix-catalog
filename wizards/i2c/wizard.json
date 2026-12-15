@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "i2c",
+      "help": "The module's name, and its file's (i2c.v)."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -29,13 +36,6 @@
       "max": 5000000,
       "default": 100000,
       "help": "I2C's clock, at most what every chip on the bus allows: 100000 (standard), 400000 (fast) or 1000000 (fast plus). The frequency made is never higher."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "i2c",
-      "help": "The module's name, and its file's (i2c.v)."
     }
   ],
   "ai_hints": [

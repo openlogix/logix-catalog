@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "uart",
+      "help": "The module's name, and its file's (uart.v). Give each UART of a project its own."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -78,13 +85,6 @@
         }
       ],
       "help": "Bytes waiting to be sent, and those received but not yet taken, wait in a FIFO."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "uart",
-      "help": "The module's name, and its file's (uart.v). Give each UART of a project its own."
     }
   ],
   "ai_hints": [

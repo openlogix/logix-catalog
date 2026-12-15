@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "clock_divider",
+      "help": "The module's name, and its file's (clock_divider.v)."
+    },
+    {
       "id": "clock_mhz",
       "label": "Clock",
       "type": "number",
@@ -47,13 +54,6 @@
           "help": "A square wave, such as to drive a pin or a slow part of the design."
         }
       ]
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "clock_divider",
-      "help": "The module's name, and its file's (clock_divider.v)."
     }
   ],
   "ai_hints": [

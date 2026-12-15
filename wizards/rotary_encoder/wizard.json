@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "rotary_encoder",
+      "help": "The module's name, and its file's (rotary_encoder.v)."
+    },
+    {
       "id": "steps_per_detent",
       "label": "Changes per click",
       "type": "choice",
@@ -41,13 +48,6 @@
       "type": "boolean",
       "default": false,
       "help": "Swap A and B, if turning clockwise counts down."
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "rotary_encoder",
-      "help": "The module's name, and its file's (rotary_encoder.v)."
     }
   ],
   "ai_hints": [
