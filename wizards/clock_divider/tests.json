@@ -12,6 +12,19 @@
       }
     },
     {
+      "name": "A divided clock by 2: no count >= 0, always true",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 2, "output": "clock"},
+      "expect": {
+        "contains": [
+          "if (count == 1'd1) count <= 1'd0;",
+          "else count <= count + 1'd1;",
+          "clk_out <= count != 1'd1;"
+        ],
+        "lacks": [">="]
+      }
+    },
+    {
       "name": "A divided clock, odd",
       "board": "icesugar-pro",
       "parameters": {"output": "clock", "frequency_hz": 5000000},
@@ -61,9 +74,7 @@
       "name": "A clock enable with a reset input",
       "board": "icesugar-1-5",
       "parameters": {"reset": true},
-      "expect": {
-        "contains": ["input  wire reset", "count <= reset || enable ? 14'd0 : count + 14'd1;"]
-      }
+      "expect": {"contains": ["input  wire reset", "if (reset || enable) count <= 14'd0;"]}
     },
     {
       "name": "A divided clock with a reset input",
@@ -94,11 +105,11 @@
       "expect": {
         "contains": [
           "localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;",
-          "if (count == RISE[W-1:0]) clk_out <= 1'b1;",
+          "clk_out <= (RISE == 0 || count >= RISE[W-1:0]) && count != LAST[W-1:0];",
           "if (reset) begin",
           "// clk / DIVISOR"
         ],
-        "lacks": ["MHz", ">="]
+        "lacks": ["MHz"]
       }
     }
   ]
