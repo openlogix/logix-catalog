@@ -232,8 +232,9 @@ function run(params, context) {
   var enable = params.output === "enable";
   var bad = badName("module name", name);
   if (bad) return { error: bad };
-  var clockHz = params.clock_mhz * 1e6;
   var byNumber = params.divide_by === "number";
+  // Dividing by a number needs no frequencies: the code then says none.
+  var clockHz = byNumber ? null : params.clock_mhz * 1e6;
   var divide;
   if (byNumber) {
     divide = params.divisor;
@@ -243,7 +244,8 @@ function run(params, context) {
   } else {
     divide = Math.round(clockHz / params.frequency_hz);
   }
-  var wanted = byNumber ? clockHz / divide : params.frequency_hz;
+  if (byNumber && divide < 2) return { error: "The number must be 2 or more." };
+  var wanted = params.frequency_hz;
   var most = clockHz / 2;
   if (divide < 2) {
     return {
@@ -254,8 +256,9 @@ function run(params, context) {
   if (divide > 4294967296) {
     return { error: "The frequency is too low: divide the clock by at most 4294967296." };
   }
-  var actual = clockHz / divide;
-  var error = Math.abs(actual - wanted) / wanted * 100;
+  var actual = byNumber ? null : clockHz / divide;
+  var error = byNumber ? 0 : Math.abs(actual - wanted) / wanted * 100;
+  var from = byNumber ? "" : ", " + freqText(actual) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock";
   var warnings = [];
   if (!byNumber && error > 1) {
     warnings.push("The frequency is " + freqText(actual) + ", " + fmt(error, 2) + "% from the " +
@@ -269,21 +272,19 @@ function run(params, context) {
   var cw = bitsFor(divide - 1);
   var port = enable ? "enable" : "clk_out";
   var L = comment("", enable ? [
-    "Clock enable: " + port + " is 1 for one cycle of clk every " + divide + " cycles, " +
-      freqText(actual) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
-    "Logic that should run at " + freqText(actual) + " stays on clk and does its work in the " +
-      "cycles where " + port + " is 1: if (enable) ..."
+    "Clock enable: " + port + " is 1 for one cycle of clk every " + divide + " cycles" + from + ".",
+    "Logic that should run " + (byNumber ? divide + " times slower" : "at " + freqText(actual)) +
+      " stays on clk and does its work in the cycles where " + port + " is 1: if (enable) ..."
   ] : [
-    "Clock divider: clk_out is clk divided by " + divide + ", " + freqText(actual) + " from a " +
-      fmt(params.clock_mhz, 6) + " MHz clock.",
+    "Clock divider: clk_out is clk divided by " + divide + from + ".",
     "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
       "use it for a slow clock or to drive a pin, not where its timing must match clk's."
   ]);
   L.push("module " + name + " (");
   var p = [
-    ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "clk", byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz"],
     enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + divide + " cycles"] :
-      ["output", "reg", 1, "clk_out = 1'b0", freqText(actual)]
+      ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + divide : freqText(actual)]
   ];
   if (params.reset) {
     p.splice(1, 0, ["input", "wire", 1, "reset", "1: stop, back to its start"]);
@@ -316,11 +317,10 @@ function run(params, context) {
   var r = {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
-    results: [
-      { id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 }
-    ]
+    results: []
   };
   if (!byNumber) {
+    r.results.push({ id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 });
     r.results.push({ id: "error", label: "Error", value: Math.round(error * 10000) / 10000, unit: "%", emphasize: error > 1 });
     r.results.push({ id: "divide", label: "Divided by", value: divide });
   }
