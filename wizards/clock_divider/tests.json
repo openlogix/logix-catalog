@@ -8,7 +8,7 @@
         "results": {"frequency": 1000, "error": 0, "divide": 12000},
         "emphasized": [],
         "file": "clock_divider.v",
-        "contains": ["assign enable = count == 14'd11999;"]
+        "contains": ["output reg  enable = 1'b0", "enable <= count == 14'd11998;"]
       }
     },
     {
@@ -48,7 +48,7 @@
       "parameters": {"divide_by": "number", "divisor": 12000},
       "expect": {
         "emphasized": [],
-        "contains": ["assign enable = count == 14'd11999;", "1 for a cycle every 12000 cycles"],
+        "contains": ["enable <= count == 14'd11998;", "1 for a cycle every 12000 cycles"],
         "lacks": ["MHz", "kHz", " Hz"]
       }
     },
@@ -74,7 +74,13 @@
       "name": "A clock enable with a reset input",
       "board": "icesugar-1-5",
       "parameters": {"reset": true},
-      "expect": {"contains": ["input  wire reset", "if (reset || enable) count <= 14'd0;"]}
+      "expect": {
+        "contains": [
+          "input  wire reset",
+          "if (reset || enable) count <= 14'd0;",
+          "enable <= !reset && count == 14'd11998;"
+        ]
+      }
     },
     {
       "name": "A divided clock with a reset input",
@@ -91,7 +97,8 @@
         "contains": [
           "module clock_divider #(",
           "    parameter DIVISOR = 500",
-          "assign enable = count == LAST[W-1:0];",
+          "localparam integer BEFORE_LAST = DIVISOR - 2;",
+          "enable <= count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",
           "clock_divider #(\n    .DIVISOR(500)\n) clock_divider_i ("
         ],
