@@ -9,7 +9,8 @@
         "file": "counter.v",
         "contains": [
           "count <= count + 8'd1;",
-          "output wire       wrap           // 1 in the step from 255 to 0",
+          "output reg        wrap = 1'b0    // 1 in the step from 255 to 0",
+          "wrap  <= count == 8'd254;",
           "// count takes a step each cycle. After 255 it wraps to 0 by itself (256"
         ]
       }
@@ -27,7 +28,7 @@
       "expect": {
         "results": {"bits": 4},
         "contains": [
-          "if (clear) count <= 4'd0;",
+          "assign wrap = enable && (down ? !above_0 : at_last);",
           "// load, then counting. Counting up, after 9 it goes back to 0; counting down,"
         ]
       }

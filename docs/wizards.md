@@ -210,7 +210,11 @@ user's request); points marked (Claude's) were added to them.
   early, and the Reset Generator's reset is a register too. The
   register starts at 0, as every register does, and is never set to 1
   asynchronously: ECP5 and Gowin can't build a flip-flop that starts at
-  0 and has an asynchronous set (Claude's).
+  0 and has an asynchronous set (Claude's). A register inverted
+  counts as straight from a register, since the inverter joins the
+  user's first logic in the same LUT: an output that rests at 1, such
+  as the UART's `tx_ready`, is a register that rests at 0 inverted
+  (`assign tx_ready = !tx_busy;`), as the zero rule makes it (Claude's).
 - A library cell is instantiated with every port, an unused one as
   `.PORT()`, and only the parameters whose values differ from the
   cell's defaults.
