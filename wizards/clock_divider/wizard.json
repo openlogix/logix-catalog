@@ -85,11 +85,11 @@
       ]
     },
     {
-      "id": "restart",
-      "label": "Restart input",
+      "id": "reset",
+      "label": "Reset input",
       "type": "boolean",
       "default": false,
-      "help": "An input that holds the divider at its start while it's 1, then starts it again, such as to line its ticks up with an event or to wait for a PLL to lock."
+      "help": "An input that holds the divider at its start while it's 1, such as to line its ticks up with an event or to wait for a PLL to lock."
     }
   ],
   "summary": ["{clock_mhz} → {frequency_hz}", "{clock_mhz} ÷ {divisor}", "{output}"],

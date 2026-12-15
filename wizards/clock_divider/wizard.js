@@ -285,23 +285,23 @@ function run(params, context) {
     enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + divide + " cycles"] :
       ["output", "reg", 1, "clk_out = 1'b0", freqText(actual)]
   ];
-  if (params.restart) {
-    p.splice(1, 0, ["input", "wire", 1, "restart", "1: hold at the start, 0: run"]);
+  if (params.reset) {
+    p.splice(1, 0, ["input", "wire", 1, "reset", "1: stop, back to its start"]);
   }
   L = L.concat(ports(p));
   L.push(");");
   if (enable) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  assign enable = count == " + dec(divide - 1, cw) + ";");
-    L.push("  always @(posedge clk) count <= " + (params.restart ? "restart || " : "") + "enable ? " +
+    L.push("  always @(posedge clk) count <= " + (params.reset ? "reset || " : "") + "enable ? " +
       dec(0, cw) + " : count + " + dec(1, cw) + ";");
   } else {
     var half = Math.floor(divide / 2);
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  always @(posedge clk) begin");
     var indent = "    ";
-    if (params.restart) {
-      L.push("    if (restart) begin");
+    if (params.reset) {
+      L.push("    if (reset) begin");
       L.push("      count <= " + dec(0, cw) + ";");
       L.push("      clk_out <= 1'b0;");
       L.push("    end else begin");
@@ -309,7 +309,7 @@ function run(params, context) {
     }
     L.push(indent + "count <= count == " + dec(divide - 1, cw) + " ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
     L.push(indent + "clk_out <= count >= " + dec(divide - half - 1, cw) + " && count != " + dec(divide - 1, cw) + ";");
-    if (params.restart) L.push("    end");
+    if (params.reset) L.push("    end");
     L.push("  end");
   }
   L.push("endmodule");
