@@ -28,6 +28,48 @@
       "board": "icesugar-1-5",
       "parameters": {"frequency_hz": 5000000},
       "expect": {"results": {"divide": 2}, "emphasized": ["frequency", "error"]}
+    },
+    {
+      "name": "Divide by a number: 12 MHz by 12000",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 12000},
+      "expect": {
+        "results": {"frequency": 1000},
+        "emphasized": [],
+        "contains": ["assign enable = count == 14'd11999;"]
+      }
+    },
+    {
+      "name": "Divide by a number, a divided clock",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 3, "output": "clock"},
+      "expect": {"results": {"frequency": 4000000}, "contains": ["output reg  clk_out = 1'b0"]}
+    },
+    {
+      "name": "Divide by a number that isn't whole",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 2.5},
+      "expect": {"error": "The number must be a whole number, such as 3."}
+    },
+    {
+      "name": "A frequency given while dividing by a number is ignored",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 4, "frequency_hz": 1},
+      "expect": {"results": {"frequency": 3000000}}
+    },
+    {
+      "name": "A clock enable with a restart input",
+      "board": "icesugar-1-5",
+      "parameters": {"restart": true},
+      "expect": {
+        "contains": ["input  wire restart", "count <= restart || enable ? 14'd0 : count + 14'd1;"]
+      }
+    },
+    {
+      "name": "A divided clock with a restart input",
+      "board": "icesugar-1-5",
+      "parameters": {"output": "clock", "divide_by": "number", "divisor": 4, "restart": true},
+      "expect": {"contains": ["if (restart) begin", "clk_out <= 1'b0;"]}
     }
   ]
 }
