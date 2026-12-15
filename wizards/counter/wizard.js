@@ -242,7 +242,13 @@ function run(params, context) {
     p.push(["input", "wire", w, "load_value", "At most " + (n - 1)]);
   }
   p.push(["output", "reg", w, "count = " + zero, "The count, 0 to " + (n - 1)]);
-  p.push(["output", "wire", 1, "wrap", dir === "up" ? "1 in the step from " + (n - 1) + " to 0" :
+  // Counting up with no enable, wrap is a register itself; otherwise registers
+  // that follow count make it with the inputs.
+  var regWrap = dir === "up" && !params.enable;
+  var atLast = regWrap ? "wrap" : "at_last";
+  var useLast = dir !== "down", useAbove = dir !== "up";
+  p.push(["output", regWrap ? "reg" : "wire", 1, regWrap ? "wrap = 1'b0" : "wrap",
+    dir === "up" ? "1 in the step from " + (n - 1) + " to 0" :
     dir === "down" ? "1 in the step from 0 to " + (n - 1) : "1 in a step that wraps around"]);
   L.push("module " + name + " (");
   L = L.concat(ports(p));
@@ -251,9 +257,47 @@ function run(params, context) {
   var up = "count == " + last, down = "count == " + zero;
   var upNext = full ? "count + " + one : "(" + up + ") ? " + zero + " : count + " + one;
   var downNext = full ? "count - " + one : "(" + down + ") ? " + last + " : count - " + one;
-  if (dir === "up") L.push("  assign wrap = " + en + up + ";");
-  else if (dir === "down") L.push("  assign wrap = " + en + down + ";");
-  else L.push("  assign wrap = " + en + "(down ? " + down + " : " + up + ");");
+  // The flags are set in the same steps as count, a cycle early, so wrap comes
+  // from registers rather than from comparing count.
+  if (regWrap) {
+    L = L.concat(comment("  ", ["wrap is set a cycle early, in the step to " + (n - 1) +
+      ", so it comes straight from a register."]));
+  } else {
+    var what = [];
+    if (useLast) what.push("at_last is 1 while count is " + (n - 1));
+    if (useAbove) what.push("above_0 is 1 while count isn't 0 (that way round, so it starts at 0)");
+    L = L.concat(comment("  ", [what.join(", and ") + ": " + (what.length > 1 ? "registers" : "a register") +
+      " set a cycle early, in the same steps as count, so wrap needs no comparison of count."]));
+  }
+  if (useLast && !regWrap) L.push("  reg at_last = 1'b0;");
+  if (useAbove) L.push("  reg above_0 = 1'b0;");
+  if (dir === "up" && !regWrap) L.push("  assign wrap = " + en + "at_last;");
+  else if (dir === "down") L.push("  assign wrap = " + en + "!above_0;");
+  else if (dir === "up_down") L.push("  assign wrap = " + en + "(down ? !above_0 : at_last);");
+  // The statements of one step: count's new value and the flags that follow it.
+  var step = function (cnt, lastIs, aboveIs) {
+    var st = ["count <= " + cnt + ";"];
+    if (useLast) st.push(atLast + " <= " + lastIs + ";");
+    if (useAbove) st.push("above_0 <= " + aboveIs + ";");
+    return st;
+  };
+  var lastM1 = dec(n - 2, w);
+  var upStep = step(upNext, "count == " + lastM1, "count != " + last);
+  var downStep = step(downNext, "count == " + zero, "count != " + one);
+  // Opens a branch in begin, on the line of the end before it for an else.
+  var open = function (ind, head) {
+    var prev = L[L.length - 1];
+    if (/^else/.test(head) && prev === ind + "end") L[L.length - 1] = prev + " " + head + " begin";
+    else L.push(ind + head + " begin");
+  };
+  // One branch: on one line when it has one statement, else in begin and end.
+  var emit = function (ind, head, st) {
+    if (st.length === 1) { L.push(ind + (head ? head + " " : "") + st[0]); return; }
+    if (!head) { st.forEach(function (x) { L.push(ind + x); }); return; }
+    open(ind, head);
+    st.forEach(function (x) { L.push(ind + "  " + x); });
+    L.push(ind + "end");
+  };
   // What the count does after its last value, as the code shows it.
   var after = function (down) {
     if (!full) return down ? "after 0 it goes back to " + (n - 1) : "after " + (n - 1) + " it goes back to 0";
@@ -270,24 +314,22 @@ function run(params, context) {
   L.push("  always @(posedge clk) begin");
   var kw = "if";
   if (params.clear) {
-    L.push("    if (clear) count <= " + zero + ";");
+    emit("    ", "if (clear)", step(zero, "1'b0", "1'b0"));
     kw = "else if";
   }
   if (params.load) {
-    L.push("    " + kw + " (load) count <= load_value;");
+    emit("    ", kw + " (load)", step("load_value", "load_value == " + last, "load_value != " + zero));
     kw = "else if";
   }
   var head = params.enable ? (kw + " (enable)") : (kw === "if" ? "" : "else");
-  if (dir === "up_down" && !head) {
-    L.push("    if (down) count <= " + downNext + ";");
-    L.push("    else count <= " + upNext + ";");
-  } else if (dir === "up_down") {
-    L.push("    " + head + " begin");
-    L.push("      if (down) count <= " + downNext + ";");
-    L.push("      else count <= " + upNext + ";");
-    L.push("    end");
+  if (dir === "up_down") {
+    var ind = head ? "      " : "    ";
+    if (head) open("    ", head);
+    emit(ind, "if (down)", downStep);
+    emit(ind, "else", upStep);
+    if (head) L.push("    end");
   } else {
-    L.push("    " + (head ? head + " " : "") + "count <= " + (dir === "up" ? upNext : downNext) + ";");
+    emit("    ", head, dir === "up" ? upStep : downStep);
   }
   L.push("  end");
   L.push("endmodule");

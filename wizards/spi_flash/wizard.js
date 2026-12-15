@@ -319,7 +319,7 @@ function run(params, context) {
     ["input", "wire", 24, "length", "Bytes to read or program"],
     ["input", "wire", 8, "wr_data", "The byte to program"],
     ["output", "reg", 1, "wr_taken = 1'b0", "1 for a cycle when wr_data was taken"],
-    ["output", "wire", 1, "ready", "1: it can start an op"],
+    ["output", "reg", 1, "ready = 1'b0", "1: it can start an op"],
     ["output", "reg", 8, "rd_data = 8'd0", "The byte read last"],
     ["output", "reg", 1, "rd_valid = 1'b0", "1 for a cycle when rd_data is new"],
     ["output", "wire", 1, "cs_n", "Flash chip select"]
@@ -388,8 +388,7 @@ function run(params, context) {
   L.push("  reg busy_bit = 1'b0;  // The status register's WIP bit, 1 while busy");
   L.push("  reg " + range(ww) + "timer = " + dec(0, ww) + ";  // The 50 us wake-up");
   L.push("  wire shifting = edges != 5'd0;  // 1 while a byte goes out and in");
-  var assigns = [["ready", "stage == IDLE && phase == NONE"], ["cs_n", "!selected"],
-    ["mosi", "tx[7]"]];
+  var assigns = [["cs_n", "!selected"], ["mosi", "tx[7]"]];
   if (f.wp) assigns.push(["wp_n", "1'b1"]);
   if (f.hold) assigns.push(["hold_n", "1'b1"]);
   if (!cell) assigns.push(["sck", "level"]);
@@ -442,6 +441,7 @@ function run(params, context) {
   L.push("      count    <= " + dec(0, cw) + ";");
   L.push("      level    <= 1'b0;");
   L.push("      selected <= 1'b0;");
+  L.push("      ready    <= 1'b0;");
   L.push("      timer    <= " + dec(0, ww) + ";");
   L.push("    end else begin");
   L.push("      if (shifting) begin");
@@ -482,6 +482,7 @@ function run(params, context) {
   L.push("        end");
   L.push("      end else if (phase == GAP) begin");
   L.push("        phase <= NONE;");
+  L.push("        ready <= stage == IDLE;  // After a read");
   L.push("      end else begin");
   L.push("        // Between transfers: what comes next.");
   L.push("        case (stage)");
@@ -502,10 +503,14 @@ function run(params, context) {
   L.push("          end");
   L.push("          WAKING: begin");
   L.push("            if (timer != " + dec(wake, ww) + ") timer <= timer + " + dec(1, ww) + ";");
-  L.push("            else stage <= IDLE;");
+  L.push("            else begin");
+  L.push("              stage <= IDLE;");
+  L.push("              ready <= 1'b1;");
+  L.push("            end");
   L.push("          end");
   L.push("          IDLE: begin");
   L.push("            if (start) begin");
+  L.push("              ready    <= 1'b0;");
   L.push("              kind     <= op;");
   L.push("              where    <= address;");
   L.push("              size     <= length;");
@@ -556,7 +561,10 @@ function run(params, context) {
   L.push("            tx          <= 8'd5;");
   L.push("            stage       <= CHECK;");
   L.push("          end");
-  L.push("          default: stage <= busy_bit ? POLL : IDLE;  // CHECK: done yet?");
+  L.push("          default: begin  // CHECK: done yet?");
+  L.push("            stage <= busy_bit ? POLL : IDLE;");
+  L.push("            ready <= !busy_bit;");
+  L.push("          end");
   L.push("        endcase");
   L.push("      end");
   L.push("    end");

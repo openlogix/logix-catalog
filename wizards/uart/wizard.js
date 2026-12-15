@@ -407,28 +407,32 @@ function run(params, context) {
     }
     L.push("  reg [9:0] tx_bits = 10'd0;  // The bits to send, the next at bit 0");
     L.push("  reg [3:0] tx_left = 4'd0;  // The bits left to send");
+    L.push("  reg tx_busy = 1'b0;  // 1 while bits are left");
     L.push("  reg " + range(cw) + "tx_cycle = " + dec(0, cw) + ";  // Cycles into the bit being sent");
     if (txFifo) {
-      L.push("  wire tx_idle = tx_left == 4'd0;");
+      L.push("  wire tx_idle = !tx_busy;");
       L.push("  assign tx_take = tx_idle && !tx_empty;");
     } else {
-      L.push("  assign tx_ready = tx_left == 4'd0;");
+      L.push("  assign tx_ready = !tx_busy;");
     }
     L.push("  assign tx = " + ready + " ? 1'b1 : tx_bits[0];");
     L.push("  always @(posedge clk) begin");
     L.push("    if (reset) begin");
     L.push("      tx_left  <= 4'd0;");
+    L.push("      tx_busy  <= 1'b0;");
     L.push("      tx_cycle <= " + dec(0, cw) + ";");
     L.push("    end else if (" + ready + ") begin");
     L.push("      if (" + valid + ") begin");
     L.push("        // {} joins bits: the stop bit, the byte, then the start bit at bit 0.");
     L.push("        tx_bits  <= {1'b1, " + data + ", 1'b0};");
     L.push("        tx_left  <= 4'd10;");
+    L.push("        tx_busy  <= 1'b1;");
     L.push("        tx_cycle <= " + dec(0, cw) + ";");
     L.push("      end");
     L.push("    end else if (tx_cycle == " + dec(cycles - 1, cw) + ") begin");
     L.push("      tx_bits  <= tx_bits >> 1;");
     L.push("      tx_left  <= tx_left - 4'd1;");
+    L.push("      tx_busy  <= tx_left != 4'd1;");
     L.push("      tx_cycle <= " + dec(0, cw) + ";");
     L.push("    end else begin");
     L.push("      tx_cycle <= tx_cycle + " + dec(1, cw) + ";");
