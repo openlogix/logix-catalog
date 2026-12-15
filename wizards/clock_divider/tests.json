@@ -70,6 +70,36 @@
       "board": "icesugar-1-5",
       "parameters": {"output": "clock", "divide_by": "number", "divisor": 4, "reset": true},
       "expect": {"contains": ["if (reset) begin", "clk_out <= 1'b0;"]}
+    },
+    {
+      "name": "Divide by a parameter: the instantiation sets DIVISOR",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "parameter", "divisor": 500},
+      "expect": {
+        "emphasized": [],
+        "contains": [
+          "module clock_divider #(",
+          "    parameter DIVISOR = 500",
+          "assign enable = count == LAST[W-1:0];",
+          "1 for a cycle every DIVISOR cycles",
+          "clock_divider #(\n    .DIVISOR(500)\n) clock_divider_i ("
+        ],
+        "lacks": ["MHz", "499"]
+      }
+    },
+    {
+      "name": "Divide by a parameter, a divided clock with a reset input",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "parameter", "divisor": 3, "output": "clock", "reset": true},
+      "expect": {
+        "contains": [
+          "localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;",
+          "if (count == RISE[W-1:0]) clk_out <= 1'b1;",
+          "if (reset) begin",
+          "// clk / DIVISOR"
+        ],
+        "lacks": ["MHz", ">="]
+      }
     }
   ]
 }

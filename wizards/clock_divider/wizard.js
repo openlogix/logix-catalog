@@ -90,12 +90,21 @@ function withComments(lines, notes) {
 }
 
 // The instantiation of a module, as Verible formats it: its ports' names
-// aligned. `conns` is a list of [port, net].
-function instantiation(decls, name, conns) {
+// aligned. `conns` is a list of [port, net]; `overrides`, optional, a list
+// of [parameter, value].
+function instantiation(decls, name, conns, overrides) {
   var width = 0;
   conns.forEach(function (c) { if (c[0].length > width) width = c[0].length; });
   var lines = decls.slice();
-  lines.push(name + " " + name + "_i (");
+  if (overrides && overrides.length) {
+    lines.push(name + " #(");
+    overrides.forEach(function (o, i) {
+      lines.push("    ." + o[0] + "(" + o[1] + ")" + (i < overrides.length - 1 ? "," : ""));
+    });
+    lines.push(") " + name + "_i (");
+  } else {
+    lines.push(name + " " + name + "_i (");
+  }
   conns.forEach(function (c, i) {
     lines.push("    ." + pad(c[0], width) + "(" + c[1] + ")" + (i < conns.length - 1 ? "," : ""));
   });
@@ -107,8 +116,9 @@ function instantiation(decls, name, conns) {
 // its clock port (clk, or the one given) on the net clk, a port in fixed
 // on the board net it names, and every other port on a wire named
 // <module>_<port>, declared above it, which you rename or connect. A reset
-// input starts tied to 0, so the module runs as it is.
-function wiring(name, list, clock, fixed) {
+// input starts tied to 0, so the module runs as it is. `overrides`,
+// optional, sets the module's parameters ([parameter, value]).
+function wiring(name, list, clock, fixed, overrides) {
   var decls = [], conns = [];
   list.forEach(function (p) {
     var port = p[3].split(" ")[0];
@@ -119,7 +129,7 @@ function wiring(name, list, clock, fixed) {
       (/reset$/.test(port) ? " = 1'b0;  // 1 resets " + name : ";"));
     conns.push([port, net]);
   });
-  return instantiation(decls, name, conns);
+  return instantiation(decls, name, conns, overrides);
 }
 
 // Checks names given in the form: the first problem, or null.
@@ -232,7 +242,10 @@ function run(params, context) {
   var enable = params.output === "enable";
   var bad = badName("module name", name);
   if (bad) return { error: bad };
-  var byNumber = params.divide_by === "number";
+  // Parameter: the number is the module's DIVISOR, set where it's
+  // instantiated, so the code holds no number but the parameter's default.
+  var byParam = params.divide_by === "parameter";
+  var byNumber = params.divide_by === "number" || byParam;
   // Dividing by a number needs no frequencies: the code then says none.
   var clockHz = byNumber ? null : params.clock_mhz * 1e6;
   var divide;
@@ -264,34 +277,74 @@ function run(params, context) {
     warnings.push("The frequency is " + freqText(actual) + ", " + fmt(error, 2) + "% from the " +
       freqText(wanted) + " asked for: the clock can't divide closer.");
   }
-  var odd = !enable && divide % 2 === 1;
+  var odd = !enable && !byParam && divide % 2 === 1;
   if (odd) {
     warnings.push("The clock is divided by an odd number, " + divide + ", so the output is 1 for " +
       Math.floor(divide / 2) + " cycles and 0 for " + Math.ceil(divide / 2) + ": not quite half.");
   }
   var cw = bitsFor(divide - 1);
   var port = enable ? "enable" : "clk_out";
-  var L = comment("", enable ? [
-    "Clock enable: " + port + " is 1 for one cycle of clk every " + divide + " cycles" + from + ".",
-    "Logic that should run " + (byNumber ? divide + " times slower" : "at " + freqText(actual)) +
+  var n = byParam ? "DIVISOR" : String(divide);
+  var L = comment("", (enable ? [
+    "Clock enable: " + port + " is 1 for one cycle of clk every " + n + " cycles" + from + ".",
+    "Logic that should run " + (byNumber ? n + " times slower" : "at " + freqText(actual)) +
       " stays on clk and does its work in the cycles where " + port + " is 1: if (enable) ..."
   ] : [
-    "Clock divider: clk_out is clk divided by " + divide + from + ".",
+    "Clock divider: clk_out is clk divided by " + n + from + ".",
     "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
       "use it for a slow clock or to drive a pin, not where its timing must match clk's."
-  ]);
-  L.push("module " + name + " (");
+  ]).concat(byParam ? [
+    "DIVISOR, 2 or more, is set where the module is instantiated." +
+      (enable ? "" : " With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0.")
+  ] : []));
+  if (byParam) {
+    L.push("module " + name + " #(");
+    L.push("    parameter DIVISOR = " + divide);
+    L.push(") (");
+  } else {
+    L.push("module " + name + " (");
+  }
   var p = [
     ["input", "wire", 1, "clk", byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz"],
-    enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + divide + " cycles"] :
-      ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + divide : freqText(actual)]
+    enable ? ["output", "wire", 1, "enable", "1 for a cycle every " + n + " cycles"] :
+      ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + n : freqText(actual)]
   ];
   if (params.reset) {
     p.splice(1, 0, ["input", "wire", 1, "reset", "1: stop, back to its start"]);
   }
   L = L.concat(ports(p));
   L.push(");");
-  if (enable) {
+  if (byParam) {
+    // The count's width and the counts it acts at follow DIVISOR. Cut to
+    // the count's width, they compare without a width warning.
+    var zero = "{W{1'b0}}";
+    L.push("  localparam W = $clog2(DIVISOR);");
+    L.push("  localparam integer LAST = DIVISOR - 1;");
+    if (!enable) L.push("  localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;");
+    L.push("  reg [W-1:0] count = " + zero + ";");
+    if (enable) {
+      L.push("  assign enable = count == LAST[W-1:0];");
+      L.push("  always @(posedge clk) count <= " + (params.reset ? "reset || " : "") + "enable ? " +
+        zero + " : count + 1'b1;");
+    } else {
+      L.push("  always @(posedge clk) begin");
+      var ind = "    ";
+      if (params.reset) {
+        L.push("    if (reset) begin");
+        L.push("      count <= " + zero + ";");
+        L.push("      clk_out <= 1'b0;");
+        L.push("    end else begin");
+        ind = "      ";
+      }
+      // 1 from RISE to LAST, as the fixed divider's count >= RISE, which
+      // is always true when DIVISOR is 2.
+      L.push(ind + "count <= count == LAST[W-1:0] ? " + zero + " : count + 1'b1;");
+      L.push(ind + "if (count == RISE[W-1:0]) clk_out <= 1'b1;");
+      L.push(ind + "else if (count == LAST[W-1:0]) clk_out <= 1'b0;");
+      if (params.reset) L.push("    end");
+      L.push("  end");
+    }
+  } else if (enable) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  assign enable = count == " + dec(divide - 1, cw) + ";");
     L.push("  always @(posedge clk) count <= " + (params.reset ? "reset || " : "") + "enable ? " +
@@ -316,7 +369,7 @@ function run(params, context) {
   L.push("endmodule");
   var r = {
     text: verible(L), file: name + ".v",
-    instantiation: wiring(name, p),
+    instantiation: wiring(name, p, null, null, byParam ? [["DIVISOR", divide]] : null),
     results: []
   };
   if (!byNumber) {
