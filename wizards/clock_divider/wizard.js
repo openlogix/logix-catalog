@@ -303,7 +303,7 @@ function run(params, context) {
   ] : []));
   if (byParam) {
     L.push("module " + name + " #(");
-    L.push("    parameter integer DIVISOR");
+    L.push("    parameter integer DIVISOR  // required, 2 to 2147483647");
     L.push(") (");
   } else {
     L.push("module " + name + " (");
