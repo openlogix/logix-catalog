@@ -202,10 +202,15 @@ user's request); points marked (Claude's) were added to them.
 - Clear code over dense code, when it costs nothing in the hardware:
   an indented `if`/`else` rather than a long chain of `? :`. A short
   `? :` that picks one of two values stays.
-- An output that drives the user's logic comes from a register (a
-  flip-flop) where that costs at most a cycle the code makes up for, so
-  the user's logic gets the whole clock cycle: the Clock Divider's
-  enable is set a cycle early.
+- An output that drives the user's logic comes straight from a register
+  (a flip-flop), with no logic after it, preferably as an `output reg`,
+  where that costs at most a cycle the code makes up for. The user's
+  logic then gets the whole clock cycle, a better timing margin than
+  after the Wizard's own logic: the Clock Divider's enable is set a cycle
+  early, and the Reset Generator's reset is a register too. The
+  register starts at 0, as every register does, and is never set to 1
+  asynchronously: ECP5 and Gowin can't build a flip-flop that starts at
+  0 and has an asynchronous set (Claude's).
 - A library cell is instantiated with every port, an unused one as
   `.PORT()`, and only the parameters whose values differ from the
   cell's defaults.

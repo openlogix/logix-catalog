@@ -207,7 +207,7 @@ function alignRanges(lines) {
 // The text of generated lines, lined up as Verible lines them up.
 function verible(lines) { return alignRanges(alignAssignments(lines)).join("\n") + "\n"; }
 
-// ---------- The Reset Synchronizer Wizard ----------
+// ---------- The Reset Generator Wizard ----------
 
 function available(context) { return null; }
 
@@ -216,67 +216,76 @@ function defaults(context) {
   return {};
 }
 
+var MAX_CLOCKS = 100000000;
+
 function run(params, context) {
   var name = params.module_name;
-  var input = params.reset_input;  // none, active_high or active_low
-  var n = params.stages;
+  var input = params.reset_input === true;
+  var n = params.clocks;
   var bad = badName("module name", name);
   if (bad) return { error: bad };
-  if (!(n >= 2 && n <= 16 && n === Math.floor(n))) return { error: "The stages must be 2 to 16." };
-  var high = params.output === "active_high";
-  var out = high ? "reset" : "reset_n";
+  if (!(n >= 1 && n <= MAX_CLOCKS && n === Math.floor(n))) {
+    return {
+      error: "The reset lasts 1 to " + MAX_CLOCKS + " cycles of the clock. " +
+        "Choose a whole number of clocks in that range."
+    };
+  }
+  var w = bitsFor(n);
+  var last = dec(n, w);
+  var cycles = function (k) { return k + (k === 1 ? " cycle" : " cycles"); };
   var L = comment("", [
-    "Reset synchronizer: " + out + " is " + (high ? "1" : "0") + " when the FPGA starts" +
-      (input === "none" ? "" : " and while reset_in is " + (input === "active_high" ? "1" : "0")) +
-      ", and ends " + n + " cycles of clk later, in step with clk, so every register it resets " +
-      "leaves reset in the same cycle.",
-    input === "none" ? "With no reset input, it's a power-on reset: a reset when the FPGA starts." :
-      "reset_in may change at any time: the reset starts at once, without waiting for clk."
+    "Reset generator: reset is 1 for " + cycles(n) + " of clk from the " +
+      "first clock edge after the FPGA starts" +
+      (input ? ", and while reset_in is 1, then for " + cycles(n + 2) +
+        " after it goes back to 0" : "") +
+      ". It comes from a register, in step with clk, so every register it " +
+      "resets leaves reset in the same cycle, with the whole cycle to spare.",
+    input ? "reset_in may change at any time, but must stay 1 for at least " +
+      "a cycle of clk. reset rises within 3 cycles of it." :
+      "With no reset input, it's a power-on reset: a reset when the FPGA starts."
   ]);
   var p = [["input", "wire", 1, "clk", "The clock of the logic it resets"]];
-  if (input !== "none") {
-    p.push(["input", "wire", 1, "reset_in", (input === "active_high" ? "1" : "0") + " to reset, at any time"]);
-  }
-  p.push(["output", "wire", 1, out, (high ? "1" : "0") + " while resetting"]);
+  if (input) p.push(["input", "wire", 1, "reset_in", "1 to reset, at any time"]);
+  p.push(["output", "reg", 1, "reset = 1'b0", "1 while resetting"]);
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  L = L.concat(comment("  ", [
-    "ready fills with 1s from bit 0, one a cycle, " + (input === "none" ? "from the start" :
-      "once the reset input ends, and empties at once when it asks again") +
-      "; the reset lasts until its last bit is 1."
-  ]));
-  L.push("  reg " + range(n) + "ready = " + dec(0, n) + ";");
-  var next = "{ready[" + (n - 2) + ":0], 1'b1}";
-  if (input === "none") {
-    L = L.concat(comment("  ", [
-      "{ready[" + (n - 2) + ":0], 1'b1} shifts ready one bit up, with a 1 coming in at bit 0."
-    ]));
-    L.push("  always @(posedge clk) ready <= " + next + ";");
-  } else {
-    var req = input === "active_high" ? "reset_in" : "!reset_in";
-    L.push(input === "active_high" ? "  // request is 1 while reset_in asks for a reset." :
-      "  // request is 1 while reset_in asks for a reset, so it's reset_in inverted.");
-    L.push("  wire request = " + req + ";");
-    L = L.concat(comment("  ", [
-      "With posedge request in its list, the block runs as soon as request rises, without waiting for " +
-        "clk, and clears ready; {ready[" + (n - 2) + ":0], 1'b1} shifts ready one bit up, with a 1 coming " +
-        "in at bit 0."
-    ]));
-    L.push("  always @(posedge clk or posedge request) begin");
-    L.push("    if (request) ready <= " + dec(0, n) + ";");
-    L.push("    else ready <= " + next + ";");
-    L.push("  end");
+  var notes = [];
+  if (input) {
+    notes.push("in is reset_in in step with clk: two registers in a row, so " +
+      "a change of reset_in close to a clock edge never reaches the rest. " +
+      "{in[0], reset_in} shifts in one bit up, with reset_in coming in at " +
+      "bit 0.");
   }
-  L.push("  assign " + out + " = " + (high ? "!" : "") + "ready[" + (n - 1) + "];");
+  notes.push("count counts the cycles of the reset, from 0" +
+    (input ? " once in[1] is 0" : "") + ", and stays at " + n +
+    " once the reset is over.");
+  L = L.concat(comment("  ", notes));
+  if (input) L.push("  reg [1:0] in = 2'd0;");
+  L.push("  reg " + range(w) + "count = " + dec(0, w) + ";");
+  L = L.concat(comment("  ", [
+    "reset is 1 until count reaches " + n + (input ? ", and while in[1] is 1" : "") +
+      ". Like every register, it starts at 0, so it rises at the first clock " +
+      "edge, before any other register has changed."
+  ]));
+  L.push("  always @(posedge clk) begin");
+  if (!input) {
+    L.push("    if (count != " + last + ") count <= count + " + dec(1, w) + ";");
+    L.push("    reset <= count != " + last + ";");
+  } else {
+    L.push("    in <= {in[0], reset_in};");
+    L.push("    if (in[1]) count <= " + dec(0, w) + ";");
+    L.push("    else if (count != " + last + ") count <= count + " + dec(1, w) + ";");
+    L.push("    reset <= in[1] || count != " + last + ";");
+  }
+  L.push("  end");
   L.push("endmodule");
-  // reset_in's wire starts at the level that doesn't reset, so the
-  // instantiation runs as it is.
+  // reset_in's wire starts at 0, so the instantiation runs as it is.
   var wires = wiring(name, p).replace("wire " + name + "_reset_in;",
-    "wire " + name + "_reset_in = 1'b" + (input === "active_high" ? "0;  // 1 resets" : "1;  // 0 resets"));
-  return {
-    text: verible(L), file: name + ".v",
-    instantiation: wires,
-    results: [{ id: "cycles", label: "Reset cycles after the input ends", value: n }]
-  };
+    "wire " + name + "_reset_in = 1'b0;  // 1 resets");
+  var results = [{ id: "cycles", label: "Reset", value: n, unit: "cycles" }];
+  if (input) {
+    results.push({ id: "after_input", label: "After reset_in", value: n + 2, unit: "cycles" });
+  }
+  return { text: verible(L), file: name + ".v", instantiation: wires, results: results };
 }
