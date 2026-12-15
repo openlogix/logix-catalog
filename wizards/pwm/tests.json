@@ -18,17 +18,21 @@
       }
     },
     {
-      "name": "Three outputs, a step per cycle",
+      "name": "Three channels, a step per cycle",
       "board": "icesugar-pro",
       "parameters": {"channels": 3, "bits": 10, "frequency_khz": 24.4},
       "expect": {
         "results": {"divide": 1},
         "contains": [
-          "input  wire [29:0] duty,",
-          "pwm[i] <= count < duty[i*10+:10];",
-          "// The generate loop makes a copy for each output, and duty[i*10+:10] picks"
+          "input  wire [9:0] duty0,",
+          "input  wire [9:0] duty2,",
+          "output reg  [2:0] pwm = 3'd0",
+          "pwm[0] <= count < duty0;",
+          "pwm[2] <= count < duty2;",
+          ".duty1(pwm_duty1)",
+          "// Channel i's pwm[i] is 1 for the steps before its duty, duty<i>: that many"
         ],
-        "lacks": ["wire step"]
+        "lacks": ["wire step", "generate", "input  wire [9:0] duty,"]
       }
     },
     {
