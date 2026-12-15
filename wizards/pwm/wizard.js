@@ -247,17 +247,22 @@ function run(params, context) {
   var dw = bitsFor(divide - 1);
   var one = n === 1;
   var L = comment("", [
-    "PWM: " + (one ? "an output" : n + " outputs") + " at " + fmt(actual / 1000, 4) + " kHz, each 1 for duty out of " +
+    "PWM: " + (one ? "a channel" : n + " channels") + " at " + fmt(actual / 1000, 4) + " kHz, each 1 for its duty out of " +
       steps + " steps of a period (" + bits + "-bit resolution): 0 is always off, " + (steps - 1) +
       " is on for " + (steps - 1) + (steps === 2 ? " step" : " steps") + " of " + steps + ".",
     "From a " + fmt(params.clock_mhz, 6) + " MHz clock" + (divide > 1 ? ", each step " + divide + " cycles." : ", a step per cycle.")
   ]);
   L.push("module " + name + " (");
-  var p = [
-    ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
-    ["input", "wire", n * bits, "duty", one ? "0 to " + (steps - 1) : n + " duty values, output 0's lowest"],
-    ["output", "reg", n, "pwm = " + dec(0, n), "1 for duty steps of each period"]
-  ];
+  var p = [["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"]];
+  if (one) {
+    p.push(["input", "wire", bits, "duty", "0 to " + (steps - 1)]);
+  } else {
+    for (var i = 0; i < n; i++) {
+      p.push(["input", "wire", bits, "duty" + i, "Channel " + i + "'s duty, 0 to " + (steps - 1)]);
+    }
+  }
+  p.push(["output", "reg", n, "pwm = " + dec(0, n),
+    one ? "1 for duty steps of each period" : "Channel i on pwm[i]"]);
   L = L.concat(ports(p));
   L.push(");");
   if (divide > 1) {
@@ -284,16 +289,12 @@ function run(params, context) {
     L.push("  always @(posedge clk) pwm <= count < duty;");
   } else {
     L = L.concat(comment("  ", [
-      "Each output is 1 for the steps before its duty: duty steps of each period. The generate loop " +
-        "makes a copy for each output, and duty[i*" + bits + "+:" + bits + "] picks output i's duty, " +
-        (bits === 1 ? "bit i*1." : "the " + bits + " bits from bit i*" + bits + " up.")
+      "Channel i's pwm[i] is 1 for the steps before its duty, duty" + "<i>: that many steps of each " +
+        "period. The channels share count, so their periods start together."
     ]));
-    L.push("  genvar i;");
-    L.push("  generate");
-    L.push("    for (i = 0; i < " + n + "; i = i + 1) begin : channel");
-    L.push("      always @(posedge clk) pwm[i] <= count < duty[i*" + bits + "+:" + bits + "];");
-    L.push("    end");
-    L.push("  endgenerate");
+    L.push("  always @(posedge clk) begin");
+    for (var c = 0; c < n; c++) L.push("    pwm[" + c + "] <= count < duty" + c + ";");
+    L.push("  end");
   }
   L.push("endmodule");
   return {
