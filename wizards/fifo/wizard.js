@@ -324,9 +324,9 @@ function memoryResults(context, params, bits) {
 // A FIFO module with one clock, first-word fall-through: read_data shows
 // the oldest word whenever empty is 0, and read takes it. `depth` is a
 // power of 2. Its lines, from "module" to "endmodule".
-function fifoPorts(width, depth) {
+function fifoPorts(width, depth, noCount) {
   var c = bitsFor(depth);
-  return [
+  var list = [
     ["input", "wire", 1, "clk", "Acts on its rising edges"],
     ["input", "wire", 1, "reset", "1: empty it"],
     ["input", "wire", width, "write_data", "The word to store"],
@@ -334,18 +334,24 @@ function fifoPorts(width, depth) {
     ["output", "reg", 1, "full = 1'b0", "1: no room, write is ignored"],
     ["output", "reg", width, "read_data = " + dec(0, width), "The oldest word, unless empty"],
     ["output", "wire", 1, "empty", "1: nothing to read"],
-    ["input", "wire", 1, "read", "1: take read_data"],
-    ["output", "reg", c, "count = " + dec(0, c), "The words it holds"]
+    ["input", "wire", 1, "read", "1: take read_data"]
   ];
+  if (!noCount) list.push(["output", "reg", c, "count = " + dec(0, c), "The words it holds"]);
+  return list;
 }
 
-function fifoModule(name, width, depth) {
+// With `noCount`, count is kept inside, not a port (the UART Wizard's).
+function fifoModule(name, width, depth, noCount) {
   var a = bitsFor(depth - 1);
   var c = bitsFor(depth);
   var L = ["module " + name + " ("];
-  L = L.concat(ports(fifoPorts(width, depth)));
+  L = L.concat(ports(fifoPorts(width, depth, noCount)));
   L.push(");");
   L = L.concat(memoryDecl(width, depth));
+  if (noCount) {
+    L.push("  // The words it holds, read_data's included.");
+    L.push("  reg " + range(c) + "count = " + dec(0, c) + ";");
+  }
   L.push("  // Where the next word written goes, and where the next word read comes");
   L.push("  // from. Each moves on by one per word and, past the last word, wraps");
   L.push("  // around to 0 by itself.");
