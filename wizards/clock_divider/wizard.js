@@ -324,8 +324,10 @@ function run(params, context) {
     L.push("  reg [W-1:0] count = " + zero + ";");
     if (enable) {
       L.push("  assign enable = count == LAST[W-1:0];");
-      L.push("  always @(posedge clk) count <= " + (params.reset ? "reset || " : "") + "enable ? " +
-        zero + " : count + 1'b1;");
+      L.push("  always @(posedge clk) begin");
+      L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + zero + ";");
+      L.push("    else count <= count + 1'b1;");
+      L.push("  end");
     } else {
       L.push("  always @(posedge clk) begin");
       var ind = "    ";
@@ -336,19 +338,21 @@ function run(params, context) {
         L.push("    end else begin");
         ind = "      ";
       }
-      // 1 from RISE to LAST, as the fixed divider's count >= RISE, which
-      // is always true when DIVISOR is 2.
-      L.push(ind + "count <= count == LAST[W-1:0] ? " + zero + " : count + 1'b1;");
-      L.push(ind + "if (count == RISE[W-1:0]) clk_out <= 1'b1;");
-      L.push(ind + "else if (count == LAST[W-1:0]) clk_out <= 1'b0;");
+      // 1 from RISE to LAST, as the fixed divider's; RISE == 0 || keeps
+      // count >= 0, always true, from a warning when DIVISOR is 2.
+      L.push(ind + "if (count == LAST[W-1:0]) count <= " + zero + ";");
+      L.push(ind + "else count <= count + 1'b1;");
+      L.push(ind + "clk_out <= (RISE == 0 || count >= RISE[W-1:0]) && count != LAST[W-1:0];");
       if (params.reset) L.push("    end");
       L.push("  end");
     }
   } else if (enable) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  assign enable = count == " + dec(divide - 1, cw) + ";");
-    L.push("  always @(posedge clk) count <= " + (params.reset ? "reset || " : "") + "enable ? " +
-      dec(0, cw) + " : count + " + dec(1, cw) + ";");
+    L.push("  always @(posedge clk) begin");
+    L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + dec(0, cw) + ";");
+    L.push("    else count <= count + " + dec(1, cw) + ";");
+    L.push("  end");
   } else {
     var half = Math.floor(divide / 2);
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
@@ -361,8 +365,13 @@ function run(params, context) {
       L.push("    end else begin");
       indent = "      ";
     }
-    L.push(indent + "count <= count == " + dec(divide - 1, cw) + " ? " + dec(0, cw) + " : count + " + dec(1, cw) + ";");
-    L.push(indent + "clk_out <= count >= " + dec(divide - half - 1, cw) + " && count != " + dec(divide - 1, cw) + ";");
+    L.push(indent + "if (count == " + dec(divide - 1, cw) + ") count <= " + dec(0, cw) + ";");
+    L.push(indent + "else count <= count + " + dec(1, cw) + ";");
+    // 1 from RISE to LAST; dividing by 2, RISE is 0 and count >= 0 is left
+    // out, as always true.
+    var rise = divide - half - 1;
+    L.push(indent + "clk_out <= " + (rise ? "count >= " + dec(rise, cw) + " && " : "") +
+      "count != " + dec(divide - 1, cw) + ";");
     if (params.reset) L.push("    end");
     L.push("  end");
   }
