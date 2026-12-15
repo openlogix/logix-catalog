@@ -48,7 +48,7 @@ The PLL Wizard's, shortened:
       "type": "choice",
       "default": "bypass",
       "choices": [
-        {"value": "bypass", "label": "Pass the input clock through"},
+        {"value": "bypass", "label": "Pass through"},
         {"value": "exact", "label": "Make the exact clock"},
         {"value": "none", "label": "Nothing"}
       ]
