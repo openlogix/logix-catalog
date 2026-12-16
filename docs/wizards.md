@@ -112,6 +112,16 @@ parameter (and sets them), and its results are for that instantiation.
 Use it where a module is often reused with other sizes, such as a FIFO;
 not for values that set how the module is built, such as a PLL's.
 
+A number whose unit depends on other values has `unit_when`, a list of
+`{"when": ..., "unit": ...}` tried in order: the first whose `when`
+holds gives the unit, and otherwise `unit` does. `when` is shaped like
+`shown_when`, but its keys may name any parameter listed before it,
+numbers too; a parameter that's hidden or has no value holds for none.
+The FIFO's depth is in bytes when its width is 8 and in bits when it's
+1, and in words otherwise (when its width is a required parameter, too).
+Hosts show the unit it gives, and Logix Engine uses it in the module's
+values and summary.
+
 After `module_name`, always the first (the user's rule, 2026-12-15), a
 field that turns another on or off, or changes what it means, comes
 before it in `parameters`, so people fill in the form from the top down

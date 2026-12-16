@@ -135,7 +135,7 @@ def wizard_problems(wizard, folder, groups):
     """The rules wizard.json's schema can't express, as (where, what): a
     known group, its files in its folder, its tests (a script's), and
     summary parts that name its parameters, and parameters whose ids,
-    defaults, choices, families and shown_when fit."""
+    defaults, choices, families, shown_when and unit_when fit."""
     out = []
     if wizard["group"] not in groups:
         out.append(("group", f"Unknown group {wizard['group']!r}: wizards/groups.json lists the groups."))
@@ -173,6 +173,20 @@ def wizard_problems(wizard, folder, groups):
             for v in values:
                 if v not in [c["value"] for c in q["choices"]]:
                     out.append((where, f"shown_when gives {v!r}, which isn't one of {key}'s choices."))
+        for j, entry in enumerate(p.get("unit_when", [])):
+            if p["type"] != "number":
+                out.append((where, "Only a number has unit_when."))
+                break
+            for key, values in entry["when"].items():
+                q = earlier.get(key)
+                if not q:
+                    out.append((where, f"unit_when/{j} names {key!r}, which isn't a parameter listed before it."))
+                    continue
+                for v in values:
+                    if q["type"] == "choice" and v not in [c["value"] for c in q["choices"]]:
+                        out.append((where, f"unit_when/{j} gives {v!r}, which isn't one of {key}'s choices."))
+                    elif q["type"] == "number" and not isinstance(v, (int, float)):
+                        out.append((where, f"unit_when/{j} gives {v!r} for {key}, a number."))
         if "mode_for" in p:
             out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
         if p["type"] == "number":
