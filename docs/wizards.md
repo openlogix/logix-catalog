@@ -276,8 +276,9 @@ user's request); points marked (Claude's) were added to them.
   memory, the last data read) is in an `always` block of its own, and its
   port's comment says what reset does (such as "1: stop, back to its
   start"). The Reset Generator, the reset's source, is the exception:
-  its input, `reset_in` (since its output is `reset`), is a field, Reset
-  input, off by default (the user's decision, 2026-12-15). Memories alone (the RAM and ROM Wizards) have none, since a
+  it has no reset input, only its output, `reset`, a reset when the FPGA
+  starts (the user's decision, 2026-12-16; it had an optional `reset_in`
+  before). Memories alone (the RAM and ROM Wizards) have none, since a
   reset can't clear them, and the PLL has no `clk`: its lock follows the
   hardware's. The Wizards' tests check it (`tools/test_wizards.mjs`).
   (The details are Claude's.)

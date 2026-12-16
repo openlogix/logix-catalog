@@ -226,7 +226,6 @@ var MAX_CLOCKS = 100000000;
 
 function run(params, context) {
   var name = params.module_name;
-  var input = params.reset_input === true;
   var n = params.period;
   var bad = badName("module name", name);
   if (bad) return { error: bad };
@@ -239,67 +238,39 @@ function run(params, context) {
   var w = bitsFor(n);
   var last = dec(n, w);
   var cycles = function (k) { return k + (k === 1 ? " cycle" : " cycles"); };
-  // What it does, how to use it, then reset_in's timing and power-up, in
-  // short lines (docs/wizards.md).
-  var L = describe(input ? "Reset generator: a reset at power-up, and again when reset_in is 1." :
-    "Power-on reset: reset is 1 while the design starts, then 0.", [
-    "After power-up, reset is 1 for " + cycles(n) + " of clk, then 0."
-  ].concat(input ? [
-    "reset is 1 again while reset_in is 1.",
-    "It then stays 1 for " + cycles(n + 2) + " after reset_in goes back to 0."
-  ] : []).concat([
+  // What it does, how to use it, then its power-up, in short lines
+  // (docs/wizards.md). It has no reset input: it's the reset's source.
+  var L = describe("Power-on reset: reset is 1 while the design starts, then 0.", [
+    "After power-up, reset is 1 for " + cycles(n) + " of clk, then 0.",
     "Wire reset to every module's reset input and to your own logic.",
-    "It comes from a register, so all it resets leaves reset in the same cycle."
-  ]).concat(input ? [
-    "reset_in may change at any time.",
-    "It must stay 1 for a cycle of clk or more.",
-    "reset rises within 3 cycles of reset_in rising."
-  ] : []).concat([
+    "It comes from a register, so all it resets leaves reset in the same cycle.",
     "Before clk's first edge, reset is 0, like every register."
-  ]));
-  var p = [["input", "wire", 1, "clk", "The clock of the logic it resets"]];
-  if (input) p.push(["input", "wire", 1, "reset_in", "1 to reset, at any time"]);
-  p.push(["output", "reg", 1, "reset = 1'b0", "1 while resetting"]);
+  ]);
+  var p = [
+    ["input", "wire", 1, "clk", "The clock of the logic it resets"],
+    ["output", "reg", 1, "reset = 1'b0", "1 while resetting"]
+  ];
   L.push("module " + name + " (");
   L = L.concat(ports(p));
   L.push(");");
-  var notes = [];
-  if (input) {
-    notes.push("in is reset_in in step with clk: two registers in a row.",
-      "So a change of reset_in close to a clock edge never reaches the rest.",
-      "{in[0], reset_in} shifts in one bit up, with reset_in coming in at bit 0.");
-  }
-  notes.push("count counts the cycles of the reset, from 0" + (input ? " once in[1] is 0." : "."),
-    "It stays at " + n + " once the reset is over.");
-  L = L.concat(comment("  ", notes));
-  if (input) L.push("  reg [1:0] in = 2'd0;");
+  L = L.concat(comment("  ", [
+    "count counts the cycles of the reset, from 0.",
+    "It stays at " + n + " once the reset is over."
+  ]));
   L.push("  reg " + range(w) + "count = " + dec(0, w) + ";");
   L = L.concat(comment("  ", [
-    "reset is 1 until count reaches " + n + (input ? ", and while in[1] is 1." : "."),
+    "reset is 1 until count reaches " + n + ".",
     "Like every register, it starts at 0, so it rises at the first clock edge.",
     "That's before any other register has changed."
   ]));
   L.push("  always @(posedge clk) begin");
-  if (!input) {
-    L.push("    if (count != " + last + ") count <= count + " + dec(1, w) + ";");
-    L.push("    reset <= count != " + last + ";");
-  } else {
-    L.push("    in <= {in[0], reset_in};");
-    L.push("    if (in[1]) count <= " + dec(0, w) + ";");
-    L.push("    else if (count != " + last + ") count <= count + " + dec(1, w) + ";");
-    L.push("    reset <= in[1] || count != " + last + ";");
-  }
+  L.push("    if (count != " + last + ") count <= count + " + dec(1, w) + ";");
+  L.push("    reset <= count != " + last + ";");
   L.push("  end");
   L.push("endmodule");
-  // reset_in's wire starts at 0, so the instantiation runs as it is.
-  var wires = wiring(name, p).replace("wire " + name + "_reset_in;",
-    "wire " + name + "_reset_in = 1'b0;  // 1 resets");
-  var results = [{ id: "cycles", label: "Reset", value: n, unit: "cycles" }];
-  if (input) {
-    results.push({ id: "after_input", label: "After reset_in", value: n + 2, unit: "cycles" });
-  }
   return {
-    text: verible(L), file: name + ".v", instantiation: wires, results: results,
-    module_name: "reset_gen_" + n + (input ? "_in" : "")
+    text: verible(L), file: name + ".v", instantiation: wiring(name, p),
+    results: [{ id: "cycles", label: "Reset", value: n, unit: "cycles" }],
+    module_name: "reset_gen_" + n
   };
 }

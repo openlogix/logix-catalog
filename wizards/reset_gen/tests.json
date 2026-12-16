@@ -15,26 +15,22 @@
           "if (count != 5'd16) count <= count + 5'd1;",
           "reset <= count != 5'd16;"
         ],
-        "lacks": ["reset_in", "ready"]
+        "lacks": ["reset_in", "input  wire reset"]
       }
     },
     {
-      "name": "A reset input, 1000 cycles",
+      "name": "1000 cycles, on the Arty S7",
       "board": "arty-s7-25",
-      "parameters": {"reset_input": true, "period": 1000},
+      "parameters": {"period": 1000},
       "expect": {
-        "results": {"cycles": 1000, "after_input": 1002},
-        "module_name": "reset_gen_1000_in",
+        "results": {"cycles": 1000},
+        "module_name": "reset_gen_1000",
         "contains": [
-          "input  wire reset_in,",
-          "reg [1:0] in = 2'd0;",
-          "in <= {in[0], reset_in};",
-          "if (in[1]) count <= 10'd0;",
-          "else if (count != 10'd1000) count <= count + 10'd1;",
-          "reset <= in[1] || count != 10'd1000;",
-          "  // in is reset_in in step with clk: two registers in a row.\n  // So a change of reset_in close to a clock edge never reaches the rest."
+          "reg [9:0] count = 10'd0;",
+          "if (count != 10'd1000) count <= count + 10'd1;",
+          "reset <= count != 10'd1000;"
         ],
-        "lacks": ["posedge reset_in"]
+        "lacks": ["reset_in"]
       }
     },
     {
