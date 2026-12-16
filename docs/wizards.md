@@ -94,6 +94,24 @@ shown for, such as `{"simulation": ["exact"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
 
+A number that may also be a parameter of the module it makes, such as a
+FIFO's width or depth, comes right after its *mode*: a `choice` with
+`mode_for`, naming the number, whose choices are exactly `fixed`
+("Fixed": the number is built into the module, the default), `optional`
+("Optional param": a module parameter, with the number as its default)
+and `required` ("Required param": a module parameter with no default,
+which each instantiation sets). The number has `shown_when`
+`{"<mode's id>": ["fixed", "optional"]}`, so it's hidden when required;
+`tools/check.py` checks the pairing. Hosts may show the mode as a menu in
+the number's row (Logix IDE does), and Logix Engine folds it into the
+number's text in the module's values and summary (`WIDTH (8 bits)`,
+`WIDTH`). With a parameter, the code is SystemVerilog (a `.sv` file)
+and its module name doesn't say its size, since the instantiation sets
+it; the script gives the instantiation example values for a required
+parameter (and sets them), and its results are for that instantiation.
+Use it where a module is often reused with other sizes, such as a FIFO;
+not for values that set how the module is built, such as a PLL's.
+
 After `module_name`, always the first (the user's rule, 2026-12-15), a
 field that turns another on or off, or changes what it means, comes
 before it in `parameters`, so people fill in the form from the top down
