@@ -13,7 +13,7 @@
           "// count counts clock cycles, 0 to 29, in each quarter of SCL's period.",
           "wire i2c_reset = 1'b0;",
           "bufif1 scl_drive (scl, 1'b0, scl_low);",
-          "// It only pulls SCL and SDA low or lets them go, so both lines need pull-up"
+          "// - It only pulls SCL and SDA low or lets them go."
         ]
       }
     },
@@ -24,7 +24,7 @@
       "expect": {
         "results": {"scl_hz": 750000, "quarter": 4},
         "file": "i2c.v",
-        "contains": ["// Warning: SCL can be at most a 16th of the clock, 750 kHz."]
+        "contains": ["// - Warning: SCL can be at most a 16th of the clock, 750 kHz."]
       }
     }
   ]

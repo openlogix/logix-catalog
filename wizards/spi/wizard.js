@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -240,13 +246,13 @@ function run(params, context) {
   }
   var top = n - 1;
   var cw = bitsFor(half - 1), tw = bitsFor(2 * n + 1);
-  var L = comment("", [
-    "SPI controller, mode " + mode + " (SCK rests at " + cpol + ", data read on its " +
-      (cpha ? "second" : "first") + " edge): " + n + "-bit transfers, " +
-      (msb ? "top bit first" : "bit 0 first") + ", SCK at " + fmtHz(real) + " from a " +
-      fmt(params.clock_mhz, 6) + " MHz clock.",
-    "start sends tx_data and reads rx_data at once, with cs_n low. hold keeps cs_n low " +
-      "after the transfer, for a command and its data in several transfers."
+  var L = describe("SPI controller: " + n + "-bit transfers in SPI mode " + mode + ".", [
+    "SCK runs at " + fmtHz(real) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
+    "SCK rests at " + cpol + ", and data is read on its " + (cpha ? "second" : "first") + " edge.",
+    "Each transfer sends " + (msb ? "the top bit" : "bit 0") + " first.",
+    "start sends tx_data and reads rx_data at once, with cs_n low.",
+    "hold keeps cs_n low after the transfer.",
+    "With hold, a command and its data can take several transfers."
   ].concat(warnings.map(function (w) { return "Warning: " + w; })));
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],

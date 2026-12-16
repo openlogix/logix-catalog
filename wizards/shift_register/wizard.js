@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -228,14 +234,13 @@ function run(params, context) {
   var top = w - 1;
   var inBit = msb ? 0 : top;
   var outBit = msb ? top : 0;
-  var L = comment("", [
-    "Shift register: " + w + " bits that move one place toward bit " + outBit +
-      " at each rising edge of clk" + (params.enable ? " where shift is 1" : "") + ". serial_in enters at bit " +
-      inBit + " and serial_out is bit " + outBit + ", so the first bit in reaches bit " + outBit +
-      " after " + w + " shifts.",
-    (params.load ? "load takes data_in all at once, to send it out bit by bit. " : "") +
-      "data shows every bit, to take bits in one by one and read them all at once."
-  ]);
+  var L = describe("Shift register: " + w + " bits that shift toward bit " + outBit + ".", [
+    "The bits move one place at each rising edge of clk" + (params.enable ? " where shift is 1" : "") + ".",
+    "serial_in enters at bit " + inBit + " and serial_out is bit " + outBit + ".",
+    "The first bit in reaches bit " + outBit + " after " + w + " shifts."
+  ].concat(params.load ? ["load takes data_in all at once, to send it out bit by bit."] : []).concat([
+    "data shows every bit, so bits taken in one by one can be read at once."
+  ]));
   var p = [
     ["input", "wire", 1, "clk", "Shifts at its rising edge"],
     ["input", "wire", 1, "reset", "1: every bit back to 0"]

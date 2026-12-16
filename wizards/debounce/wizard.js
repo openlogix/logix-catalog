@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -239,14 +245,15 @@ function run(params, context) {
   var one = n === 1;
   var at = function (s) { return one ? s : s + "[i]"; };
 
-  var L = comment("", [
-    "Button debounce: " + (one ? "a button's" : n + " buttons'") + " state, changed only after " +
-      (one ? "its pin keeps" : "a pin keeps") + " its new level for " + fmt(params.time_ms, 3) +
-      " ms, so a button's bounces count as one press.",
+  var L = describe("Button debounce: " + (one ? "a button's state, without its bounces." :
+    n + " buttons' state, without their bounces."), [
+    "pressed changes only after " + (one ? "the pin" : "a pin") + " keeps its new level for " +
+      fmt(params.time_ms, 3) + " ms.",
+    "So a button's bounces count as one press.",
     "The " + fmt(params.time_ms, 3) + " ms are " + cycles + " cycles of the " + fmt(params.clock_mhz, 6) +
       " MHz clock.",
-    "While reset is 1, every button counts as released (pressed is 0), as at power-up" +
-      (pulses ? ", with no pulses." : ".")
+    "While reset is 1, every button counts as released (pressed is 0).",
+    "That is as at power-up" + (pulses ? ", with no pulses." : ".")
   ]);
   var w = n;
   var p = [

@@ -13,7 +13,7 @@
           "wire [7:0] rgb_led_driver_red;",
           "  // Counts clock cycles from 0 to 255, then overflows back to 0: one PWM",
           "  // It's set on every clock cycle, from comparing each brightness with count;",
-          "// FPGA: ICE40UP5K-SG48 (iCE40).",
+          "// - FPGA: ICE40UP5K-SG48 (iCE40).",
           "    input  wire       reset,  // 1: every color off",
           "    if (reset) lit <= 3'd0;\n    else lit <= {blue > count, green > count, red > count};",
           "    if (reset) count <= 8'd0;",

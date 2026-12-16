@@ -140,6 +140,12 @@ function str(s) { return '"' + s + '"'; }
 // (docs/wizards.md).
 var WIDTH = 80;
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // (a long net or board name) wraps at a space.
 function comment(ind, parts) {
@@ -362,8 +368,9 @@ function cellIce40(s, c, inp, out, locked, indent) {
   return {
     setup: [
       pad ? "The input clock comes in on the PLL's own pin." : "The input clock comes through the clock network.",
-      "Output = input × (DIVF + 1) / ((DIVR + 1) × 2^DIVQ)",
-      "PFD = " + fmt(s.pfd, 4) + " MHz (10 to 133), VCO = " + fmt(s.vco, 4) + " MHz (533 to 1066)"
+      "The output is input × (DIVF + 1) / ((DIVR + 1) × 2^DIVQ).",
+      "The PFD is " + fmt(s.pfd, 4) + " MHz (10 to 133 MHz).",
+      "The VCO is " + fmt(s.vco, 4) + " MHz (533 to 1066 MHz)."
     ],
     cell: instance(indent, name, "pll_i", params, ports),
     extra: []
@@ -392,8 +399,10 @@ function cellEcp5(s, c, inp, out, locked, indent, fin) {
   ];
   return {
     setup: [
-      "Output = input / CLKI_DIV × CLKFB_DIV, VCO = output × CLKOP_DIV",
-      "PFD = " + fmt(s.pfd, 4) + " MHz (3.125 to 400), VCO = " + fmt(s.vco, 4) + " MHz (400 to 800)"
+      "The output is input / CLKI_DIV × CLKFB_DIV.",
+      "The VCO is output × CLKOP_DIV.",
+      "The PFD is " + fmt(s.pfd, 4) + " MHz (3.125 to 400 MHz).",
+      "The VCO is " + fmt(s.vco, 4) + " MHz (400 to 800 MHz)."
     ],
     cell: instance(indent, "EHXPLLL", "pll_i", params, ports),
     extra: []
@@ -418,9 +427,10 @@ function cellGowin(s, c, inp, out, locked, indent, fin, lim, device) {
   ];
   return {
     setup: [
-      "Output = input × (FBDIV_SEL + 1) / (IDIV_SEL + 1), VCO = output × ODIV_SEL",
-      "PFD = " + fmt(s.pfd, 4) + " MHz (3 to " + lim.pfdMax + "), VCO = " + fmt(s.vco, 4) +
-        " MHz (" + lim.vcoMin + " to " + lim.vcoMax + ")"
+      "The output is input × (FBDIV_SEL + 1) / (IDIV_SEL + 1).",
+      "The VCO is output × ODIV_SEL.",
+      "The PFD is " + fmt(s.pfd, 4) + " MHz (3 to " + lim.pfdMax + " MHz).",
+      "The VCO is " + fmt(s.vco, 4) + " MHz (" + lim.vcoMin + " to " + lim.vcoMax + " MHz)."
     ],
     cell: instance(indent, lim.cell, "pll_i", params, ports),
     extra: []
@@ -447,9 +457,10 @@ function cellPlla(s, c, inp, out, locked, indent, fin, lim) {
   ];
   return {
     setup: [
-      "VCO = input / IDIV_SEL × FBDIV_SEL × MDIV_SEL, output = VCO / ODIV0_SEL",
-      "PFD = " + fmt(s.pfd, 4) + " MHz (" + lim.pfdMin + " to " + lim.pfdMax + "), VCO = " + fmt(s.vco, 4) +
-        " MHz (" + lim.vcoMin + " to " + lim.vcoMax + ")"
+      "The VCO is input / IDIV_SEL × FBDIV_SEL × MDIV_SEL.",
+      "The output is VCO / ODIV0_SEL.",
+      "The PFD is " + fmt(s.pfd, 4) + " MHz (" + lim.pfdMin + " to " + lim.pfdMax + " MHz).",
+      "The VCO is " + fmt(s.vco, 4) + " MHz (" + lim.vcoMin + " to " + lim.vcoMax + " MHz)."
     ],
     cell: instance(indent, "PLLA", "pll_i", params, ports),
     extra: []
@@ -481,8 +492,10 @@ function cellXc7(s, c, inp, out, locked, indent, fin) {
   lines.push(indent + ");");
   return {
     setup: [
-      "VCO = input / DIVCLK_DIVIDE × CLKFBOUT_MULT, output = VCO / CLKOUT0_DIVIDE",
-      "PFD = " + fmt(s.pfd, 4) + " MHz (19 to 450), VCO = " + fmt(s.vco, 4) + " MHz (800 to 1600, speed grade -1)"
+      "The VCO is input / DIVCLK_DIVIDE × CLKFBOUT_MULT.",
+      "The output is VCO / CLKOUT0_DIVIDE.",
+      "The PFD is " + fmt(s.pfd, 4) + " MHz (19 to 450 MHz).",
+      "The VCO is " + fmt(s.vco, 4) + " MHz (800 to 1600 MHz, for speed grade -1)."
     ],
     cell: lines,
     extra: []
@@ -568,11 +581,16 @@ function run(parameters, context) {
     warnings.push("The output, " + fmt(s.out, 6) + " MHz, is outside the PLL's range (" + limits.outMin + " to " + limits.outMax + " MHz).");
   }
 
-  // The header: what the code doesn't say.
-  var header = comment("", [
-    fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " + fmt(s.out, 6) + " MHz out.",
-    "FPGA: " + context.fpga.part_number + " (" + FAMILY_NAMES[f] + ")" + (context.board.name ? ", board: " + context.board.name : "") + "."
-  ].concat(made.setup).concat(warnings.map(function (w) { return "Warning: " + w; })));
+  // The header: what the code doesn't say, in short lines
+  // (docs/wizards.md). The warning names the output's frequency, which
+  // the first line gives.
+  var header = describe("PLL: " + fmt(fin, 6) + " MHz in, " + fmt(fout, 6) + " MHz wanted, " +
+    fmt(s.out, 6) + " MHz out.", [
+    "The FPGA is the " + context.fpga.part_number + " (" + FAMILY_NAMES[f] + ")."
+  ].concat(context.board.name ? ["The board is the " + context.board.name + "."] : [])
+    .concat(made.setup).concat(warnings.length ? [
+      "Warning: the output is outside the PLL's range, " + limits.outMin + " to " + limits.outMax + " MHz."
+    ] : []));
 
   var body = [];
   // Half the period in ns, to the picosecond: pll.v's time precision is

@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -351,15 +357,17 @@ function run(params, context) {
   var cw = bitsFor(cycles - 1);
   var fifoName = name + "_fifo";
   var L = [];
-  L = L.concat(comment("", [
-    "UART: " + (hasTx && hasRx ? "a transmitter and a receiver" : hasTx ? "a transmitter" : "a receiver") +
-      ", " + baud + " baud, 8 data bits, no parity, 1 stop bit (8N1), from a " +
-      fmt(params.clock_mhz, 6) + " MHz clock.",
-    "Each bit lasts " + cycles + " clock cycles: " + fmt(real, 1) + " baud, " +
-      fmt(errorPct, 2) + "% off."
+  L = L.concat(describe("UART: " + (hasTx && hasRx ? "a transmitter and a receiver" : hasTx ? "a transmitter" : "a receiver") +
+    " at " + baud + " baud, 8N1.", [
+    "8N1 is 8 data bits, no parity and 1 stop bit.",
+    "Each bit lasts " + cycles + " cycles of the " + fmt(params.clock_mhz, 6) + " MHz clock.",
+    "That makes " + fmt(real, 1) + " baud, " + fmt(errorPct, 2) + "% off."
   ].concat(txFifo || rxFifo ? ["A " + depth + "-byte FIFO holds the bytes " +
     (txFifo && rxFifo ? "to send and those received." : txFifo ? "to send." : "received.")] : [])
-    .concat(warnings.map(function (w) { return "Warning: " + w; }))));
+    .concat(tooFar ? [
+      "Warning: it's " + fmt(Math.abs(errorPct), 2) + "% off, and more than 2% may lose bytes.",
+      "Choose a baud rate that divides the clock better."
+    ] : [])));
 
   var p = [["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
     ["input", "wire", 1, "reset", "1: stop, drop what it holds"]];

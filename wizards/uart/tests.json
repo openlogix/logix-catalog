@@ -27,7 +27,7 @@
       "expect": {
         "results": {"cycles": 9, "error": 2.56},
         "emphasized": ["baud", "error"],
-        "contains": ["// Warning: The baud rate is 2.56% off 1300000, and more than 2% may"]
+        "contains": ["// - Warning: it's 2.56% off, and more than 2% may lose bytes."]
       }
     },
     {

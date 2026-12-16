@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -248,8 +254,9 @@ function run(params, context) {
   var full = !byParam && Math.pow(2, w) === n;
   var last = byParam ? "LAST[W-1:0]" : dec(n - 1, w), zero = byParam ? "'0" : dec(0, w);
   var one = byParam ? "1'b1" : dec(1, w);
-  var L = comment("", summaryLine(params, dir, LASTV).concat(byParam ? [
-    "MODULUS, 2 or more, must be set where the module is instantiated: it has no default."
+  var L = describe(summaryLine(params, dir, LASTV), (byParam ? [
+    "MODULUS, 2 or more, must be set where the module is instantiated.",
+    "MODULUS has no default."
   ] : []).concat(usage(params, dir, N, LASTV)));
   var p = [
     ["input", "wire", 1, "clk", "The clock"],
@@ -380,27 +387,30 @@ function run(params, context) {
 
 // What the counter does: its first line (docs/wizards.md, usage comments).
 function summaryLine(params, dir, LASTV) {
-  var step = "one step in each clk cycle" + (params.enable ? " where enable is 1" : "");
-  if (dir === "up") return ["Counts up from 0 to " + LASTV + ", " + step + ", then wraps around to 0."];
-  if (dir === "down") return ["Counts down, " + step + ": from 0 it wraps around to " + LASTV + ", then goes down to 0 again."];
-  return ["Counts 0 to " + LASTV + ", up or down, " + step + ", and wraps around: after " +
-    LASTV + " counting up comes 0, after 0 counting down " + LASTV + "."];
+  if (dir === "up") return "Counter: counts up from 0 to " + LASTV + ", then wraps around to 0.";
+  if (dir === "down") return "Counter: counts down to 0, then wraps around to " + LASTV + ".";
+  return "Counter: counts 0 to " + LASTV + ", up or down, and wraps around.";
 }
 
-// How to use it, then what power-up and reset do.
+// Its points: how it steps, how to use it, then what power-up and reset do.
 function usage(params, dir, N, LASTV) {
   var u = [];
-  var how = [];
-  if (params.enable) how.push("Drive enable from a tick to count slowly.");
-  if (dir === "up_down") how.push("down picks the direction.");
-  if (params.load) how.push("load sets count to load_value, at most " + LASTV +
-    ", instead of counting in that cycle" + (params.enable ? ", whatever enable is" : "") + ".");
-  how.push("wrap is 1 in the step that wraps around: wire it to another counter's enable to count " +
-    N + " times slower.");
-  u.push(how.join(" "));
-  var others = params.enable && params.load ? "whatever enable and load are" :
-    params.enable ? "whatever enable is" : params.load ? "whatever load is" : "";
-  u.push("count starts at 0. While reset is 1, count goes back to 0 and stays there" +
-    (others ? ", " + others : "") + ".");
+  if (dir === "down") u.push("count starts at 0, so it wraps around to " + LASTV + " first.");
+  if (dir === "up_down") u.push("After " + LASTV + " counting up comes 0, after 0 counting down " + LASTV + ".");
+  u.push(params.enable ? "It takes one step in each clk cycle where enable is 1." :
+    "It takes one step in each clk cycle.");
+  if (params.enable) u.push("Drive enable from a tick to count slowly.");
+  if (dir === "up_down") u.push("down picks the direction.");
+  if (params.load) {
+    u.push("load sets count to load_value, at most " + LASTV + ", instead of counting.");
+    if (params.enable) u.push("It does so whatever enable is.");
+  }
+  u.push("wrap is 1 in the step that wraps around.");
+  u.push("Wire wrap to another counter's enable to count " + N + " times slower.");
+  if (dir !== "down") u.push("count starts at 0.");
+  u.push("While reset is 1, count goes back to 0 and stays there.");
+  var others = params.enable && params.load ? "enable and load are" :
+    params.enable ? "enable is" : params.load ? "load is" : "";
+  if (others) u.push("This holds whatever " + others + ".");
   return u;
 }

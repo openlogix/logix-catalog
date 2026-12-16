@@ -424,7 +424,7 @@ the markers or say which Wizard made the code: the engine does.
 //     ...
 //   }
 // }
-// 12 MHz in, 48 MHz wanted, 48 MHz out.
+// PLL: 12 MHz in, 48 MHz wanted, 48 MHz out.
 // ...
 // ---- End Open Logix Wizard (#3f9a) ----
 ```

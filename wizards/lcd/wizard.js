@@ -46,6 +46,12 @@ function bitsFor(n) {
 // [W-1:0], or nothing for one bit.
 function range(width) { return width > 1 ? "[" + (width - 1) + ":0] " : ""; }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // wraps at a space.
 function comment(ind, parts) {
@@ -249,16 +255,20 @@ function run(params, context) {
   // Cycles for a byte: 5 short waits and a character's wait, each one more.
   var byteCycles = 5 * us + Math.round(50 * mhz) + 6;
   var fps = mhz * 1e6 / (byteCycles * rows * (cols + 1));
-  var L = comment("", [
-    "HD44780 LCD: shows " + rows + " rows of " + cols + " characters on a character LCD with an " +
-      "HD44780 controller (or one like it), in 4-bit mode, writing only.",
-    "After starting the LCD it sends every character again and again, about " + Math.round(fps) +
-      " times a second, asking for each character by its position: 0 to " + (cols - 1) + " is the first row, " +
-      cols + " to " + (2 * cols - 1) + " the second, and so on.",
-    "Each byte goes in two halves of 4 bits, top half first, on d: the LCD " +
-      "reads each half as e falls from 1 to 0.",
-    "While reset is 1 it stops, with e at 0; when reset goes back to 0, it starts the LCD again, " +
-      "as at power-up, from the 50 ms wait."
+  // What it does, how it asks for characters and sends them, then what
+  // reset does, in short lines (docs/wizards.md).
+  var L = describe("HD44780 LCD: shows " + rows + " rows of " + cols + " characters on a character LCD.", [
+    "The LCD has an HD44780 controller, or one like it.",
+    "It uses the LCD's 4-bit mode, and only writes to it.",
+    "At power-up, it waits 50 ms, then starts the LCD.",
+    "Then it sends every character again and again, about " + Math.round(fps) + " times a second.",
+    "position says which character it wants; character gives it.",
+    "Positions 0 to " + (cols - 1) + " are the first row, " + cols + " to " + (2 * cols - 1) +
+      " the second" + (rows > 2 ? ", and so on." : "."),
+    "Each byte goes in two halves of 4 bits on d, the top half first.",
+    "The LCD reads each half as e falls from 1 to 0.",
+    "While reset is 1, it stops, with e at 0.",
+    "When reset goes back to 0, it starts again as at power-up."
   ]);
   L.push("module " + name + " (");
   var p = [

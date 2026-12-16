@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -223,16 +229,21 @@ function run(params, context) {
   var cb = params.count_bits;
   var rev = params.reverse;
   var sw = bitsFor(per) + 1;  // Signed quarter steps since the last detent
-  var L = comment("", [
-    "Rotary encoder: reads a quadrature encoder's A and B pins and gives a pulse on step for each " +
-      (per === 1 ? "change of A or B" : "detent (" + per + " changes of A or B)") +
-      ", with up saying its direction" + (cb ? ", and counts the steps in count" : "") + ".",
-    "A and B are synchronized to clk, and a bouncing pin only goes back and forth a change," +
-      " so no debounce is needed. Up is " + (rev ? "B changing before A" : "A changing before B") +
-      ", which is clockwise on most encoders. Each change must last 2 clock cycles or more.",
-    "While reset is 1, it stops and every output goes back to 0" + (cb ? ", count included" : "") +
-      ", as at power-up."
-  ]);
+  // What it gives, how it reads the pins, then reset and power-up, in
+  // short lines (docs/wizards.md).
+  var L = describe("Rotary encoder: reads a quadrature encoder's A and B pins.", [
+    "step is 1 for one cycle on each " +
+      (per === 1 ? "change of A or B." : "detent (" + per + " changes of A or B)."),
+    "up says the step's direction."
+  ].concat(cb ? ["count counts the steps: steps up minus steps down."] : []).concat([
+    "A and B are synchronized to clk.",
+    "No debounce is needed: a bouncing pin only goes back and forth a change.",
+    "Up is " + (rev ? "B changing before A" : "A changing before B") +
+      ", which is clockwise on most encoders.",
+    "Each change must last 2 clock cycles or more.",
+    "While reset is 1, it stops.",
+    "Every output" + (cb ? ", count included," : "") + " is 0 while reset is 1 and at power-up."
+  ]));
   L.push("module " + name + " (");
   var list = [
     ["input", "wire", 1, "clk", "Any clock"],

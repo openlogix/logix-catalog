@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -347,12 +353,14 @@ function memorySize(params) {
     zero: dec(0, params.width) };
 }
 
-// The module's first lines: its comment, the parameters' line, and the
+// The module's first lines: its description (`first` and `points`, with
+// the parameters' points after them), the parameters' line, and the
 // module's start.
-function memoryStart(name, s, lines) {
-  var L = comment("", lines.concat(s.byParam ? [
-    "WIDTH, 1 or more bits, and DEPTH, 2 or more words, must be set where the module is " +
-      "instantiated: they have no default. AW, the address's width, follows from DEPTH."
+function memoryStart(name, s, first, points) {
+  var L = describe(first, points.concat(s.byParam ? [
+    "WIDTH (1 or more bits) and DEPTH (2 or more words) have no default.",
+    "Set them where you instantiate the module.",
+    "AW, the address's width, follows from DEPTH."
   ] : []));
   if (s.byParam) {
     L.push("module " + name + " #(");
@@ -415,9 +423,9 @@ function run(params, context) {
   if (bad) return { error: bad };
   var s = memorySize(params);
   var w = s.w, depth = s.depth, aw = s.aw;
-  var L = memoryStart(name, s, [
-    "ROM: " + depth + " words of " + w + " bits, from " + file + ". A read gives its word on " +
-      "the next clock cycle, as block RAM does."
+  var L = memoryStart(name, s, "ROM: " + depth + " words of " + w + " bits.", [
+    "Its words come from " + file + ".",
+    "A read gives its word on the next clock cycle, as block RAM does."
   ]);
   var p = [
     ["input", "wire", 1, "clk", "Acts on its rising edges"],

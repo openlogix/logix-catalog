@@ -46,6 +46,12 @@ function bitsFor(n) {
 // [W-1:0], or nothing for one bit.
 function range(width) { return width > 1 ? "[" + (width - 1) + ":0] " : ""; }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // wraps at a space.
 function comment(ind, parts) {
@@ -216,30 +222,32 @@ function defaults(context) { return {}; }
 var LABELS = { gamma: "Gamma", sine: "Sine", cosine: "Cosine", log: "Log", exp: "Exp" };
 
 // The function's table: f(x) for x from 0 to n - 1, as whole numbers,
-// with what it is in words.
+// with its formula (`says`, before rounding) and what more it needs said
+// (`notes`), in words.
 function table(fn, g, a, b, signed) {
   var n = Math.pow(2, a), m = Math.pow(2, b) - 1, half = Math.pow(2, b - 1);
-  var f, says;
+  var f, says, notes = [];
   if (fn === "gamma") {
     f = function (x) { return Math.round(m * Math.pow(x / (n - 1), g)); };
-    says = "y = " + m + " * (x / " + (n - 1) + ") ^ " + fmt(g, 6) + ", rounded";
+    says = "y = " + m + " * (x / " + (n - 1) + ") ^ " + fmt(g, 6);
   } else if (fn === "sine" || fn === "cosine") {
     var trig = fn === "sine" ? Math.sin : Math.cos;
     var mid = signed ? 0 : half;
     f = function (x) { return mid + Math.round((half - 1) * trig(2 * Math.PI * x / n)); };
     says = "y = " + (signed ? "" : half + " + ") + (half - 1) + " * " + (fn === "sine" ? "sin" : "cos") +
-      "(2 * pi * x / " + n + "), rounded: one period over the " + n + " values of x";
+      "(2 * pi * x / " + n + ")";
+    notes = ["That's one period over the " + n + " values of x."];
   } else if (fn === "log") {
     f = function (x) { return Math.round(m * Math.log2(1 + x) / a); };
-    says = "y = " + m + " * log2(1 + x) / " + a + ", rounded";
+    says = "y = " + m + " * log2(1 + x) / " + a;
   } else {
     f = function (x) { return Math.round(m * (Math.pow(2, a * x / (n - 1)) - 1) / (n - 1)); };
-    says = "y = " + m + " * (2 ^ (" + a + " * x / " + (n - 1) + ") - 1) / " + (n - 1) +
-      ", rounded, the inverse of a log";
+    says = "y = " + m + " * (2 ^ (" + a + " * x / " + (n - 1) + ") - 1) / " + (n - 1);
+    notes = ["It's the inverse of a log."];
   }
   var values = [];
   for (var x = 0; x < n; x++) values.push(f(x));
-  return { values: values, says: says };
+  return { values: values, says: says, notes: notes };
 }
 
 // A value of the table, sized and in decimal, negative ones too.
@@ -278,13 +286,17 @@ function run(params, context) {
   var t = table(fn, g, a, b, signed);
   var lo = Math.min.apply(null, t.values), hi = Math.max.apply(null, t.values);
   var range = lo + " to " + hi;
-  var L = comment("", [
-    LABELS[fn] + ": " + t.says + ", for x from 0 to " + (n - 1) + ".",
-    (fn === "gamma" ? "It makes brightness steps look even to the eye: give it the brightness you " +
-      "want and drive the LED with y. " : "") +
-      "y follows x one clk cycle later, so delay anything that goes with x by a cycle.",
-    "y is 0 at power-up and while reset is 1."
-  ]);
+  // What it computes, how to use it, then what reset and power-up do, in
+  // short lines (docs/wizards.md).
+  var L = describe(LABELS[fn] + ": " + t.says + ", for x from 0 to " + (n - 1) + ".",
+    t.notes.concat(["y is rounded to the nearest whole number."]).concat(fn === "gamma" ? [
+      "It makes brightness steps look even to the eye.",
+      "Give it the brightness you want, and drive the LED with y."
+    ] : []).concat([
+      "y follows x one clk cycle later.",
+      "So delay anything that goes with x by one clk cycle too.",
+      "y is 0 at power-up and while reset is 1."
+    ]));
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", "the clock"],

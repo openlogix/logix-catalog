@@ -10,7 +10,7 @@
           "    if (reset) data <= 8'd0;\n    else data <= {data[6:0], serial_in};",
           "input  wire       reset,",
           "assign serial_out = data[7];",
-          "// Shift register: 8 bits that move one place toward bit 7 at each rising",
+          "// Shift register: 8 bits that shift toward bit 7.",
           "output wire       serial_out    // Bit 7, the next to leave"
         ]
       }
