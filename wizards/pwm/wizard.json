@@ -15,7 +15,7 @@
       "label": "Module name",
       "type": "net",
       "default": "pwm",
-      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as pwm_8bit_1khz; with Frequency Parameter, one module serves every frequency: pwm."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as pwm_8bit_1khz, with _low when it's active low; with Frequency Parameter, one module serves every frequency: pwm."
     },
     {
       "id": "frequency_by",
@@ -68,20 +68,76 @@
       "help": "The duty's bits: 8 bits gives 256 steps per period."
     },
     {
+      "id": "dimming",
+      "label": "Dimming",
+      "type": "choice",
+      "default": "none",
+      "help": "Lowers the brightest point without losing the dim end's steps. For very bright LEDs.",
+      "choices": [
+        {
+          "value": "none",
+          "label": "None",
+          "help": "The largest duty is on all but one step of the period."
+        },
+        {
+          "value": "half",
+          "label": "1/2",
+          "help": "Half as bright at the most: the period has twice the steps."
+        },
+        {
+          "value": "quarter",
+          "label": "1/4",
+          "help": "A quarter as bright at the most: the period has 4 times the steps."
+        },
+        {
+          "value": "eighth",
+          "label": "1/8",
+          "help": "An eighth as bright at the most: the period has 8 times the steps."
+        },
+        {
+          "value": "sixteenth",
+          "label": "1/16",
+          "help": "A sixteenth as bright at the most: the period has 16 times the steps."
+        }
+      ]
+    },
+    {
       "id": "channels",
       "label": "Channels",
       "type": "number",
       "min": 1,
       "max": 32,
       "default": 1,
-      "help": "How many channels, all with the same period. Each has its own duty input (duty, or duty0, duty1, … for several) and its own bit of pwm."
+      "help": "How many channels, all with the same period. Each has its own duty input (duty, or duty0, duty1, … for several) and its own bit of out."
+    },
+    {
+      "id": "active",
+      "label": "Active",
+      "type": "choice",
+      "default": "high",
+      "choices": [
+        {
+          "value": "high",
+          "label": "High",
+          "help": "out is 1 for the duty, 0 for the rest of the period."
+        },
+        {
+          "value": "low",
+          "label": "Low",
+          "help": "out is 0 for the duty, 1 for the rest: for an LED lit by a 0."
+        }
+      ]
     }
   ],
   "ai_hints": [
-    "pwm is on for duty steps of 2^bits: 0 is off, the largest duty is one step short of on.",
-    "With several channels, channel i has its own input duty<i> and drives pwm[i].",
-    "With Frequency Parameter, set DIVIDE (1 or more): frequency = clock / DIVIDE / 2^bits.",
-    "For an LED that is on when its pin is low, invert pwm where it drives the pin.",
+    "out is on for duty steps of 2^bits: 0 is off, the largest duty is one step short of on.",
+    "Dimming adds k bits to the count (2^k = 1/Dimming).",
+    "With dimming, out is on for duty steps of 2^(bits+k).",
+    "Dimming keeps the frequency with fewer clock cycles a step, until a step is one cycle.",
+    "With several channels, channel i has its own input duty<i> and drives out[i].",
+    "With Frequency Parameter, set DIVIDE (1 or more).",
+    "The frequency is clock / DIVIDE / 2^bits, or / 2^(bits+k) with dimming.",
+    "For an LED lit by a 0, choose Active Low: out is then 0 while on.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

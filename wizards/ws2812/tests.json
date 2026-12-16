@@ -15,10 +15,13 @@
           "{color[15:8], color[23:16], color[7:0]}",
           "shift[23] ? 4'd10 : 4'd5",
           "wire [23:0] ws2812_color;",
-          "  // Counts a bit's clock cycles, from 0 to 14: data is 1 for the first 5 of",
-          "  // top, shift[23]: after each bit, {shift[22:0], 1'b0} moves every bit up one",
+          "  // phase counts a bit's clock cycles, from 0 to 14.\n  // data is 1 for the first 5 of them for a 0, or 10 for a 1.",
+          "  // After each bit, {shift[22:0], 1'b0} moves every bit up one place.",
+          "  // sending is 1 while a frame's bits are sent.",
+          "// - It sends them over one data line, about 1852 times a second.",
           "      // 1 for the bit's first 5 or 10 cycles, by the bit sent."
-        ]
+        ],
+        "module_name": "ws2812_8leds"
       }
     },
     {
@@ -31,7 +34,8 @@
           "wire [23:0] bits = color;",
           "      index   <= 1'd0;",
           "wire last = index == 1'd0;"
-        ]
+        ],
+        "module_name": "ws2812_1led"
       }
     },
     {

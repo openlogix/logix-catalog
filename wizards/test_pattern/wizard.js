@@ -274,7 +274,7 @@ function run(params, context) {
   ] : []));
 
   var p = [
-    ["input", "wire", 1, "clk", "Works at its rising edge"],
+    ["input", "wire", 1, "clk", "The clock"],
     ["input", "wire", 1, "reset", "1: stop, back to its start"]
   ];
   if (gen) {
@@ -295,13 +295,13 @@ function run(params, context) {
     return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
   };
   L = L.concat(comment("  ", lfsr ? [
-    "next(v) is the value that follows v in the pattern. {v[" + (top - 1) + ":0], b} moves v's bits " +
-      "up one place and puts b in bit 0. b is the XNOR (~^) of bits " +
-      bitList(TAPS[w].map(function (t) { return String(t - 1); })) +
-      ": 1 when an even number of them are 1."
+    "next(v) is the value that follows v in the pattern.",
+    "{v[" + (top - 1) + ":0], b} moves v's bits up one place and puts b in bit 0.",
+    "b is the XNOR (~^) of bits " + bitList(TAPS[w].map(function (t) { return String(t - 1); })) + ".",
+    "It's 1 when an even number of them are 1."
   ] : [
-    "next(v) is the value that follows v: v + 1, and 0 after all 1s, since the sum keeps only " +
-      w + " bits."
+    "next(v) is the value that follows v: v + 1.",
+    "After all 1s it's 0, since the sum keeps only " + w + " bits."
   ]));
   L.push("  function " + range(w).trim() + " next;");
   L.push("    input " + range(w).trim() + " v;");
@@ -316,8 +316,8 @@ function run(params, context) {
   if (gen) {
     L.push("");
     L = L.concat(comment("  ", [
-      "pattern holds the generator's value, 0 at the start and on reset. At each rising edge of clk where " +
-        "step is 1, it moves to the next value."
+      "pattern holds the generator's value, 0 at the start and on reset.",
+      "At each rising edge of clk where step is 1, it moves to the next value."
     ]));
     L.push("  always @(posedge clk) begin");
     L.push("    if (reset) pattern <= " + dec(0, w) + ";");
@@ -328,11 +328,13 @@ function run(params, context) {
     L.push("");
     L.push("  reg " + range(w) + "last = " + dec(0, w) + ";  // The value checked last");
     L = L.concat(comment("  ", [
-      "At each rising edge of clk where check_valid is 1, the checker keeps check_data in last, " +
-        "as the value to follow, and checking turns 1 until a reset. From the second value on, a " +
-        "value other than next(last) sets mismatch and adds 1 to errors, which stops at 65535.",
-      "mismatch <= 1'b0 comes first, so mismatch is 0 in every cycle where the lines after it " +
-        "don't set it: the last assignment in a cycle wins."
+      "At each rising edge of clk where check_valid is 1, it checks check_data.",
+      "It keeps check_data in last, as the value to follow.",
+      "checking turns 1, until a reset.",
+      "From the second value on, a value other than next(last) sets mismatch.",
+      "It also adds 1 to errors, which stops at 65535.",
+      "mismatch <= 1'b0 comes first: the last assignment in a cycle wins.",
+      "So mismatch is 0 in every cycle where the lines after it don't set it."
     ]));
     L.push("  always @(posedge clk) begin");
     L.push("    mismatch <= 1'b0;");
@@ -355,6 +357,9 @@ function run(params, context) {
 
   return {
     text: verible(L), file: name + ".v", instantiation: wiring(name, p),
-    results: [{ id: "values", label: "Values before it repeats", value: values }]
+    results: [{ id: "values", label: "Values before it repeats", value: values }],
+    // The name that says the values, such as test_lfsr_8bit or test_count_16bit_check.
+    module_name: "test_" + params.pattern + "_" + w + "bit" +
+      (gen && chk ? "" : gen ? "_gen" : "_check")
   };
 }

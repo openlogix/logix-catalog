@@ -241,6 +241,7 @@ function run(params, context) {
     "Up is " + (rev ? "B changing before A" : "A changing before B") +
       ", which is clockwise on most encoders.",
     "Each change must last 2 clock cycles or more.",
+    "It takes the pins as they are at power-up and after reset: that's no step.",
     "While reset is 1, it stops.",
     "Every output" + (cb ? ", count included," : "") + " is 0 while reset is 1 and at power-up."
   ]));
@@ -257,16 +258,23 @@ function run(params, context) {
   L = L.concat(ports(list));
   L.push(");");
   L = L.concat(comment("  ", [
-    "A and B each pass through two registers, a synchronizer: a pin that changes close to " +
-      "a clock edge can leave the first undecided for a moment, and the second gives it a " +
-      "cycle to settle. {x[0], pin} moves the pin in at the bottom on every clock cycle, so " +
-      "a_sync[1] and b_sync[1] are the pins' values to use.",
-    "a_last and b_last are a_sync[1] and b_sync[1] one cycle earlier, to see which changed."
+    "A and B each pass through two registers, a synchronizer.",
+    "A pin that changes close to a clock edge can leave the first undecided.",
+    "The second gives it a cycle to settle.",
+    "{x[0], pin} moves the pin in at the bottom on every clock cycle.",
+    "So a_sync[1] and b_sync[1] are the pins' values to use.",
+    "a_last and b_last are a_sync[1] and b_sync[1] one cycle earlier.",
+    "They tell which pin changed.",
+    "ready fills with 1s from the bottom, one a cycle.",
+    "ready[2] is 1 once a_last and b_last hold the pins.",
+    "That's 3 cycles after power-up or reset.",
+    "Until then, a change is the pins' first values, not a step."
   ]));
   L.push("  reg [1:0] a_sync = 2'd0;");
   L.push("  reg [1:0] b_sync = 2'd0;");
   L.push("  reg       a_last = 1'b0;");
   L.push("  reg       b_last = 1'b0;");
+  L.push("  reg [2:0] ready = 3'd0;");
   L.push("  always @(posedge clk) begin");
   L.push("    if (reset) begin");
   L.push("      // Reset: back to the start, as at power-up.");
@@ -274,16 +282,20 @@ function run(params, context) {
   L.push("      b_sync <= 2'd0;");
   L.push("      a_last <= 1'b0;");
   L.push("      b_last <= 1'b0;");
+  L.push("      ready  <= 3'd0;");
   L.push("    end else begin");
   L.push("      a_sync <= {a_sync[0], " + (rev ? "b" : "a") + "};");
   L.push("      b_sync <= {b_sync[0], " + (rev ? "a" : "b") + "};");
   L.push("      a_last <= a_sync[1];");
   L.push("      b_last <= b_sync[1];");
+  L.push("      ready  <= {ready[1:0], 1'b1};");
   L.push("    end");
   L.push("  end");
-  L.push("  // 1 when one of A and B changed: a quarter step. ^ is 1 when two bits differ.");
-  L.push("  wire quarter = (a_sync[1] ^ a_last) ^ (b_sync[1] ^ b_last);");
-  L.push("  // 1 when that step is up: A before is B now. ~^ is 1 when two bits are equal.");
+  L.push("  // 1 when one of A and B changed: a quarter step.");
+  L.push("  // ^ is 1 when two bits differ.");
+  L.push("  wire quarter = ready[2] && ((a_sync[1] ^ a_last) ^ (b_sync[1] ^ b_last));");
+  L.push("  // 1 when that step is up: A before is B now.");
+  L.push("  // ~^ is 1 when two bits are equal.");
   L.push("  wire forward = a_last ~^ b_sync[1];");
   if (per === 1) {
     L.push("  always @(posedge clk) begin");
@@ -297,10 +309,11 @@ function run(params, context) {
     L.push("    end");
   } else {
     L = L.concat(comment("  ", [
-      "Counts quarter steps since the last detent, up and down, from -" + (per - 1) + " to " +
-        (per - 1) + " (signed: it can be below 0). One more up from " + (per - 1) +
-        ", or down from -" + (per - 1) + ", is a detent: it sets step for one cycle and up to " +
-        "its direction, and quarters back to 0."
+      "quarters counts quarter steps since the last detent, up and down.",
+      "It goes from -" + (per - 1) + " to " + (per - 1) + ": it's signed, so it can be below 0.",
+      "One more up from " + (per - 1) + ", or down from -" + (per - 1) + ", is a detent.",
+      "A detent sets step for one cycle and up to its direction.",
+      "It also sets quarters back to 0."
     ]));
     L.push("  reg signed " + range(sw) + "quarters = " + dec(0, sw) + ";");
     L.push("  always @(posedge clk) begin");

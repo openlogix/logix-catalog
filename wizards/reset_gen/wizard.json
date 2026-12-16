@@ -15,7 +15,7 @@
       "label": "Module name",
       "type": "net",
       "default": "reset_gen",
-      "help": "The module's name, and its file's (reset_gen.v)."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as reset_gen_16, or reset_gen_16_in with a reset input."
     },
     {
       "id": "reset_input",

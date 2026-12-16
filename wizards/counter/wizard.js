@@ -246,7 +246,21 @@ function run(params, context) {
   if (!(n >= 2 && n <= 4294967296 && n === Math.floor(n))) {
     return { error: "The counter must count 2 to 4294967296 values." };
   }
-  var dir = params.direction;  // up, down or up_down
+  var dir = params.direction;  // up, down, up_down or bounce
+  var bounce = dir === "bounce";
+  // Up, then down: it turns at the top, n - 1, and at Lowest. With Values
+  // Parameter, LOWEST is a parameter too; the instantiation shows 0.
+  var lo = byParam ? 0 : params.lowest;
+  if (bounce && !byParam) {
+    if (lo !== Math.floor(lo)) {
+      return { error: "Lowest must be a whole number, such as " + Math.round(lo) + "." };
+    }
+    if (!(lo >= 0 && lo <= n - 2)) {
+      return {
+        error: "Lowest must be below the top value, " + (n - 1) + ". Choose a Lowest of 0 to " + (n - 2) + "."
+      };
+    }
+  }
   // The values' names in comments, and the code's constants: numbers, or
   // MODULUS's localparams in the generic module.
   var N = byParam ? "MODULUS" : String(n), LASTV = byParam ? "LAST" : String(n - 1);
@@ -254,13 +268,15 @@ function run(params, context) {
   var full = !byParam && Math.pow(2, w) === n;
   var last = byParam ? "LAST[W-1:0]" : dec(n - 1, w), zero = byParam ? "'0" : dec(0, w);
   var one = byParam ? "1'b1" : dec(1, w);
-  var L = describe(summaryLine(params, dir, LASTV), (byParam ? [
+  var L = describe(summaryLine(params, dir, LASTV, byParam ? "LOWEST" : String(lo)), (byParam ? [
     "MODULUS, 2 or more, must be set where the module is instantiated.",
     "MODULUS has no default."
-  ] : []).concat(usage(params, dir, N, LASTV)));
+  ].concat(bounce ? ["LOWEST, 0 to MODULUS - 2, must be set there too."] : []) : [])
+    .concat(bounce ? bounceUsage(params, byParam ? "LOWEST" : String(lo), LASTV) : usage(params, dir, N, LASTV)));
   var p = [
     ["input", "wire", 1, "clk", "The clock"],
-    ["input", "wire", 1, "reset", "1: back to 0, before counting"]
+    ["input", "wire", 1, "reset", bounce ? "1: back to " + (byParam ? "LOWEST" : lo) + ", counting up" :
+      "1: back to 0, before counting"]
   ];
   if (params.enable) p.push(["input", "wire", 1, "enable", "1: count this cycle"]);
   if (dir === "up_down") p.push(["input", "wire", 1, "down", "1: count down, 0: up"]);
@@ -268,20 +284,25 @@ function run(params, context) {
     p.push(["input", "wire", 1, "load", "1: take load_value, before counting"]);
     p.push(["input", "wire", w, "load_value", "At most " + LASTV]);
   }
-  p.push(["output", "reg", w, "count = " + zero, "The count, 0 to " + LASTV]);
+  p.push(["output", "reg", w, "count = " + zero, "The count, " + (bounce ? (byParam ? "LOWEST" : lo) : 0) +
+    " to " + LASTV]);
   // Counting up with no enable, wrap is a register itself; otherwise registers
   // that follow count make it with the inputs.
   var regWrap = dir === "up" && !params.enable;
   var atLast = regWrap ? "wrap" : "at_last";
   var useLast = dir !== "down", useAbove = dir !== "up";
-  p.push(["output", regWrap ? "reg" : "wire", 1, regWrap ? "wrap = 1'b0" : "wrap",
+  // Up, then down has no wrap: nothing wraps around, and down's changes
+  // mark its turns.
+  if (bounce) p.push(["output", "reg", 1, "down = 1'b0", "1 while counting down"]);
+  else p.push(["output", regWrap ? "reg" : "wire", 1, regWrap ? "wrap = 1'b0" : "wrap",
     dir === "up" ? "1 in the step from " + LASTV + " to 0" :
     dir === "down" ? "1 in the step from 0 to " + LASTV : "1 in a step that wraps around"]);
   if (byParam) {
     // W is in the parameter list, since the ports' widths use it.
     L.push("module " + name + " #(");
     L.push("    parameter integer MODULUS,  // required, 2 to 2147483647");
-    L = L.concat(comment("    ", ["W is the count's width in bits, enough for the values 0 to MODULUS - 1."]));
+    if (bounce) L.push("    parameter integer LOWEST,  // required, 0 to MODULUS - 2");
+    L = L.concat(comment("    ", ["W is the count's width in bits, enough for 0 to MODULUS - 1."]));
     L.push("    localparam W = $clog2(MODULUS)");
     L.push(") (");
   } else {
@@ -289,6 +310,19 @@ function run(params, context) {
   }
   L = L.concat(ports(p));
   L.push(");");
+  // The instantiation's wires have the example's width.
+  var ex = p.map(function (q) { return q[2] === "W" ? [q[0], q[1], bitsFor(n - 1), q[3], q[4]] : q; });
+  var overrides = byParam ? [["MODULUS", n]].concat(bounce ? [["LOWEST", lo]] : []) : null;
+  var results = byParam ? [] : [{ id: "bits", label: "Bits", value: w }];
+  if (bounce) {
+    bounceBody(L, params, byParam, n, w, lo);
+    return {
+      text: verible(L), file: name + (byParam ? ".sv" : ".v"),
+      instantiation: wiring(name, ex, null, null, overrides),
+      results: results,
+      module_name: byParam ? "counter" : "counter_" + n + "_bounce" + (lo ? "_from_" + lo : "")
+    };
+  }
   if (byParam) {
     var consts = [];
     if (dir !== "down" || params.load) consts.push("LAST is the count's last value");
@@ -304,14 +338,17 @@ function run(params, context) {
   // The flags are set in the same steps as count, a cycle early, so wrap comes
   // from registers rather than from comparing count.
   if (regWrap) {
-    L = L.concat(comment("  ", ["wrap is set a cycle early, in the step to " + LASTV +
-      ", so it comes straight from a register."]));
+    L = L.concat(comment("  ", [
+      "wrap is set a cycle early, in the step to " + LASTV + ".",
+      "So it comes straight from a register."
+    ]));
   } else {
     var what = [];
-    if (useLast) what.push("at_last is 1 while count is " + LASTV);
-    if (useAbove) what.push("above_0 is 1 while count isn't 0 (that way round, so it starts at 0)");
-    L = L.concat(comment("  ", [what.join(", and ") + ": " + (what.length > 1 ? "registers" : "a register") +
-      " set a cycle early, in the same steps as count, so wrap needs no comparison of count."]));
+    if (useLast) what.push("at_last is 1 while count is " + LASTV + ".");
+    if (useAbove) what.push("above_0 is 1 while count isn't 0.", "It's that way round so that it starts at 0.");
+    what.push((what.length > 1 ? "They're" : "It's") + " set a cycle early, in the same steps as count.",
+      "So wrap needs no comparison of count.");
+    L = L.concat(comment("  ", what));
   }
   if (useLast && !regWrap) L.push("  reg at_last = 1'b0;");
   if (useAbove) L.push("  reg above_0 = 1'b0;");
@@ -343,18 +380,22 @@ function run(params, context) {
     L.push(ind + "end");
   };
   // What the count does after its last value, as the code shows it.
+  // One sentence per line, and a second for why it wraps by itself.
   var after = function (down) {
-    if (!full) return down ? "after 0 it goes back to " + LASTV : "after " + LASTV + " it goes back to 0";
+    if (!full) return [down ? "after 0 it goes back to " + LASTV + "." : "after " + LASTV + " it goes back to 0."];
     var b = w === 1 ? "1 bit" : w + " bits";
-    return down ? "after 0 it wraps to " + (n - 1) + " by itself (0 - 1 gives " + (n - 1) + " in " + b + ")" :
-      "after " + (n - 1) + " it wraps to 0 by itself (" + n + " doesn't fit in " + b + ")";
+    return down ? ["after 0 it wraps to " + (n - 1) + " by itself.", "0 - 1 gives " + (n - 1) + " in " + b + "."] :
+      ["after " + (n - 1) + " it wraps to 0 by itself.", n + " doesn't fit in " + b + "."];
   };
-  var steps = dir === "up_down" ? "Counting up, " + after(false) + "; counting down, " + after(true) + "." :
-    after(dir === "down").replace(/^a/, "A") + ".";
-  var first = params.load ? " reset comes first, then load, then counting." :
-    " reset comes before counting.";
-  L = L.concat(comment("  ", ["count takes a step each cycle" + (params.enable ? " while enable is 1" : "") +
-    "." + first + " " + steps]));
+  var cap = function (lines, lead) {
+    return [lead ? lead + lines[0] : lines[0].replace(/^a/, "A")].concat(lines.slice(1));
+  };
+  var steps = dir === "up_down" ? cap(after(false), "Counting up, ").concat(cap(after(true), "Counting down, ")) :
+    cap(after(dir === "down"));
+  L = L.concat(comment("  ", [
+    "count takes a step each cycle" + (params.enable ? " while enable is 1" : "") + ".",
+    params.load ? "reset comes first, then load, then counting." : "reset comes before counting."
+  ].concat(steps)));
   L.push("  always @(posedge clk) begin");
   // Reset: back to 0, as at power-up.
   emit("    ", "if (reset)", step(zero, "1'b0", "1'b0"));
@@ -375,18 +416,17 @@ function run(params, context) {
   }
   L.push("  end");
   L.push("endmodule");
-  // The instantiation's wires have the example's width.
-  var ex = p.map(function (q) { return q[2] === "W" ? [q[0], q[1], bitsFor(n - 1), q[3], q[4]] : q; });
   return {
     text: verible(L), file: name + (byParam ? ".sv" : ".v"),
-    instantiation: wiring(name, ex, null, null, byParam ? [["MODULUS", n]] : null),
-    results: byParam ? [] : [{ id: "bits", label: "Bits", value: w }],
+    instantiation: wiring(name, ex, null, null, overrides),
+    results: results,
     module_name: byParam ? "counter" : "counter_" + n + "_" + dir
   };
 }
 
 // What the counter does: its first line (docs/wizards.md, usage comments).
-function summaryLine(params, dir, LASTV) {
+function summaryLine(params, dir, LASTV, low) {
+  if (dir === "bounce") return "Counter: counts up to " + LASTV + ", down to " + low + ", and up again.";
   if (dir === "up") return "Counter: counts up from 0 to " + LASTV + ", then wraps around to 0.";
   if (dir === "down") return "Counter: counts down to 0, then wraps around to " + LASTV + ".";
   return "Counter: counts 0 to " + LASTV + ", up or down, and wraps around.";
@@ -409,6 +449,82 @@ function usage(params, dir, N, LASTV) {
   u.push("Wire wrap to another counter's enable to count " + N + " times slower.");
   if (dir !== "down") u.push("count starts at 0.");
   u.push("While reset is 1, count goes back to 0 and stays there.");
+  var others = params.enable && params.load ? "enable and load are" :
+    params.enable ? "enable is" : params.load ? "load is" : "";
+  if (others) u.push("This holds whatever " + others + ".");
+  return u;
+}
+
+// The body of Up, then down: count and down, the direction, in one block.
+function bounceBody(L, params, byParam, n, w, lo) {
+  var top = byParam ? "LAST" : String(n - 1), low = byParam ? "LOWEST" : String(lo);
+  var c = function (v, param) { return byParam ? param + "[W-1:0]" : dec(v, w); };
+  var one = byParam ? "1'b1" : dec(1, w);
+  if (byParam) {
+    L.push.apply(L, comment("  ", [
+      "LAST is the count's top value, BEFORE_LAST the one before it.",
+      "AFTER_LOWEST is the one after LOWEST."
+    ]));
+    L.push("  localparam integer LAST = MODULUS - 1;");
+    L.push("  localparam integer BEFORE_LAST = MODULUS - 2;");
+    L.push("  localparam integer AFTER_LOWEST = LOWEST + 1;");
+  }
+  L.push.apply(L, comment("  ", [
+    "count takes a step each cycle" + (params.enable ? " while enable is 1" : "") + ".",
+    params.load ? "reset comes first, then load, then counting." : "reset comes before counting.",
+    "On the way up, down is set to 1 in the step to " + top + ".",
+    "On the way down, down is set to 0 in the step to " + low + "."
+  ].concat(params.load ? ["After a load it counts up, or down from " + top + "."] : [])));
+  L.push("  always @(posedge clk) begin");
+  L.push("    if (reset) begin");
+  L.push("      count <= " + c(lo, "LOWEST") + ";");
+  L.push("      down  <= 1'b0;");
+  if (params.load) {
+    L.push("    end else if (load) begin");
+    L.push("      count <= load_value;");
+    L.push("      down  <= load_value == " + c(n - 1, "LAST") + ";");
+  }
+  var downSt = ["count <= count - " + one + ";",
+    "if (count == " + c(lo + 1, "AFTER_LOWEST") + ") down <= 1'b0;"];
+  var upSt = ["count <= count + " + one + ";",
+    "if (count == " + c(n - 2, "BEFORE_LAST") + ") down <= 1'b1;"];
+  var put = function (ind, st) { st.forEach(function (x) { L.push(ind + x); }); };
+  if (params.enable) {
+    L.push("    end else if (enable) begin");
+    L.push("      if (down) begin");
+    put("        ", downSt);
+    L.push("      end else begin");
+    put("        ", upSt);
+    L.push("      end");
+    L.push("    end");
+  } else {
+    L.push("    end else if (down) begin");
+    put("      ", downSt);
+    L.push("    end else begin");
+    put("      ", upSt);
+    L.push("    end");
+  }
+  L.push("  end");
+  L.push("endmodule");
+}
+
+// The first line of Up, then down, and its points: how it steps, how to
+// use it, then what power-up and reset do.
+function bounceUsage(params, low, top) {
+  var u = [];
+  u.push(low === "0" ? "count starts at 0." : "count starts at 0, so it climbs from 0 the first time.");
+  u.push(params.enable ? "It takes one step in each clk cycle where enable is 1." :
+    "It takes one step in each clk cycle.");
+  if (params.enable) u.push("Drive enable from a tick to count slowly.");
+  u.push("down is 1 while it counts down, from " + top + " back to " + low + ".");
+  u.push("Each change of down is a turn.");
+  if (params.load) {
+    u.push("load sets count to load_value, at most " + top + ", instead of counting.");
+    u.push("It counts on up from there, or down if load_value is " + top + ".");
+    if (params.enable) u.push("It does so whatever enable is.");
+  }
+  u.push("While reset is 1, count goes to " + low + " and stays there.");
+  u.push("Then it counts up from " + low + ".");
   var others = params.enable && params.load ? "enable and load are" :
     params.enable ? "enable is" : params.load ? "load is" : "";
   if (others) u.push("This holds whatever " + others + ".");

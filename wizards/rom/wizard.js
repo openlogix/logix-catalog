@@ -284,18 +284,22 @@ function memoryChecks(params, file) {
   return null;
 }
 
-// The declaration of `mem`, the memory's words, with its comment.
+// The declaration of `mem`, the memory's words, with its comment: one
+// sentence a line (docs/wizards.md).
 function memoryDecl(width, depth) {
   if (typeof width !== "number") {
-    return comment("  ", [
-      "The words: mem is an array of DEPTH words of WIDTH bits, mem[0] to mem[DEPTH - 1], " +
-        "which the FPGA keeps in its block RAM."
-    ]).concat(["  reg [WIDTH-1:0] mem[0:DEPTH-1];"]);
+    return [
+      "  // mem holds the words: DEPTH of WIDTH bits, mem[0] to mem[DEPTH - 1].",
+      "  // The FPGA keeps them in its block RAM.",
+      "  reg [WIDTH-1:0] mem[0:DEPTH-1];"
+    ];
   }
-  return comment("  ", [
-    "The words: mem is an array of " + depth + " words of " + width + (width > 1 ? " bits" : " bit") +
-      ", mem[0] to mem[" + (depth - 1) + "], which the FPGA keeps in its block RAM."
-  ]).concat(["  reg " + range(width) + "mem[0:" + (depth - 1) + "];"]);
+  return [
+    "  // mem holds the words: " + depth + " of " + width + (width > 1 ? " bits" : " bit") +
+      ", mem[0] to mem[" + (depth - 1) + "].",
+    "  // The FPGA keeps them in its block RAM.",
+    "  reg " + range(width) + "mem[0:" + (depth - 1) + "];"
+  ];
 }
 
 // The lines that fill `mem` at the start: the file, or zeros. In a
@@ -308,18 +312,20 @@ function memoryInit(params, file, aw) {
     (sized ? dec(0, params.width) : "'0") + ";";
   if (file) {
     var binary = params.file_format === "binary";
+    // A long file name may wrap its line; the other lines fit.
     return comment("  ", [
-      "mem's words at the start, one per line in " + (binary ? "binary" : "hexadecimal") +
-        ", from the project's file " + file + ". $readmem" + (binary ? "b" : "h") +
-        " reads it into mem: in a build, its words go into the FPGA's block RAM."
+      "mem's words at the start are in the project's file " + file + ".",
+      "$readmem" + (binary ? "b" : "h") + " reads them into mem, one word per line in " +
+        (binary ? "binary" : "hexadecimal") + ".",
+      "In a build, they go into the FPGA's block RAM."
     ]).concat([
       "`ifndef SYNTHESIZE",
       "  integer i;",
       "`endif",
       "  initial begin",
       "`ifndef SYNTHESIZE",
-      "    // In a simulation, the words the file doesn't give start at 0, as they",
-      "    // do on the FPGA, instead of unknown (x).",
+      "    // In a simulation, words the file leaves out start at 0, not unknown (x).",
+      "    // They start at 0 on the FPGA too.",
       "    " + zeros,
       "`endif",
       "    $readmem" + (binary ? "b" : "h") + "(\"" + file + "\", mem);",
@@ -328,8 +334,8 @@ function memoryInit(params, file, aw) {
   }
   return [
     "`ifndef SYNTHESIZE",
-    "  // In a simulation, every word starts at 0, as it does on the FPGA. A",
-    "  // build leaves this loop out: the block RAM starts at 0 by itself.",
+    "  // In a simulation, every word starts at 0, as it does on the FPGA.",
+    "  // A build leaves this loop out: the block RAM starts at 0 by itself.",
     "  integer i;",
     "  initial " + zeros,
     "`endif"
@@ -351,6 +357,27 @@ function memorySize(params) {
   }
   return { byParam: false, w: params.width, depth: params.depth, aw: bitsFor(params.depth - 1),
     zero: dec(0, params.width) };
+}
+
+// The usage points every memory shares: its words at the start, the
+// addresses it has. `addr` names its address input(s); `writable` says
+// whether its words can change after the start.
+function memoryPoints(s, file, binary, addr, writable) {
+  var pts = [];
+  if (file) {
+    pts.push("Its words" + (writable ? " at the start" : "") + " come from " + file + ".");
+    pts.push("The file has a word per line in " + (binary ? "binary" : "hexadecimal") +
+      ", mem[0] first.");
+    pts.push("Words the file leaves out start at 0.");
+  } else {
+    pts.push("Every word starts at 0.");
+  }
+  if (s.byParam) {
+    pts.push("Keep " + addr + " below DEPTH, unless DEPTH is a power of two.");
+  } else if ((s.depth & (s.depth - 1)) !== 0) {
+    pts.push("Keep " + addr + " below " + s.depth + ": the others aren't words.");
+  }
+  return pts;
 }
 
 // The module's first lines: its description (`first` and `points`, with
@@ -423,10 +450,13 @@ function run(params, context) {
   if (bad) return { error: bad };
   var s = memorySize(params);
   var w = s.w, depth = s.depth, aw = s.aw;
-  var L = memoryStart(name, s, "ROM: " + depth + " words of " + w + " bits.", [
-    "Its words come from " + file + ".",
-    "A read gives its word on the next clock cycle, as block RAM does."
-  ]);
+  // How to read, then what it holds and the limits, in short lines
+  // (docs/wizards.md).
+  var points = ["data shows addr's word after the next rising edge of clk."];
+  points = points.concat(memoryPoints(s, file, params.file_format === "binary", "addr", false));
+  points.push("It has no reset input, and its words never change.");
+  var L = memoryStart(name, s, "ROM: " + depth + " words of " + w + (w === 1 ? " bit." : " bits."),
+    points);
   var p = [
     ["input", "wire", 1, "clk", "Acts on its rising edges"],
     ["input", "wire", aw, "addr", "The word read"],
@@ -440,6 +470,9 @@ function run(params, context) {
   L.push("  always @(posedge clk) data <= mem[addr];");
   L.push("endmodule");
   var code = memoryCode(name, s, L, p);
+  // A name that says its size, such as rom_8x256 (width x depth); one
+  // module of each size by parameters is just rom.
+  code.module_name = s.byParam ? "rom" : "rom_" + w + "x" + depth;
   // With size by parameters, the size isn't known here.
   var r = s.byParam ? { results: [], warnings: [] } : memoryResults(context, params, w * depth);
   code.results = r.results;

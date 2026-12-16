@@ -245,6 +245,14 @@ function run(params, context) {
   if (bad) return { error: bad };
   var bits = params.bits;
   var n = params.channels;
+  // Dimming: count gets k bits more than duty, so a period has 2^k times
+  // the steps, and the largest duty is on for 1/2^k of what it was.
+  // Dimming's choices: how many times dimmer the brightest is.
+  var dim = {none: 1, half: 2, quarter: 4, eighth: 8, sixteenth: 16}[
+    params.dimming || "none"
+  ];
+  var k = Math.round(Math.log(dim) / Math.LN2);
+  var cw = bits + k;
   // With Frequency Parameter, DIVIDE sets the clock cycles per step where
   // the module is instantiated (a generic module). The Clock and Frequency
   // fields are hidden then, so the instantiation's example DIVIDE is for
@@ -265,16 +273,32 @@ function run(params, context) {
         " kHz. Lower the frequency or the resolution."
     };
   }
+  // With dimming, the period's longer count takes its steps from the
+  // step's clock cycles first: the frequency drops only at 1 cycle a step.
+  var dimmedSlow = false;
+  if (k > 0) {
+    divide = Math.round(clockHz / (wanted * steps * dim));
+    if (divide < 1) { divide = 1; dimmedSlow = true; }
+  }
+  // The period's steps, and the duty's: the same without dimming.
+  var dsteps = steps;
+  steps = steps * dim;
   var actual = clockHz / divide / steps;
+  var brightest = (dsteps - 1) / steps * 100;
   var error = Math.abs(actual - wanted) / wanted * 100;
   var warnings = [];
   if (byParam) divide = Math.max(divide, 1);
-  if (error > 5 && !byParam) {
+  if (error > 5 && !byParam && !dimmedSlow) {
     warnings.push("The frequency is " + fmt(actual / 1000, 4) + " kHz, " + fmt(error, 2) +
       "% from the " + fmt(params.frequency_khz, 6) + " kHz asked for. The clock can't divide closer.");
   }
   var dw = bitsFor(divide - 1);
   var one = n === 1;
+  // Active low: the register, on, is 1 for the duty, and out is its inverse,
+  // so out is 1 (off) at power-up and on reset.
+  var low = params.active === "low";
+  var reg = low ? "on" : "out";
+  var onIs = low ? "0" : "1", offIs = low ? "1" : "0";
   // What it makes, its steps, how duty acts, then what reset and
   // power-up do, in short lines (docs/wizards.md).
   var L = describe("PWM: " + (one ? "a channel" : n + " channels") +
@@ -287,23 +311,29 @@ function run(params, context) {
     divide > 1 ? "Each step is " + divide + " cycles of the " + fmt(params.clock_mhz, 6) + " MHz clock." :
       "Each step is one cycle of the " + fmt(params.clock_mhz, 6) + " MHz clock."
   ]).concat([
-    "A period is " + steps + " steps; " + (one ? "pwm is 1 for duty of them." :
-      "each channel is 1 for its duty of them."),
-    "A duty of 0 is always off; " + (steps - 1) + " is on for " + (steps - 1) +
-      (steps === 2 ? " step" : " steps") + " of " + steps + ".",
+    "A period is " + steps + " steps; " + (one ? "out is " + onIs + " for duty of them." :
+      "out[i] is " + onIs + " for duty<i> of them."),
+    "A duty of 0 is always off; " + (dsteps - 1) + " is on for " + (dsteps - 1) +
+      (dsteps === 2 ? " step" : " steps") + " of " + steps + "."
+  ]).concat(k > 0 ? [
+    "Its brightest is 1/" + dim + " of full: a duty of " + (dsteps - 1) + " is on " +
+      fmt(brightest, 1) + "% of the time."
+  ] : []).concat([
     (one ? "duty" : "A duty") + " can change at any time, and acts from the next cycle of clk.",
     "Its period may then have a pulse of neither the old length nor the new."
-  ]).concat(one ? [] : [
+  ]).concat(low ? [
+    "out is active low, for an LED lit by a 0: on is 0, off is 1."
+  ] : []).concat(one ? [] : [
     "The channels share one count, so their pulses all start together."
   ]).concat([
-    "While reset is 1, pwm is 0.",
+    "While reset is 1, out is " + offIs + (low ? ", off." : "."),
     "A period starts when reset goes back to 0, as at power-up."
   ]));
   if (byParam) {
     // W is in the parameter list, since it comes from DIVIDE.
     L.push("module " + name + " #(");
     L.push("    parameter integer DIVIDE,  // required, 1 to 2147483647");
-    L = L.concat(comment("    ", ["W is divide's width in bits, enough for 0 to DIVIDE - 1, and 1 at least."]));
+    L = L.concat(comment("    ", ["W is divide's width in bits: 0 to DIVIDE - 1, and 1 at least."]));
     L.push("    localparam W = DIVIDE > 1 ? $clog2(DIVIDE) : 1");
     L.push(") (");
   } else {
@@ -311,24 +341,25 @@ function run(params, context) {
   }
   var p = [
     ["input", "wire", 1, "clk", byParam ? "The clock" : fmt(params.clock_mhz, 6) + " MHz"],
-    ["input", "wire", 1, "reset", "1: stop, back to its start, pwm at 0"]
+    ["input", "wire", 1, "reset", "1: stop, back to its start, out at " + offIs]
   ];
   if (one) {
-    p.push(["input", "wire", bits, "duty", "0 to " + (steps - 1)]);
+    p.push(["input", "wire", bits, "duty", "0 to " + (dsteps - 1)]);
   } else {
     for (var i = 0; i < n; i++) {
-      p.push(["input", "wire", bits, "duty" + i, "Channel " + i + "'s duty, 0 to " + (steps - 1)]);
+      p.push(["input", "wire", bits, "duty" + i, "Channel " + i + "'s duty, 0 to " + (dsteps - 1)]);
     }
   }
-  p.push(["output", "reg", n, "pwm = " + dec(0, n),
-    one ? "1 for duty steps of each period" : "Channel i on pwm[i]"]);
+  p.push(low ? ["output", "wire", n, "out", one ? "0 for duty steps of each period" : "Channel i on out[i]"] :
+    ["output", "reg", n, "out = " + dec(0, n), one ? "1 for duty steps of each period" : "Channel i on out[i]"]);
   L = L.concat(ports(p));
   L.push(");");
   if (byParam) {
     L = L.concat(comment("  ", [
-      "divide counts the clock cycles of a step, 0 to LAST, DIVIDE - 1, then starts again, as on reset; " +
-        "step is 1 in a step's last cycle, and always with DIVIDE 1. [W-1:0] takes LAST's low W bits, " +
-        "divide's width."
+      "divide counts the clock cycles of a step, 0 to LAST, DIVIDE - 1.",
+      "Then it starts again, as on reset.",
+      "step is 1 in a step's last cycle, and always with DIVIDE 1.",
+      "[W-1:0] takes LAST's low W bits, divide's width."
     ]));
     L.push("  localparam integer LAST = DIVIDE - 1;");
     L.push("  reg [W-1:0] divide = '0;");
@@ -336,8 +367,9 @@ function run(params, context) {
     L.push("  always @(posedge clk) divide <= reset || step ? '0 : divide + 1'b1;");
   } else if (divide > 1) {
     L = L.concat(comment("  ", [
-      "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ", then starts again, as on " +
-        "reset; step is 1 in a step's last cycle."
+      "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ".",
+      "Then it starts again, as on reset.",
+      "step is 1 in a step's last cycle."
     ]));
     // Verible lines a 1-bit reg up with the wire under it: "reg  divide".
     L.push("  reg " + (dw === 1 ? " " : range(dw)) + "divide = " + dec(0, dw) + ";");
@@ -345,49 +377,68 @@ function run(params, context) {
     L.push("  always @(posedge clk) divide <= reset || step ? " + dec(0, dw) + " : divide + " + dec(1, dw) + ";");
   }
   L = L.concat(comment("  ", [
-    "count is the step in the period, 0 to " + (steps - 1) + ": it takes a step " +
-      (byParam || divide > 1 ? "when step is 1" : "each cycle") + ", and goes from " + (steps - 1) +
-      " back to 0 by itself, since " + steps + " doesn't fit in " + (bits === 1 ? "1 bit" : bits + " bits") +
-      ". Reset brings it back to 0."
-  ]));
-  L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
+    "count is the step in the period, 0 to " + (steps - 1) + ".",
+    "It takes a step " + (byParam || divide > 1 ? "when step is 1" : "each cycle") + ".",
+    "From " + (steps - 1) + " it goes back to 0 by itself.",
+    steps + " doesn't fit in " + (cw === 1 ? "1 bit" : cw + " bits") + "."
+  ].concat(k > 0 ? [
+    "It has " + (k === 1 ? "1 bit" : k + " bits") + " more than duty, for dimming."
+  ] : [], ["Reset brings it back to 0."])));
+  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
   L.push("  always @(posedge clk) begin");
-  L.push("    if (reset) count <= " + dec(0, bits) + ";");
-  L.push(byParam || divide > 1 ? "    else if (step) count <= count + " + dec(1, bits) + ";" :
-    "    else count <= count + " + dec(1, bits) + ";");
+  L.push("    if (reset) count <= " + dec(0, cw) + ";");
+  L.push(byParam || divide > 1 ? "    else if (step) count <= count + " + dec(1, cw) + ";" :
+    "    else count <= count + " + dec(1, cw) + ";");
   L.push("  end");
+  if (low) {
+    L = L.concat(comment("  ", [
+      "out is the inverse of on, a register: out is 0 while on is 1.",
+      "on starts at 0, so out starts at 1, off."
+    ]));
+    L.push("  reg " + range(n) + "on = " + dec(0, n) + ";");
+    L.push("  assign out = ~on;");
+  }
+  // duty, widened with k 0s to count's width.
+  var wide = function (d) { return k > 0 ? "{" + dec(0, k) + ", " + d + "}" : d; };
+  var widened = k > 0 ? ["duty gets " + (k === 1 ? "a 0" : k + " 0s") + " in front, to count's width."] : [];
   if (one) {
     L = L.concat(comment("  ", [
-      "pwm is 1 for the steps before duty: duty steps of each period. !reset keeps it at 0 on reset."
-    ]));
-    L.push("  always @(posedge clk) pwm <= !reset && count < duty;");
+      reg + " is 1 for the steps before duty: duty steps of each period."
+    ].concat(widened, ["!reset keeps it at 0 on reset."])));
+    L.push("  always @(posedge clk) " + reg + " <= !reset && count < " + wide("duty") + ";");
   } else {
     L = L.concat(comment("  ", [
-      "Channel i's pwm[i] is 1 for the steps before its duty, duty" + "<i>: that many steps of each " +
-        "period. The channels share count, so their periods start together. !reset keeps them at 0 on reset."
-    ]));
+      "Channel i's " + reg + "[i] is 1 for the steps before its duty, duty<i>.",
+      "That's duty<i> steps of each period.",
+      "The channels share count, so their periods start together."
+    ].concat(widened.length ? ["Each duty gets " + (k === 1 ? "a 0" : k + " 0s") + " in front, to count's width."] : [],
+      ["!reset keeps them at 0 on reset."])));
     L.push("  always @(posedge clk) begin");
-    for (var c = 0; c < n; c++) L.push("    pwm[" + c + "] <= !reset && count < duty" + c + ";");
+    for (var c = 0; c < n; c++) L.push("    " + reg + "[" + c + "] <= !reset && count < " + wide("duty" + c) + ";");
     L.push("  end");
   }
   L.push("endmodule");
+  var brightestResult = { id: "brightest", label: "Brightest", value: Math.round(brightest * 10) / 10, unit: "%" };
   if (byParam) {
     return {
       text: verible(L), file: name + ".sv",
       instantiation: wiring(name, p, null, null, [["DIVIDE", divide]]),
-      results: [], module_name: "pwm"
+      results: k > 0 ? [brightestResult] : [], module_name: "pwm" + (low ? "_low" : "")
     };
   }
   return {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
     module_name: "pwm_" + (one ? "" : n + "ch_") + bits + "bit_" +
-      (fmt(params.frequency_khz, 3) + "khz").replace(".", "_"),
+      (fmt(params.frequency_khz, 3) + "khz").replace(".", "_") + (low ? "_low" : ""),
     results: [
-      { id: "frequency", label: "Frequency", value: Math.round(actual / 1000 * 1000) / 1000, unit: "kHz", emphasize: error > 5 },
+      // In Hz below 100 Hz, so a low frequency keeps its digits.
+      actual < 100 ?
+        { id: "frequency", label: "Frequency", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 5 } :
+        { id: "frequency", label: "Frequency", value: Math.round(actual / 1000 * 1000) / 1000, unit: "kHz", emphasize: error > 5 },
       { id: "error", label: "Error", value: Math.round(error * 100) / 100, unit: "%", emphasize: error > 5 },
-      { id: "divide", label: "Clock cycles per step", value: divide }
-    ],
+      { id: "divide", label: "Step", value: divide, unit: divide === 1 ? "clock cycle" : "clock cycles" }
+    ].concat(k > 0 ? [brightestResult] : []),
     warnings: warnings
   };
 }

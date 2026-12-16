@@ -262,7 +262,7 @@ function run(params, context) {
     " bits.", [
     "P comes 2 clock cycles after A and B.",
     "A new multiply can start every cycle.",
-    "While reset is 1, its registers, p included, are 0, as at power-up."
+    "While reset is 1, and for one cycle after, p is 0, as at power-up."
   ].concat(cell ? (mac ? [
     "On this FPGA the build doesn't put a multiply in a DSP block by itself.",
     "So the code places one."
@@ -295,13 +295,14 @@ function run(params, context) {
     G.push("  reg" + s + " " + rg(wa) + "ra = " + zero(wa) + ";");
     G.push("  reg" + s + " " + rg(wb) + "rb = " + zero(wb) + ";");
     G.push("  reg" + s + " " + rg(wp) + "rp = " + zero(wp) + ";");
+    // One short sentence per line (docs/wizards.md).
     G = G.concat(comment("  ", [
-      "ra and rb hold a and b, and rp their product, all 0 at the start and while reset is 1. At each " +
-        "rising edge of clk, ra and rb take a and b, and rp takes ra * rb, so p comes 2 cycles " +
-        "after a and b." +
-        (signed ? " signed makes * multiply them as signed numbers (two's complement)." : "") +
-        (cell && !mac ? " The DSP blocks hold these registers." : "")
-    ]));
+      "ra and rb hold a and b, and rp their product.",
+      "They're 0 at the start and while reset is 1.",
+      "At each rising edge of clk, ra and rb take a and b, and rp takes ra * rb.",
+      "So p comes 2 cycles after a and b."
+    ].concat(signed ? ["signed makes * multiply them as signed numbers (two's complement)."] : [])
+      .concat(cell && !mac ? ["The DSP blocks hold these registers."] : [])));
     G.push("  always @(posedge clk) begin");
     G.push("    if (reset) begin");
     G = G.concat(alignAssignments(["      ra <= " + zero(wa) + ";", "      rb <= " + zero(wb) + ";",
@@ -320,30 +321,43 @@ function run(params, context) {
         "{" + dec(0, 16 - w) + ", " + n + "}";
     };
     L = L.concat(comment("  ", [
-      "A build defines SYNTHESIZE and uses the DSP block. A simulation takes the plain code " +
-        "after `else."
+      "A build defines SYNTHESIZE and uses the DSP block.",
+      "A simulation takes the plain code after `else."
     ]));
     L.push("`ifdef SYNTHESIZE");
     L.push("  wire [31:0] o;");
     if (wp < 32) L.push("  assign p = o[" + (wp - 1) + ":0];");
     else L.push("  assign p = o;");
     var sg = signed ? "1'b1" : "1'b0";
+    // The product goes through the block's adders, adding 0, to its output
+    // registers, which load 0 at a clock edge: a reset in step with clk
+    // (docs/wizards.md). The block's own resets act at once.
     var prm = [
-      ["A_REG", "1'b1"], ["B_REG", "1'b1"], ["PIPELINE_16x16_MULT_REG2", "1'b1"],
-      ["TOPOUTPUT_SELECT", "2'b11"], ["BOTOUTPUT_SELECT", "2'b11"]
+      ["A_REG", "1'b1"], ["B_REG", "1'b1"],
+      ["TOPOUTPUT_SELECT", "2'b01"], ["TOPADDSUB_LOWERINPUT", "2'b10"], ["TOPADDSUB_UPPERINPUT", "1'b1"],
+      ["BOTOUTPUT_SELECT", "2'b01"], ["BOTADDSUB_LOWERINPUT", "2'b10"], ["BOTADDSUB_UPPERINPUT", "1'b1"]
     ];
     // A_SIGNED and B_SIGNED are 0 unless set.
     if (signed) prm.push(["A_SIGNED", sg], ["B_SIGNED", sg]);
     var pw = 0;
     prm.forEach(function (x) { pw = Math.max(pw, x[0].length); });
     L = L.concat(comment("  ", [
-      "The block keeps A and B in registers and their product in another, whose top and " +
-        "bottom halves make its 32-bit result, o" + (wp < 32 ? ", of which p is the low " + wp +
-        " bits." : ".") + " reset clears them through IRSTTOP and IRSTBOT, which act as " +
-        "soon as reset is 1, not at the next rising edge of clk." + (wa < 16 || wb < 16 ? " a and b are widened to the block's 16 bits, " +
-        (signed ? "with copies of their sign bit in front ({n{x}} repeats x n times)." :
-          "with 0s in front.") : "")
+      "reset_d is reset one cycle late.",
+      "While reset or reset_d is 1, clear is 1."
     ]));
+    L.push("  reg  reset_d = 1'b0;");
+    L.push("  wire clear = reset || reset_d;");
+    L.push("  always @(posedge clk) reset_d <= reset;");
+    L = L.concat(comment("  ", [
+      "The block keeps a and b in registers, and their product in another.",
+      "That one's 32 bits are o" + (wp < 32 ? ", and p is its low " + wp + " bits." : ", and p."),
+      "While clear is 1, it takes 0 at each rising edge of clk.",
+      "So p is 0 for the cycle after reset too, as in the plain code.",
+      "The a and b registers needn't be cleared then."
+    ].concat(wa < 16 || wb < 16 ? [
+      "a and b are widened to the block's 16 bits.",
+      signed ? "Copies of their sign bit go in front ({n{x}} repeats x n times)." : "0s go in front."
+    ] : [])));
     L.push("  SB_MAC16 #(");
     prm.forEach(function (x, i) {
       L.push("      ." + pad(x[0], pw) + "(" + x[1] + ")" + (i < prm.length - 1 ? "," : ""));
@@ -352,8 +366,8 @@ function run(params, context) {
     var con = [
       ["CLK", "clk"], ["CE", "1'b1"], ["A", ext("a", wa)], ["B", ext("b", wb)], ["C", "16'd0"],
       ["D", "16'd0"], ["AHOLD", "1'b0"], ["BHOLD", "1'b0"], ["CHOLD", "1'b0"], ["DHOLD", "1'b0"],
-      ["IRSTTOP", "reset"], ["IRSTBOT", "reset"], ["ORSTTOP", "1'b0"], ["ORSTBOT", "1'b0"],
-      ["OLOADTOP", "1'b0"], ["OLOADBOT", "1'b0"], ["ADDSUBTOP", "1'b0"], ["ADDSUBBOT", "1'b0"],
+      ["IRSTTOP", "1'b0"], ["IRSTBOT", "1'b0"], ["ORSTTOP", "1'b0"], ["ORSTBOT", "1'b0"],
+      ["OLOADTOP", "clear"], ["OLOADBOT", "clear"], ["ADDSUBTOP", "1'b0"], ["ADDSUBBOT", "1'b0"],
       ["OHOLDTOP", "1'b0"], ["OHOLDBOT", "1'b0"], ["CI", "1'b0"], ["ACCUMCI", "1'b0"],
       ["SIGNEXTIN", "1'b0"], ["O", "o"], ["CO", ""], ["ACCUMCO", ""], ["SIGNEXTOUT", ""]
     ];
@@ -374,6 +388,8 @@ function run(params, context) {
   var out = {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
+    // The name suggested says its sizes: multiplier_16x16_signed.
+    module_name: "multiplier_" + wa + "x" + wb + (signed ? "_signed" : ""),
     results: [
       { id: "product_bits", label: "Product", value: wp, unit: "bits" },
       { id: "latency", label: "Latency", value: 2, unit: "cycles" },

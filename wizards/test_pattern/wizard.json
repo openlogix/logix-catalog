@@ -14,8 +14,8 @@
       "id": "module_name",
       "label": "Module name",
       "type": "net",
-      "default": "test_pattern",
-      "help": "The module's name, and its file's (test_pattern.v)."
+      "default": "test_lfsr_8bit",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as test_lfsr_8bit or test_count_16bit_check."
     },
     {
       "id": "bits",

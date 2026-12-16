@@ -238,8 +238,18 @@ function run(params, context) {
   var beat = params.style === "beat";
   // A period is 16 slices: blink lights the first 8, beat slices 0 and 2.
   var divide = Math.round(clockHz / (params.rate_hz * 16));
-  if (divide < 1) return { error: "The rate is too high for the clock." };
-  if (divide > 4294967296) return { error: "The rate is too low for the clock." };
+  if (divide < 1) {
+    return {
+      error: "The rate is too high for a " + fmt(params.clock_mhz, 6) + " MHz clock. The most it can make is " +
+        fmt(clockHz / 16, 3) + " Hz. Lower the rate."
+    };
+  }
+  if (divide > 4294967296) {
+    return {
+      error: "The rate is too low for a " + fmt(params.clock_mhz, 6) + " MHz clock. The least it can make is " +
+        fmt(clockHz / 16 / 4294967296, 3) + " Hz. Raise the rate."
+    };
+  }
   var actual = clockHz / (divide * 16);
   var error = Math.abs(actual - params.rate_hz) / params.rate_hz * 100;
   var low = params.active === "low";
@@ -250,6 +260,7 @@ function run(params, context) {
     (rate === "1" ? "once" : rate + " times") + " a second on a " + fmt(params.clock_mhz, 6) + " MHz clock.", [
     beat ? "Each beat is two short flashes, like a heartbeat." : "Each blink lights the LED half the time.",
     "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs.",
+    "led follows the count one clk cycle late, so it comes from a register.",
     "While reset is 1, it stops with the LED lit, as at its start.",
     "It starts again when reset goes back to 0."
   ]);
@@ -263,9 +274,10 @@ function run(params, context) {
   L.push(");");
   if (divide > 1) {
     L = L.concat(comment("  ", [
-      "Each " + (beat ? "beat" : "blink") + " is 16 slices of " + divide + " cycles. count counts the cycles " +
-        "of a slice, 0 to " + (divide - 1) + ", then starts again; slice counts the slices, 0 to 15, and " +
-        "goes from 15 back to 0 by itself, since 16 doesn't fit in 4 bits."
+      "Each " + (beat ? "beat" : "blink") + " is 16 slices of " + divide + " cycles.",
+      "count counts the cycles of a slice, 0 to " + (divide - 1) + ", then starts again.",
+      "slice counts the slices, 0 to 15.",
+      "From 15 it goes back to 0 by itself: 16 doesn't fit in 4 bits."
     ]));
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  reg [3:0] slice = 4'd0;");
@@ -283,8 +295,9 @@ function run(params, context) {
     L.push("  end");
   } else {
     L = L.concat(comment("  ", [
-      "Each " + (beat ? "beat" : "blink") + " is 16 cycles. slice counts them, 0 to 15, and goes from 15 " +
-        "back to 0 by itself, since 16 doesn't fit in 4 bits."
+      "Each " + (beat ? "beat" : "blink") + " is 16 cycles.",
+      "slice counts them, 0 to 15.",
+      "From 15 it goes back to 0 by itself: 16 doesn't fit in 4 bits."
     ]));
     L.push("  reg [3:0] slice = 4'd0;");
     L.push("  always @(posedge clk) begin");
@@ -292,14 +305,20 @@ function run(params, context) {
     L.push("    else slice <= slice + 4'd1;");
     L.push("  end");
   }
-  L.push(beat ? "  // The LED is lit in slices 0 and 2, two short flashes." :
-    "  // The LED is lit in slices 0 to 7, while bit 3 of slice is 0.");
-  L.push("  wire lit = " + (beat ? "slice == 4'd0 || slice == 4'd2" : "!slice[3]") + ";");
-  L.push("  assign led = " + (low ? "!lit" : "lit") + ";");
+  L = L.concat(comment("  ", [
+    "dark is 1 while the LED is off, so that it starts at 0, lit.",
+    beat ? "The LED is lit in slices 0 and 2, two short flashes." :
+      "The LED is lit in slices 0 to 7, while bit 3 of slice is 0.",
+    "dark follows slice one cycle late, so that led comes from a register."
+  ]));
+  L.push("  reg dark = 1'b0;");
+  L.push("  always @(posedge clk) dark <= " + (beat ? "slice != 4'd0 && slice != 4'd2" : "slice[3]") + ";");
+  L.push("  assign led = " + (low ? "dark" : "!dark") + ";");
   L.push("endmodule");
   return {
     text: verible(L), file: name + ".v",
     instantiation: wiring(name, p),
+    module_name: "heartbeat_" + (beat ? "beat_" : "") + (rate + "hz").replace(".", "_") + (low ? "_low" : ""),
     results: [
       { id: "rate", label: "Rate", value: Math.round(actual * 1000) / 1000, unit: "Hz", emphasize: error > 1 },
       { id: "error", label: "Error", value: Math.round(error * 100) / 100, unit: "%", emphasize: error > 1 }

@@ -17,9 +17,14 @@
           "// read_data gets addr's word as it was before the write.",
           "input  wire       write,            // 1: write write_data at addr",
           "wire [7:0] ram_addr;",
-          ".clk       (clk)"
+          ".clk       (clk)",
+          "// - read_data shows addr's word after the next rising edge of clk.",
+          "// - While writing, it shows the word as it was before the write.",
+          "// - Every word starts at 0.",
+          "// - It has no reset input: its words change only by writing."
         ],
-        "lacks": ["$readmem"]
+        "lacks": ["$readmem", "Keep addr"],
+        "module_name": "ram_8x256"
       }
     },
     {
@@ -39,11 +44,15 @@
         "file": "buffer.v",
         "contains": [
           "$readmemb(\"data/start.bin\", mem);",
-          "// In a simulation, the words the file doesn't give start at 0, as they",
+          "// In a simulation, words the file leaves out start at 0, not unknown (x).",
+          "// - Its words at the start come from data/start.bin.",
+          "// - The file has a word per line in binary, mem[0] first.",
+          "// - A word read while it's written may show the old or the new word.",
           "input  wire        read_clk,          // The read port's clock",
           "always @(posedge read_clk) begin",
           ".read_clk  (buffer_read_clk)"
-        ]
+        ],
+        "module_name": "ram_16x1024"
       }
     },
     {
@@ -51,6 +60,18 @@
       "board": "icesugar-1-5",
       "parameters": {"width": 32, "depth": 8192},
       "expect": {"results": {"share": 213.3}, "emphasized": ["share"], "contains": ["block RAM"]}
+    },
+    {
+      "name": "A depth that isn't a power of 2, two ports",
+      "board": "icesugar-1-5",
+      "parameters": {"depth": 100, "ports": "dual"},
+      "expect": {
+        "contains": [
+          "// - Keep write_addr and read_addr below 100: the others aren't words.",
+          "// - A word read while it's written shows as it was before the write."
+        ],
+        "module_name": "ram_8x100"
+      }
     },
     {
       "name": "A bad file name",
@@ -76,7 +97,8 @@
           "    .DEPTH(256)\n) ram_i (",
           "wire [7:0] ram_read_data;"
         ],
-        "lacks": ["32", "[0:255]"]
+        "lacks": ["32", "[0:255]"],
+        "module_name": "ram"
       }
     }
   ]
