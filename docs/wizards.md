@@ -233,9 +233,12 @@ user's request); points marked (Claude's) were added to them.
   cell's defaults.
 - Numbers are written in decimal with their exact width (`14'd11998`,
   `{W{1'b0}}`); binary or hex only for a bit pattern.
-- Lines are at most 80 characters, indentation included: a long comment
-  is broken where it reads well, not left for an editor to wrap (the
-  tests check it). Only a long name given in the form, such as a
+- The module and its instantiation are laid out so that a frontend's
+  viewer shows them with no horizontal scroll bar (the user's rule,
+  2026-12-15; Logix IDE's View shows 80 columns): lines are at most 80
+  characters, indentation included, and a long comment is broken where
+  it reads well, not left for an editor to wrap (the tests check every
+  line of both). Only a long name given in the form, such as a
   module's, may push a line of code past it.
 - The code is laid out as Logix IDE's Format (Verible) would, so
   formatting it changes nothing (Editing a Wizard's code again, below);
