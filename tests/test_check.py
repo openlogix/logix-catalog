@@ -290,6 +290,23 @@ class Catalog(unittest.TestCase):
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
             "group", "script", "summary/0", "summary/1", *[f"parameters/{i}" for i in bad]])
+        # A mode_for choice, right before its number, which it hides when required.
+        fifo = json.loads((check.ROOT / "wizards/fifo/wizard.json").read_text())
+        fifo_folder = check.ROOT / "wizards/fifo"
+        memory = {"memory": {"name": "Memory", "description": "Memory."}}
+        self.assertEqual(check.schema_errors(wizard_schema, fifo), [])
+        self.assertEqual(check.wizard_problems(fifo, fifo_folder, memory), [])
+        index = {p["id"]: i for i, p in enumerate(fifo["parameters"])}
+        for change in [
+            lambda w: w["parameters"][index["width_mode"]].update(default="optional"),
+            lambda w: w["parameters"][index["width_mode"]]["choices"].pop(),
+            lambda w: w["parameters"][index["width_mode"]].update(mode_for="depth"),
+            lambda w: w["parameters"][index["width"]].pop("shown_when"),
+            lambda w: w["parameters"].insert(index["width"], w["parameters"].pop(index["depth"])),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
         # module_name comes first.
         w = copy.deepcopy(good)
         w["parameters"].insert(1, w["parameters"].pop(0))

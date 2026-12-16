@@ -116,6 +116,21 @@ def wizard_schemas():
     return jsonschema.Draft202012Validator(w), jsonschema.Draft202012Validator(g)
 
 
+MODES = ["fixed", "optional", "required"]
+
+
+def mode_problems(p, number):
+    """What's wrong with a mode_for choice `p`, followed by `number`."""
+    out = []
+    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] != MODES or p["default"] != "fixed":
+        out.append("A mode_for parameter is a choice of fixed, optional and required, in that order, fixed by default.")
+    if not number or number["id"] != p["mode_for"] or number["type"] != "number":
+        out.append(f"mode_for names {p['mode_for']!r}, which must be the number parameter right after it.")
+    elif number.get("shown_when") != {p["id"]: ["fixed", "optional"]}:
+        out.append(f"{number['id']} needs shown_when {{{p['id']!r}: ['fixed', 'optional']}}.")
+    return out
+
+
 def wizard_problems(wizard, folder, groups):
     """The rules wizard.json's schema can't express, as (where, what): a
     known group, its files in its folder, its tests (a script's), and
@@ -158,6 +173,8 @@ def wizard_problems(wizard, folder, groups):
             for v in values:
                 if v not in [c["value"] for c in q["choices"]]:
                     out.append((where, f"shown_when gives {v!r}, which isn't one of {key}'s choices."))
+        if "mode_for" in p:
+            out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
         if p["type"] == "number":
             if "min" in p and "max" in p and p["min"] > p["max"]:
                 out.append((where, "min is more than max."))
