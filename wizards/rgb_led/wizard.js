@@ -301,11 +301,11 @@ function run(params, context) {
   }
   var lpMa = cur.lp;
   if (drv && drv.kind === "lp" && lpMa !== cur.ma) {
-    warnings.push("The iCE5LP's LED driver has no " + cur.ma + " mA setting, so it uses " +
+    warnings.push("The iCE5LP's LED driver has no " + cur.ma + " mA current limit, so it uses " +
       lpMa + " mA.");
   }
-  var where = drv ? "the FPGA's RGB LED driver, which sinks " + (drv.kind === "up" ? cur.ma : lpMa) +
-    " mA through each color while it's lit" :
+  var where = drv ? "the FPGA's RGB LED driver, which limits the current through each color to " +
+    (drv.kind === "up" ? cur.ma : lpMa) + " mA while it's lit" :
     "plain pins, lit when " + (low ? "0" : "1");
   var L = comment("", [
     "RGB LED: lights each color of an RGB LED at " +
@@ -357,7 +357,7 @@ function run(params, context) {
       L.push("  );");
     }
     var ma = drv.kind === "up" ? cur.ma : lpMa;
-    L.push("  // " + ma + " mA through each color.");
+    L.push("  // Current limit: " + ma + " mA through each color.");
     L.push("  " + cell + " #(");
     var ps = [];
     // CURRENT_MODE "0b0" (full current) is the cell's default.
@@ -394,7 +394,7 @@ function run(params, context) {
   }
   L.push("endmodule");
   var results = [{ id: "on", label: "Driven by", value: drv ? (drv.kind === "up" ? "SB_RGBA_DRV" : "SB_RGB_DRV") : "Pins" }];
-  if (drv) results.push({ id: "current", label: "Current", value: drv.kind === "up" ? cur.ma : lpMa, unit: "mA" });
+  if (drv) results.push({ id: "current", label: "Current limit", value: drv.kind === "up" ? cur.ma : lpMa, unit: "mA" });
   if (bits > 1) results.push({ id: "pwm", label: "PWM", value: Math.round(pwmHz / 10) / 100, unit: "kHz", emphasize: pwmHz < 200 });
   var out = {
     text: verible(L), file: name + ".v",
