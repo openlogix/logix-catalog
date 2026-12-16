@@ -1,7 +1,7 @@
 {
   "tests": [
     {
-      "name": "iCESugar, the default: a 1 kHz enable from 12 MHz",
+      "name": "iCESugar, the default: a 1 kHz tick from 12 MHz",
       "board": "icesugar-1-5",
       "parameters": {},
       "expect": {
@@ -10,10 +10,10 @@
         "emphasized": [],
         "file": "clock_divider.v",
         "contains": [
-          "output reg  enable = 1'b0",
-          "enable <= !reset && count == 14'd11998;",
+          "output reg  tick = 1'b0",
+          "tick <= !reset && count == 14'd11998;",
           "  // count counts clk's cycles",
-          "    // enable is 1 while count is 11999."
+          "    // tick is 1 while count is 11999."
         ]
       }
     },
@@ -56,7 +56,7 @@
       "expect": {
         "module_name": "clock_divider_div12000",
         "emphasized": [],
-        "contains": ["enable <= !reset && count == 14'd11998;", "1 for a cycle every 12000 cycles"],
+        "contains": ["tick <= !reset && count == 14'd11998;", "1 for a cycle every 12000 cycles"],
         "lacks": ["MHz", "kHz", " Hz"]
       }
     },
@@ -76,7 +76,7 @@
       "name": "A clock and a frequency given while dividing by a number are ignored",
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "number", "divisor": 4, "clock_mhz": 50, "frequency_hz": 1},
-      "expect": {"emphasized": [], "contains": ["every 4 cycles."], "lacks": ["MHz"]}
+      "expect": {"emphasized": [], "contains": ["one clk cycle out of every 4."], "lacks": ["MHz"]}
     },
     {
       "name": "A clock enable: reset starts it again",
@@ -85,8 +85,8 @@
       "expect": {
         "contains": [
           "input  wire reset",
-          "if (reset || enable) count <= 14'd0;",
-          "enable <= !reset && count == 14'd11998;"
+          "if (reset || tick) count <= 14'd0;",
+          "tick <= !reset && count == 14'd11998;"
         ]
       }
     },
@@ -108,7 +108,7 @@
           "module clock_divider #(",
           "    parameter integer DIVISOR  // required, 2 to 2147483647\n) (",
           "localparam integer BEFORE_LAST = DIVISOR - 2;",
-          "enable <= !reset && count == BEFORE_LAST[W-1:0];",
+          "tick <= !reset && count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",
           "clock_divider #(\n    .DIVISOR(1000)\n) clock_divider_i ("
         ],

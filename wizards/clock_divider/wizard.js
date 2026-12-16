@@ -292,7 +292,6 @@ function run(params, context) {
   }
   var actual = byNumber ? null : clockHz / divide;
   var error = byNumber ? 0 : Math.abs(actual - wanted) / wanted * 100;
-  var from = byNumber ? "" : ", " + freqText(actual) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock";
   var warnings = [];
   if (!byNumber && error > 1) {
     warnings.push("The frequency is " + freqText(actual) + ", " + fmt(error, 2) + "% from the " +
@@ -304,26 +303,32 @@ function run(params, context) {
       Math.floor(divide / 2) + " cycles and 0 for " + Math.ceil(divide / 2) + ": not quite half.");
   }
   var cw = bitsFor(divide - 1);
-  var port = enable ? "enable" : "clk_out";
+  var port = enable ? "tick" : "clk_out";
   var n = byParam ? "DIVISOR" : String(divide);
+  var freq = byNumber ? "" : freqText(actual);
+  var clockText = byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz clock";
+  var first = byParam ? (enable ? "DIVISOR - 1" : "DIVISOR - DIVISOR / 2") :
+    String(enable ? divide - 1 : divide - Math.floor(divide / 2));
+  // What it does, how to use it, then what reset and power-up do
+  // (docs/wizards.md): short sentences, one idea each.
   var L = comment("", (enable ? [
-    "Clock enable: " + port + " is 1 for one cycle of clk every " + n + " cycles" + from + ".",
-    "Logic that should run " + (byNumber ? n + " times slower" : "at " + freqText(actual)) +
-      " stays on clk and does its work in the cycles where " + port + " is 1: if (enable) ..."
+    (byNumber ? "A tick every " + n + " cycles of clk" : "A " + freq + " tick from a " + clockText) +
+      ": tick is 1 for one clk cycle out of every " + n + ".",
+    "Logic that should run " + (byNumber ? n + " times slower" : "at " + freq) +
+      " stays on clk and does its slow work only in the cycles where tick is 1; " +
+      "the rest, such as reset, runs on every cycle."
   ] : [
-    "Clock divider: clk_out is clk divided by " + n + from + ".",
+    (byNumber ? "A clock " + n + " times slower than clk" : "A " + freq + " clock from a " + clockText) +
+      ": clk_out is clk divided by " + n + ".",
     "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
       "use it for a slow clock or to drive a pin, not where its timing must match clk's."
   ]).concat(byParam ? [
     "DIVISOR, 2 or more, must be set where the module is instantiated: it has no default." +
       (enable ? "" : " With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0.")
   ] : []).concat([
-    // How to use it: when it starts and what reset does (docs/wizards.md).
-    enable ?
-      "It counts from power-up, and again from when reset goes back to 0 (enable stays 0 while reset is 1)" +
-        ": enable is first 1 after " + (byParam ? "DIVISOR - 1" : String(divide - 1)) + " cycles of clk, then once every " + n + "." :
-      "clk_out starts at 0, and goes back to 0 while reset is 1" +
-        "; it first rises after " + (byParam ? "DIVISOR - DIVISOR / 2" : String(divide - Math.floor(divide / 2))) + " cycles of clk."
+    "While reset is 1, " + port + " stays 0. After power-up or reset, " +
+      (enable ? "the first tick comes after " + first + " cycles, then one every " + n + "." :
+        "clk_out first rises after " + first + " cycles of clk.")
   ]));
   if (byParam) {
     L.push("module " + name + " #(");
@@ -335,7 +340,7 @@ function run(params, context) {
   var p = [
     ["input", "wire", 1, "clk", byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz"],
     ["input", "wire", 1, "reset", "1: stop, back to its start"],
-    enable ? ["output", "reg", 1, "enable = 1'b0", "1 for a cycle every " + n + " cycles"] :
+    enable ? ["output", "reg", 1, "tick = 1'b0", "1 for a cycle every " + n + " cycles"] :
       ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + n : freqText(actual)]
   ];
   L = L.concat(ports(p));
@@ -369,17 +374,17 @@ function run(params, context) {
   if (enable) {
     L = L.concat(comment("    ", [
       "On reset, or once count is at its last value, " + lastText +
-        " (enable is 1 then), it starts again from 0."
+        " (tick is 1 then), it starts again from 0."
     ]));
-    L.push("    if (reset || enable) count <= " + z + ";");
+    L.push("    if (reset || tick) count <= " + z + ";");
     L.push("    else count <= count + " + (byParam ? "1'b1" : dec(1, cw)) + ";");
     L = L.concat(comment("    ", [
-      "enable is 1 while count is " + lastText + ". It's set one cycle early, when count is " +
+      "tick is 1 while count is " + lastText + ". It's set one cycle early, when count is " +
         (byParam ? "BEFORE_LAST" : String(divide - 2)) + ", so it comes from a register (a flip-flop): " +
         "the logic it drives gets the whole clock cycle." +
         " !reset keeps it at 0 after a reset." + cut
     ]));
-    L.push("    enable <= !reset && count == " +
+    L.push("    tick <= !reset && count == " +
       (byParam ? "BEFORE_LAST[W-1:0]" : dec(divide - 2, cw)) + ";");
   } else {
     var ind = "      ";
