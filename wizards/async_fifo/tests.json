@@ -12,16 +12,19 @@
           "if (read_reset) begin",
           "wire async_fifo_write_reset = 1'b0;",
           "reg [4:0] write_gray = 5'd0;",
-          "// The write side's copy of read_gray, through two flip-flops on write_clk:",
+          "// The write side's copy of read_gray, through two flip-flops on write_clk.",
+          "// - A write while full is ignored, and so is a read while empty.",
+          "// - To empty it, hold both resets at 1 together, for two slower clock cycles.",
           "(x >> 1) ^ x",
-          "// Gray code is the top two bits inverted and the others equal.",
+          "// In Gray code, that's the top two bits inverted and the others equal.",
           "input  wire       write_clk,         // The write side's clock",
           "full <= write_gray_next == {~read_gray_w1[4:3], read_gray_w1[2:0]};",
           ".read_clk   (async_fifo_read_clk)",
           "wire put = write && !full && !write_reset;",
           "wire take = read && read_valid && !read_reset;",
-          "// even when a read in the same cycle makes room"
-        ]
+          "// While full, write is ignored, even when a read makes room in that cycle."
+        ],
+        "module_name": "async_fifo_8x16"
       }
     },
     {
@@ -29,7 +32,8 @@
       "board": "icesugar-pro",
       "parameters": {"depth": 4, "width": 12},
       "expect": {
-        "contains": ["{~read_gray_w1[2:1], read_gray_w1[0]}", ".read_clk   (async_fifo_read_clk)"]
+        "contains": ["{~read_gray_w1[2:1], read_gray_w1[0]}", ".read_clk   (async_fifo_read_clk)"],
+        "module_name": "async_fifo_12x4"
       }
     },
     {

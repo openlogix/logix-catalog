@@ -14,13 +14,19 @@
           "reg [7:0] mem[0:15];",
           "if (put && !take && count == 5'd15) full <= 1'b1;",
           "output reg        full = 1'b0,       // 1: no room, write is ignored",
-          "// The words: mem is an array of 16 words of 8 bits",
+          "// mem holds the words: 16 of 8 bits, mem[0] to mem[15].",
+          "// - It holds up to 16 words of 8 bits.",
+          "// - A write while full is ignored, even with a read in the same cycle.",
+          "// - A read while empty is ignored, even with a write in the same cycle.",
+          "// - While reset is 1, it empties, and write and read are ignored.",
+          "// When full, a write is ignored, even with a read in the same cycle.",
           "wire put = write && !full && !reset;",
           "wire take = read && read_valid && !reset;",
           "wire load = (!read_valid || take) && count > {4'd0, read_valid} && !reset;",
           "// The words it holds, read_data's included."
         ],
-        "lacks": ["fifo_count", ".count"]
+        "lacks": ["fifo_count", ".count"],
+        "module_name": "fifo_8x16"
       }
     },
     {
@@ -30,7 +36,8 @@
       "expect": {
         "results": {"bits": 16384},
         "file": "samples.v",
-        "contains": [".clk       (clk)", "reg [31:0] mem[0:511];"]
+        "contains": [".clk       (clk)", "reg [31:0] mem[0:511];"],
+        "module_name": "fifo_32x512"
       }
     },
     {

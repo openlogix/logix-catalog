@@ -265,21 +265,19 @@ function run(params, context) {
   L.push(");");
   var notes = [];
   if (input) {
-    notes.push("in is reset_in in step with clk: two registers in a row, so " +
-      "a change of reset_in close to a clock edge never reaches the rest. " +
-      "{in[0], reset_in} shifts in one bit up, with reset_in coming in at " +
-      "bit 0.");
+    notes.push("in is reset_in in step with clk: two registers in a row.",
+      "So a change of reset_in close to a clock edge never reaches the rest.",
+      "{in[0], reset_in} shifts in one bit up, with reset_in coming in at bit 0.");
   }
-  notes.push("count counts the cycles of the reset, from 0" +
-    (input ? " once in[1] is 0" : "") + ", and stays at " + n +
-    " once the reset is over.");
+  notes.push("count counts the cycles of the reset, from 0" + (input ? " once in[1] is 0." : "."),
+    "It stays at " + n + " once the reset is over.");
   L = L.concat(comment("  ", notes));
   if (input) L.push("  reg [1:0] in = 2'd0;");
   L.push("  reg " + range(w) + "count = " + dec(0, w) + ";");
   L = L.concat(comment("  ", [
-    "reset is 1 until count reaches " + n + (input ? ", and while in[1] is 1" : "") +
-      ". Like every register, it starts at 0, so it rises at the first clock " +
-      "edge, before any other register has changed."
+    "reset is 1 until count reaches " + n + (input ? ", and while in[1] is 1." : "."),
+    "Like every register, it starts at 0, so it rises at the first clock edge.",
+    "That's before any other register has changed."
   ]));
   L.push("  always @(posedge clk) begin");
   if (!input) {
@@ -300,5 +298,8 @@ function run(params, context) {
   if (input) {
     results.push({ id: "after_input", label: "After reset_in", value: n + 2, unit: "cycles" });
   }
-  return { text: verible(L), file: name + ".v", instantiation: wires, results: results };
+  return {
+    text: verible(L), file: name + ".v", instantiation: wires, results: results,
+    module_name: "reset_gen_" + n + (input ? "_in" : "")
+  };
 }

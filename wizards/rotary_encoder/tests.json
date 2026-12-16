@@ -14,10 +14,14 @@
           "if (reset) count <= 8'd0;",
           "count <= up ? count + 8'd1 : count - 8'd1;",
           "wire rotary_encoder_a;",
-          "  // A and B each pass through two registers, a synchronizer: a pin that changes",
-          "  // 1 when that step is up: A before is B now. ~^ is 1 when two bits are equal.",
-          "  // Counts quarter steps since the last detent, up and down, from -3 to 3",
-          "  // One more or one less after each step, by its direction."
+          "  // A and B each pass through two registers, a synchronizer.",
+          "  // 1 when that step is up: A before is B now.\n  // ~^ is 1 when two bits are equal.",
+          "  // It goes from -3 to 3: it's signed, so it can be below 0.",
+          "  // One more or one less after each step, by its direction.",
+          "reg [2:0] ready = 3'd0;",
+          "ready  <= {ready[1:0], 1'b1};",
+          "wire quarter = ready[2] && ((a_sync[1] ^ a_last) ^ (b_sync[1] ^ b_last));",
+          "// - It takes the pins as they are at power-up and after reset: that's no step."
         ]
       }
     },

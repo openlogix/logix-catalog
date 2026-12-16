@@ -26,7 +26,7 @@
           "if (count == 1'd1) count <= 1'd0;",
           "else count <= count + 1'd1;",
           "clk_out <= count != 1'd1;",
-          "    // clk_out is 0 while count is 0 and 1 while it's 1."
+          "      // clk_out is 0 while count is 0.\n      // It's 1 while count is 1."
         ],
         "lacks": [">="]
       }

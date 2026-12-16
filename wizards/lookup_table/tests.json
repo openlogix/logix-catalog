@@ -19,7 +19,9 @@
           "    input  wire       reset,    // 1: y back to 0",
           "    if (reset) y <= 8'd0;\n    else y <= values[x];",
           "wire gamma_8bit_reset = 1'b0;  // 1 resets gamma_8bit",
-          "wire [7:0] gamma_8bit_y;"
+          "wire [7:0] gamma_8bit_y;",
+          "// - The values are fixed when the FPGA starts: they can't change while it runs.",
+          "  // values holds y for every x.\n  // The initial block fills it as the FPGA starts."
         ]
       }
     },

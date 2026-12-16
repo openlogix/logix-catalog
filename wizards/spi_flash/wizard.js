@@ -280,6 +280,15 @@ function defaults(context) {
   return out;
 }
 
+// The module name for these values (docs/wizards.md, Generic and specific
+// modules): spi_flash and SCK's frequency, such as spi_flash_6mhz. No
+// Parameter mode: the module drives the board's own flash pins, through a
+// family's configuration cell on ECP5 and Xilinx, and its wake-up wait is
+// counted in clock cycles, so it's made for one board and one clock.
+function suggestedName(params) {
+  return "spi_flash_" + freqName(params.sck_hz);
+}
+
 function run(params, context) {
   var why = available(context);
   if (why) return { error: why };
@@ -314,7 +323,22 @@ function run(params, context) {
     "A program writes 1 to 256 bytes in one 256-byte page of erased memory.",
     "An erase sets a " + (erase === 0x20 ? "4 KB sector" : "64 KB block") + " to 1s.",
     "The FPGA's own bitstream comes first in the flash."
-  ].concat(end ? ["The memory from " + hex(end) + " on is free."] : []));
+  ].concat(end ? ["The memory from " + hex(end) + " on is free."] : []).concat([
+    "After power-up or reset, it wakes the flash, then sets ready to 1.",
+    "To start an op, wait for ready, then set start to 1 for a cycle.",
+    "op, address and length are taken then: they may change afterwards.",
+    "start while ready is 0 is ignored.",
+    "A read of length bytes gives each in rd_data, with rd_valid 1 for a cycle.",
+    "In a program, hold each byte on wr_data until wr_taken is 1 for it.",
+    "After a program or an erase, ready is 1 once the flash has finished.",
+    "length 0 reads or programs nothing.",
+    "A program past its page's end goes on at the page's start.",
+    "An erase uses address's sector or block, whatever its low bits.",
+    "While reset is 1, it stops at once: cs_n goes high and SCK rests.",
+    "Reset also sets rd_data to 0.",
+    "A program or an erase stopped by reset may leave the flash half written.",
+    "It has no fast or quad reads, and can't write-protect the flash."
+  ]));
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
     ["input", "wire", 1, "reset", "1: stop, start again"],
@@ -338,57 +362,52 @@ function run(params, context) {
   L = L.concat(ports(p));
   L.push(");");
   L = L.concat(comment("  ", [
-    "The stages, between transfers: START sends clocks with cs_n high, WAKE_UP and WAKING " +
-      "wake the flash, IDLE waits for start, COMMAND sends a program or an erase, and POLL " +
-      "and CHECK read the flash's status until it has finished."
+    "The stages, between transfers.",
+    "START sends clocks with cs_n high.",
+    "WAKE_UP and WAKING wake the flash.",
+    "IDLE waits for start.",
+    "COMMAND sends a program or an erase.",
+    "POLL and CHECK read the flash's status until it has finished."
   ]));
   L.push("  localparam [2:0] START = 3'd0, WAKE_UP = 3'd1, WAKING = 3'd2, IDLE = 3'd3,");
   L.push("    COMMAND = 3'd4, POLL = 3'd5, CHECK = 3'd6;");
   L = L.concat(comment("  ", [
-    "The phases of a transfer: NONE between transfers, HEADER sends a command and its " +
-      "address, DATA the data bytes, and GAP waits a byte's time with cs_n high."
+    "The phases of a transfer: NONE between transfers.",
+    "HEADER sends a command and its address, DATA the data bytes.",
+    "GAP waits a byte's time with cs_n high."
   ]));
   L.push("  localparam [1:0] NONE = 2'd0, HEADER = 2'd1, DATA = 2'd2, GAP = 2'd3;");
   L = L.concat(comment("  ", [
-    "Every register starts at 0, and reset sets the ones that need it back.",
-    "A byte goes out and comes in over 8 SCK periods (SPI mode 0), each half period " + half +
-      " clock cycle" + (half > 1 ? "s" : "") + ". count counts the cycles of the half period, " +
-      "and edges the SCK edges left in the byte. level is SCK, which flips at the end of " +
-      "each half period."
+    "Every register starts at 0, and reset sets them back to 0.",
+    "A byte goes out and comes in over 8 SCK periods (SPI mode 0).",
+    "Each half period is " + half + " clock cycle" + (half > 1 ? "s" : "") + "."
   ]));
-  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
+  L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";  // Cycles of the half period");
   L.push("  reg [4:0] edges = 5'd0;  // SCK edges left in the byte");
-  L.push("  reg level = 1'b0;");
+  L.push("  reg level = 1'b0;  // SCK, which flips after each half period");
   L = L.concat(comment("  ", [
-    "tx holds the byte going out, its top bit on mosi, and moves up a bit as SCK falls. rx " +
-      "takes in miso's bit as SCK rises. selected is 1 while a transfer talks to the flash, " +
-      "with cs_n low."
+    "The byte going out, its top bit on mosi.",
+    "It moves up a bit as SCK falls."
   ]));
   L.push("  reg [7:0] tx = 8'd0;");
-  L.push("  reg [7:0] rx = 8'd0;");
-  L.push("  reg selected = 1'b0;");
-  L.push("  // The op: a header (a command and its address), data, then a gap with");
-  L.push("  // cs_n high.");
-  L.push("  reg [2:0] stage = 3'd0;");
-  L.push("  reg [1:0] phase = 2'd0;");
+  L.push("  reg [7:0] rx = 8'd0;  // The byte coming in, miso's bits as SCK rises");
+  L.push("  reg selected = 1'b0;  // 1 while a transfer talks to the flash, cs_n low");
+  L.push("  reg [2:0] stage = 3'd0;  // The stage, above");
+  L.push("  reg [1:0] phase = 2'd0;  // The transfer's phase, above");
   L = L.concat(comment("  ", [
-    "kind, where and size keep op, address and length from start, for the program or erase " +
-      "that follows the write enable."
+    "kind, where and size keep op, address and length from start.",
+    "They're for the program or erase that follows the write enable."
   ]));
   L.push("  reg [1:0] kind = 2'd0;  // The op started last");
-  L.push("  reg [23:0] where = 24'd0;");
+  L.push("  reg [23:0] where = 24'd0;  // Its address");
   L.push("  reg [23:0] size = 24'd0;  // Its length");
   L = L.concat(comment("  ", [
-    "header holds the address bytes still to send after the command, the next one in its " +
-      "top 8 bits, and header_left counts the header's bytes left, the current one included."
+    "The address bytes still to send after the command, the next in the top 8 bits."
   ]));
   L.push("  reg [23:0] header = 24'd0;");
-  L.push("  reg [2:0] header_left = 3'd0;");
+  L.push("  reg [2:0] header_left = 3'd0;  // Header bytes left, the current one included");
   L.push("  reg [23:0] left = 24'd0;  // Data bytes left, the current one included");
-  L = L.concat(comment("  ", [
-    "writing is 1 while the data bytes come from wr_data, in a program."
-  ]));
-  L.push("  reg writing = 1'b0;");
+  L.push("  reg writing = 1'b0;  // 1 while data bytes come from wr_data, in a program");
   L.push("  reg to_user = 1'b0;  // Bytes read go to rd_data");
   L.push("  reg busy_bit = 1'b0;  // The status register's WIP bit, 1 while busy");
   L.push("  reg " + range(ww) + "timer = " + dec(0, ww) + ";  // The 50 us wake-up");
@@ -429,12 +448,15 @@ function run(params, context) {
     L.push("`endif");
   }
   L = L.concat(comment("  ", [
-    "At each rising edge of clk: while a byte goes, SCK flips every half period. As it " +
-      "rises, rx takes in miso ({rx[6:0], miso} moves rx up a bit and puts miso in bit 0); " +
-      "as it falls, tx moves up a bit, so mosi shows the next. After a byte comes the next " +
-      "one or the gap, and between transfers the stage says what comes next.",
-    "rd_valid and wr_taken are set to 0 first, so they are 1 only in a cycle where the lines " +
-      "after set them: the last assignment in a cycle wins."
+    "At each rising edge of clk: while a byte goes, SCK flips every half period.",
+    "As it rises, rx takes in miso.",
+    "{rx[6:0], miso} moves rx up a bit and puts miso in bit 0.",
+    "As it falls, tx moves up a bit, so mosi shows the next.",
+    "After a byte comes the next one or the gap.",
+    "Between transfers, the stage says what comes next.",
+    "rd_valid and wr_taken are set to 0 first.",
+    "So they are 1 only in a cycle where the lines after set them.",
+    "The last assignment in a cycle wins."
   ]));
   L.push("  always @(posedge clk) begin");
   L.push("    rd_valid <= 1'b0;");
@@ -448,6 +470,18 @@ function run(params, context) {
   L.push("      selected <= 1'b0;");
   L.push("      ready    <= 1'b0;");
   L.push("      timer    <= " + dec(0, ww) + ";");
+  L.push("      tx       <= 8'd0;");
+  L.push("      rx       <= 8'd0;");
+  L.push("      kind     <= 2'd0;");
+  L.push("      where    <= 24'd0;");
+  L.push("      size     <= 24'd0;");
+  L.push("      header   <= 24'd0;");
+  L.push("      left     <= 24'd0;");
+  L.push("      writing  <= 1'b0;");
+  L.push("      to_user  <= 1'b0;");
+  L.push("      busy_bit <= 1'b0;");
+  L.push("      rd_data  <= 8'd0;");
+  L.push("      header_left <= 3'd0;");
   L.push("    end else begin");
   L.push("      if (shifting) begin");
   L.push("        if (count != " + dec(half - 1, cw) + ") begin");
@@ -591,10 +625,16 @@ function run(params, context) {
   if (end) results.push({ id: "free_from", label: "Free from address", value: hex(end) });
   var r = {
     text: verible(L), file: name + ".v", instantiation: wiring(name, p, "clk", fixed),
-    results: results
+    results: results, module_name: suggestedName(params)
   };
   if (warnings.length) r.warnings = warnings;
   return r;
+}
+
+// A frequency for a name: 1mhz, 2_5mhz or 100khz.
+function freqName(hz) {
+  var t = hz >= 1e6 ? fmt(hz / 1e6, 3) + "mhz" : hz >= 1e3 ? fmt(hz / 1e3, 3) + "khz" : fmt(hz, 3) + "hz";
+  return t.replace(".", "_");
 }
 
 function hex(n) { return "0x" + n.toString(16).toUpperCase(); }

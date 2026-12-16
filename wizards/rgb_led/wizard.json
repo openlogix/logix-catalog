@@ -37,6 +37,20 @@
       "help": "The bits of each color's brightness: 8 gives 0 to 255, 1 only on and off."
     },
     {
+      "id": "dimming",
+      "label": "Dimming",
+      "type": "choice",
+      "default": "none",
+      "choices": [
+        {"value": "none", "label": "None", "help": "Full brightness at the most."},
+        {"value": "half", "label": "1/2", "help": "Half as bright at the most."},
+        {"value": "quarter", "label": "1/4", "help": "A quarter as bright at the most."},
+        {"value": "eighth", "label": "1/8", "help": "An eighth as bright at the most."},
+        {"value": "sixteenth", "label": "1/16", "help": "A sixteenth as bright at the most."}
+      ],
+      "help": "Lowers the brightest point without losing the dim end's steps. For very bright LEDs."
+    },
+    {
       "id": "current",
       "label": "Current limit",
       "type": "choice",

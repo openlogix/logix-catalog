@@ -234,12 +234,18 @@ function run(params, context) {
   var top = w - 1;
   var inBit = msb ? 0 : top;
   var outBit = msb ? top : 0;
+  // How it shifts, load, what data shows, then reset, in short lines
+  // (docs/wizards.md).
   var L = describe("Shift register: " + w + " bits that shift toward bit " + outBit + ".", [
     "The bits move one place at each rising edge of clk" + (params.enable ? " where shift is 1" : "") + ".",
     "serial_in enters at bit " + inBit + " and serial_out is bit " + outBit + ".",
     "The first bit in reaches bit " + outBit + " after " + w + " shifts."
-  ].concat(params.load ? ["load takes data_in all at once, to send it out bit by bit."] : []).concat([
-    "data shows every bit, so bits taken in one by one can be read at once."
+  ].concat(params.load ? [
+    "load takes data_in all at once, to send it out bit by bit.",
+    params.enable ? "load wins over shift: a cycle with both loads." : "A cycle with load 1 loads, and doesn't shift."
+  ] : []).concat([
+    "data shows every bit, so bits taken in one by one can be read at once.",
+    "While reset is 1, every bit is 0" + (params.load || params.enable ? ", whatever the other inputs." : ".")
   ]));
   var p = [
     ["input", "wire", 1, "clk", "Shifts at its rising edge"],
@@ -260,13 +266,14 @@ function run(params, context) {
   var shifted = msb ? "{data[" + (top - 1) + ":0], serial_in}" : "{serial_in, data[" + top + ":1]}";
   var rest = w === 2 ? "bit " + (msb ? 0 : 1) : msb ? "bits " + (top - 1) + " to 0" : "bits " + top + " to 1";
   var joins = msb ? rest + " and serial_in" : "serial_in and " + rest;
-  L = L.concat(comment("  ", [
-    "data holds the bits, 0 at the start and while reset is 1. " +
-      (params.load ? "Where load is 1, it takes data_in. " : "") +
-      (params.load ? "Otherwise" : "At each rising edge of clk") + (params.enable ? ", where shift is 1" : "") +
-      ", every bit moves one place toward bit " + outBit + ", bit " + outBit + " leaves and serial_in enters at bit " +
-      inBit + ". " + shifted + " joins " + joins + " into " + w + " bits: data shifted by one."
-  ]));
+  // One sentence a line (docs/wizards.md).
+  L.push("  // data holds the bits, 0 at the start and while reset is 1.");
+  if (params.load) L.push("  // Where load is 1, it takes data_in.");
+  L.push("  // " + (params.load ? "Otherwise" : "At each rising edge of clk") +
+    (params.enable ? ", where shift is 1" : "") + ", every bit moves one place.");
+  L.push("  // They move toward bit " + outBit + ": bit " + outBit + " leaves, and serial_in enters at bit " + inBit + ".");
+  L.push("  // " + shifted + " is data shifted by one.");
+  L.push("  // It joins " + joins + " into " + w + " bits.");
   L.push("  always @(posedge clk) begin");
   L.push("    if (reset) data <= " + dec(0, w) + ";");
   if (params.load) {
@@ -279,5 +286,9 @@ function run(params, context) {
   }
   L.push("  end");
   L.push("endmodule");
-  return { text: verible(L), file: name + ".v", instantiation: wiring(name, p) };
+  return {
+    text: verible(L), file: name + ".v", instantiation: wiring(name, p),
+    // A name that says its size, such as shift_register_8bit.
+    module_name: "shift_register_" + w + "bit"
+  };
 }

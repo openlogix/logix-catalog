@@ -295,11 +295,12 @@ function run(params, context) {
     ] : []).concat([
       "y follows x one clk cycle later.",
       "So delay anything that goes with x by one clk cycle too.",
-      "y is 0 at power-up and while reset is 1."
+      "y is 0 at power-up and while reset is 1.",
+      "The values are fixed when the FPGA starts: they can't change while it runs."
     ]));
   L.push("module " + name + " (");
   var portList = [
-    ["input", "wire", 1, "clk", "the clock"],
+    ["input", "wire", 1, "clk", "The clock"],
     ["input", "wire", 1, "reset", "1: y back to 0"],
     ["input", "wire", a, "x", "0 to " + (n - 1)],
     ["output", signed ? "reg signed" : "reg", b, "y = " + (signed ? b + "'sd0" : dec(0, b)),
@@ -308,8 +309,9 @@ function run(params, context) {
   L = L.concat(ports(portList));
   L.push(");");
   L = L.concat(comment("  ", [
-    "values holds y for every x. The initial block fills it as the FPGA starts, and a build " +
-      "makes it a memory or logic."
+    "values holds y for every x.",
+    "The initial block fills it as the FPGA starts.",
+    "A build makes it a memory or logic."
   ]));
   L.push("  reg " + (signed ? "signed " : "") + "[" + (b - 1) + ":0] values[0:" + (n - 1) + "];");
   L.push("  initial begin");
@@ -319,8 +321,9 @@ function run(params, context) {
   });
   L.push("  end");
   L = L.concat(comment("  ", [
-    "At each rising edge of clk, y takes the value for x, or 0 on reset, as at the start. " +
-      "values stays as it is."
+    "At each rising edge of clk, y takes the value for x.",
+    "On reset, y goes back to 0, as at the start.",
+    "values stays as it is."
   ]));
   L.push("  always @(posedge clk) begin");
   L.push("    if (reset) y <= " + (signed ? b + "'sd0" : dec(0, b)) + ";");

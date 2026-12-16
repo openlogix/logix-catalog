@@ -290,7 +290,9 @@ user's request); points marked (Claude's) were added to them.
   (Verilog parameters, such as the Clock Divider's DIVISOR), so one
   module serves several uses, and a specific module, whose values are in
   its code; a specific module's name says its values, such as
-  `clock_divider_1khz` (the user's rule, 2026-12-15). A generic module
+  `clock_divider_1khz` (the user's rule, 2026-12-15), though not a value
+  people may change later to tune it, such as the PWM and RGB LED
+  Wizards' Dimming (the user's decision, 2026-12-15). A generic module
   keeps the Wizard's plain name (`clock_divider`). The Wizard suggests
   the name from the values (`run`'s `module_name`, below), and a host's
   Module name field follows it until people type a name of their own. A
