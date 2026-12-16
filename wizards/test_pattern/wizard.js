@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -252,19 +258,20 @@ function run(params, context) {
   var what = gen && chk ? "a generator and a checker" : gen ? "a generator" : "a checker";
   // "an 8-bit", "a 16-bit": the article follows how the number is said.
   var article = /^(8|11|18|8\d)$/.test(String(w)) ? "an " : "a ";
-  var L = comment("", [
-    "Test pattern: " + what + " of " + article + w + "-bit " + (lfsr ?
-      "pseudo-random pattern (an LFSR), which goes through every value but all 1s" :
-      "count, which goes through every value") + " before it repeats.",
+  var L = describe("Test pattern: " + what + " of " + article + w + "-bit " +
+    (lfsr ? "pseudo-random pattern." : "count."), [
+    lfsr ? "It's an LFSR, which goes through every value but all 1s, then repeats." :
+      "It goes through every value, then repeats."
   ].concat(chk ? [
-    "The checker takes the first value it gets as its start, then expects each value to " +
-      "follow the one before. A wrong value counts twice: itself, and the value after it, " +
-      "which the checker follows from there."
+    "The checker takes the first value it gets as its start.",
+    "Then it expects each value to follow the one before.",
+    "A wrong value counts twice: itself, and the value after it.",
+    "The checker then carries on from the wrong value."
   ] : []).concat([
-    "While reset is 1, it stops and goes back to its start, as at power-up" +
-      (gen ? ": pattern to 0" : "") + (chk ? (gen ? ", and" : ":") + " the checker with no errors and no value to follow" : "") +
-      "."
-  ]));
+    "While reset is 1, it stops and goes back to its start, as at power-up."
+  ]).concat(gen ? ["At its start, pattern is 0."] : []).concat(chk ? [
+    "At its start, the checker has no errors and no value to follow."
+  ] : []));
 
   var p = [
     ["input", "wire", 1, "clk", "Works at its rising edge"],

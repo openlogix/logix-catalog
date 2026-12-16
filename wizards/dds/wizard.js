@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -256,15 +262,16 @@ function run(params, context) {
     warnings.push("It gives only " + fmt(hz / got, 3) + " samples a period: a filter after it " +
       "has little room to smooth them into a sine.");
   }
-  var L = comment("", [
-    "DDS: a sine of " + fmt(got, 9) + " Hz (" + fmt(want, 9) + " Hz asked, off by " +
-      fmt(err, 6) + " Hz, " + fmt(ppm, 3) + " ppm), one " + b + "-bit sample a clock cycle, " +
-      (signed ? "signed: -" + (half - 1) + " to " + (half - 1) + "." :
-        "unsigned: 1 to " + (2 * half - 1) + ", " + half + " at the middle."),
-    "A " + p + "-bit phase grows by STEP each cycle, and its top " + a + " bits pick one of the " + n +
-      " samples of a table that holds one period of the sine.",
-    "While reset is 1, the sample settles on the middle; the sine starts again from its start " +
-      "when reset goes back to 0."
+  var L = describe("DDS: makes a sine of " + fmt(got, 9) + " Hz, one sample a clock cycle.", [
+    "The frequency asked was " + fmt(want, 9) + " Hz.",
+    "The sine is off by " + fmt(err, 6) + " Hz, " + fmt(ppm, 3) + " ppm.",
+    "Each sample has " + b + " bits, " + (signed ? "signed: -" + (half - 1) + " to " + (half - 1) + "." :
+      "unsigned: 1 to " + (2 * half - 1) + ", " + half + " at the middle."),
+    "A " + p + "-bit phase grows by STEP each cycle.",
+    "Its top " + a + " bits pick one of the " + n + " samples of a table.",
+    "The table holds one period of the sine.",
+    "While reset is 1, the sample settles on the middle.",
+    "The sine starts again from its start when reset goes back to 0."
   ]);
   L.push("module " + name + " (");
   var portList = [

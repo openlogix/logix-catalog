@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -429,13 +435,15 @@ function run(params, context) {
   var w = params.width, depth = params.depth;
   var a = bitsFor(depth - 1), p = a + 1;
   var top = "[" + a + ":" + (a - 1) + "]", rest = a > 2 ? "[" + (a - 2) + ":0]" : "[0]";
-  var L = comment("", [
-    "FIFO with two clocks: words written on write_clk come out on read_clk, in the order " +
-      "they went in, up to " + depth + " words of " + w + " bits. read_data shows the oldest " +
-      "word whenever empty is 0 (first-word fall-through), and read takes it.",
-    "Each side sees the other's position in Gray code (one bit changes at a time) " +
-      "through two flip-flops, so full and empty may stay on a few cycles longer than " +
-      "needed, never too short."
+  var L = describe("FIFO with two clocks: words written on write_clk come out on read_clk.", [
+    "It holds up to " + depth + " words of " + w + " bits.",
+    "Words come out in the order they went in.",
+    "read_data shows the oldest word when empty is 0 (first-word fall-through).",
+    "read takes that word.",
+    "Each side reads the other's position in Gray code.",
+    "In Gray code, only one bit changes at a time.",
+    "It reaches that side through two flip-flops on that side's clock.",
+    "So full and empty may stay on a few cycles too long, but never too short."
   ]);
   L.push("module " + name + " (");
   var portList = [

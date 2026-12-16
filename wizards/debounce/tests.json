@@ -40,7 +40,7 @@
           "// sync0 and sync1 hold the pins, inverted so 1 means pressed, one cycle",
           "// on_press and on_release are 0 unless set below: in an always block, the",
           "    if (reset) begin\n      sync0 <= 1'd0;\n      sync1 <= 1'd0;\n    end else begin\n      sync0 <= ~buttons;",
-          "// While reset is 1, every button counts as released (pressed is 0), as at"
+          "// - While reset is 1, every button counts as released (pressed is 0)."
         ],
         "lacks": ["genvar"]
       }

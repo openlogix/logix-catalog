@@ -69,6 +69,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -301,15 +307,14 @@ function run(params, context) {
   var wake = Math.ceil(50e-6 * clockHz);
   var cw = bitsFor(half - 1), ww = bitsFor(wake);
   var end = bitstreamEnd(context);
-  var L = comment("", [
-    "SPI flash: reads, programs and erases the SPI flash the FPGA loads its design from, " +
-      "with SCK at " + fmtHz(real) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock. " +
-      "A read gives bytes one by one, a program writes 1 to 256 bytes in one 256-byte page " +
-      "of erased memory, and an erase sets a " + (erase === 0x20 ? "4 KB sector" : "64 KB block") +
-      " to 1s.",
-    end ? "The FPGA's own bitstream comes first in the flash, and the memory from " + hex(end) +
-      " on is free." : "The FPGA's own bitstream comes first in the flash."
-  ]);
+  var L = describe("SPI flash: reads, programs and erases the FPGA's SPI flash.", [
+    "It's the flash the FPGA loads its design from.",
+    "SCK runs at " + fmtHz(real) + " from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
+    "A read gives bytes one by one.",
+    "A program writes 1 to 256 bytes in one 256-byte page of erased memory.",
+    "An erase sets a " + (erase === 0x20 ? "4 KB sector" : "64 KB block") + " to 1s.",
+    "The FPGA's own bitstream comes first in the flash."
+  ].concat(end ? ["The memory from " + hex(end) + " on is free."] : []));
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
     ["input", "wire", 1, "reset", "1: stop, start again"],

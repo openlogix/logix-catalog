@@ -46,6 +46,12 @@ function bitsFor(n) {
 // [W-1:0], or nothing for one bit.
 function range(width) { return width > 1 ? "[" + (width - 1) + ":0] " : ""; }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // wraps at a space.
 function comment(ind, parts) {
@@ -269,20 +275,29 @@ function run(params, context) {
   }
   var dw = bitsFor(divide - 1);
   var one = n === 1;
-  var L = comment("", [
-    "PWM: " + (one ? "a channel" : n + " channels") + (byParam ? "" : " at " + fmt(actual / 1000, 4) + " kHz") +
-      ", each 1 for its duty out of " +
-      steps + " steps of a period (" + bits + "-bit resolution): 0 is always off, " + (steps - 1) +
-      " is on for " + (steps - 1) + (steps === 2 ? " step" : " steps") + " of " + steps + ".",
-    byParam ? "Each step is DIVIDE cycles of clk, so the frequency is clk's / DIVIDE / " + steps + "." :
-      "From a " + fmt(params.clock_mhz, 6) + " MHz clock" + (divide > 1 ? ", each step " + divide + " cycles." : ", a step per cycle.")
-  ].concat(byParam ? [
-    "DIVIDE, 1 or more, must be set where the module is instantiated: it has no default."
-  ] : []).concat([
-    (one ? "duty" : "A duty") + " can change at any time and acts from the next cycle of clk, so the period it" +
-      " changes in can have a pulse of neither the old length nor the new." +
-      (one ? "" : " The channels share one count, so their pulses all start together."),
-    "While reset is 1, pwm is 0; a period starts when reset goes back to 0, as at power-up."
+  // What it makes, its steps, how duty acts, then what reset and
+  // power-up do, in short lines (docs/wizards.md).
+  var L = describe("PWM: " + (one ? "a channel" : n + " channels") +
+    (byParam ? "" : " at " + fmt(actual / 1000, 4) + " kHz") + ", with " + bits + "-bit resolution.",
+  (byParam ? [
+    "Each step is DIVIDE cycles of clk.",
+    "So the frequency is clk's / DIVIDE / " + steps + ".",
+    "DIVIDE (1 or more) has no default: set it where you instantiate it."
+  ] : [
+    divide > 1 ? "Each step is " + divide + " cycles of the " + fmt(params.clock_mhz, 6) + " MHz clock." :
+      "Each step is one cycle of the " + fmt(params.clock_mhz, 6) + " MHz clock."
+  ]).concat([
+    "A period is " + steps + " steps; " + (one ? "pwm is 1 for duty of them." :
+      "each channel is 1 for its duty of them."),
+    "A duty of 0 is always off; " + (steps - 1) + " is on for " + (steps - 1) +
+      (steps === 2 ? " step" : " steps") + " of " + steps + ".",
+    (one ? "duty" : "A duty") + " can change at any time, and acts from the next cycle of clk.",
+    "Its period may then have a pulse of neither the old length nor the new."
+  ]).concat(one ? [] : [
+    "The channels share one count, so their pulses all start together."
+  ]).concat([
+    "While reset is 1, pwm is 0.",
+    "A period starts when reset goes back to 0, as at power-up."
   ]));
   if (byParam) {
     // W is in the parameter list, since it comes from DIVIDE.

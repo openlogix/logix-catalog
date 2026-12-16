@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -433,10 +439,10 @@ function run(params, context) {
   var bad = fifoChecks(params, 2);
   if (bad) return { error: bad };
   var w = params.width, depth = params.depth;
-  var L = comment("", [
-    "FIFO: holds up to " + depth + " words of " + w + " bits, which come out in the order " +
-      "they went in. read_data shows the oldest word whenever empty is 0 (first-word " +
-      "fall-through), and read takes it."
+  var L = describe("FIFO: words come out in the order they went in.", [
+    "It holds up to " + depth + " words of " + w + " bits.",
+    "read_data shows the oldest word when empty is 0 (first-word fall-through).",
+    "read takes that word."
   ]);
   L = L.concat(fifoModule(name, w, depth, true));
   var r = memoryResults(context, params, w * depth);

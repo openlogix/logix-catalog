@@ -10,7 +10,7 @@
         "results": {"entries": 256, "memory_bits": 2048, "range": "0 to 255"},
         "warnings": 1,
         "contains": [
-          "// Gamma: y = 255 * (x / 255) ^ 2.2, rounded, for x from 0 to 255.",
+          "// Gamma: y = 255 * (x / 255) ^ 2.2, for x from 0 to 255.",
           "reg [7:0] values[0:255];",
           "values[0]   = 8'd0;",
           "values[128] = 8'd56;",

@@ -138,7 +138,7 @@
       "name": "iCE40, an output out of the PLL's range: the closest, with a warning",
       "board": "icesugar-1-5",
       "parameters": {"output_mhz": 300},
-      "expect": {"contains": ["// Warning: The output"]}
+      "expect": {"contains": ["// - Warning: the output is outside"]}
     },
     {
       "name": "iCE40 LP384, no PLL",

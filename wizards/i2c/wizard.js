@@ -46,6 +46,12 @@ function bitsFor(n) {
 // [W-1:0], or nothing for one bit.
 function range(width) { return width > 1 ? "[" + (width - 1) + ":0] " : ""; }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // wraps at a space.
 function comment(ind, parts) {
@@ -234,14 +240,18 @@ function run(params, context) {
     warnings.push("SCL can be at most a 16th of the clock, " + fmtHz(clockHz / 16) + ".");
   }
   var cw = bitsFor(quarter - 1);
-  var L = comment("", [
-    "I2C controller: SCL at up to " + fmtHz(real) + " from a " + fmt(params.clock_mhz, 6) +
-      " MHz clock, slower while a target holds SCL low (clock stretching).",
-    "Commands, one at a time: 0 start (or a repeated start), 1 write tx_data and read " +
-      "the target's ACK into acked, 2 read a byte into rx_data and answer ACK if ack_read " +
-      "is 1, 3 stop.",
-    "It only pulls SCL and SDA low or lets them go, so both lines need pull-up " +
-      "resistors, which make them 1 when nothing pulls them low."
+  // What it does, its commands, then its wiring, in short lines
+  // (docs/wizards.md).
+  var L = describe("I2C controller: SCL at up to " + fmtHz(real) + " from a " +
+    fmt(params.clock_mhz, 6) + " MHz clock.", [
+    "SCL is slower while a target holds it low (clock stretching).",
+    "It runs commands one at a time, each started by go while ready is 1.",
+    "Command 0 sends a start, or a repeated start.",
+    "Command 1 writes tx_data and reads the target's ACK into acked.",
+    "Command 2 reads a byte into rx_data, and answers ACK if ack_read is 1.",
+    "Command 3 sends a stop.",
+    "It only pulls SCL and SDA low or lets them go.",
+    "Both lines need pull-up resistors, which make a line 1 when it's let go."
   ].concat(warnings.map(function (w) { return "Warning: " + w; })));
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],

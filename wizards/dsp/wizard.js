@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -252,15 +258,20 @@ function run(params, context) {
         "logic, which takes many LUTs.");
   }
   var s = signed ? " signed" : "";
-  var L = comment("", [
-    "Multiplier: P = A * B, " + (signed ? "signed" : "unsigned") + ", " + wa + " by " + wb +
-      " bits. P comes 2 clock cycles after A and B, and a new multiply can start every cycle." +
-      " While reset is 1, its registers, p included, are 0, as at power-up.",
-    cell ? (mac ? "On this FPGA the build doesn't put a multiply in a DSP block by itself, so " +
-        "the code places one." :
-      "The build puts the multiply and its registers in one of the FPGA's DSP blocks.") :
-      "This FPGA has no DSP blocks the open source tools use, so the multiply is built in logic."
-  ]);
+  var L = describe("Multiplier: P = A * B, " + (signed ? "signed" : "unsigned") + ", " + wa + " by " + wb +
+    " bits.", [
+    "P comes 2 clock cycles after A and B.",
+    "A new multiply can start every cycle.",
+    "While reset is 1, its registers, p included, are 0, as at power-up."
+  ].concat(cell ? (mac ? [
+    "On this FPGA the build doesn't put a multiply in a DSP block by itself.",
+    "So the code places one."
+  ] : [
+    "The build puts the multiply and its registers in a DSP block of the FPGA."
+  ]) : [
+    "This FPGA has no DSP blocks the open source tools use.",
+    "So the multiply is built in logic."
+  ]));
   L.push("module " + name + " (");
   var p = [
     ["input", "wire", 1, "clk", "Works at its rising edge"],

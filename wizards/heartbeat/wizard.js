@@ -46,6 +46,12 @@ function bitsFor(n) {
 // [W-1:0], or nothing for one bit.
 function range(width) { return width > 1 ? "[" + (width - 1) + ":0] " : ""; }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 // Comment lines at `ind`: each of `parts` starts a line, and one too long
 // wraps at a space.
 function comment(ind, parts) {
@@ -238,12 +244,14 @@ function run(params, context) {
   var error = Math.abs(actual - params.rate_hz) / params.rate_hz * 100;
   var low = params.active === "low";
   var cw = bitsFor(divide - 1);
-  var L = comment("", [
-    "Heartbeat LED: " + (beat ? "two short flashes, like a heartbeat," : "a blink, on half the time,") +
-      " " + fmt(actual, 3) + (fmt(actual, 3) === "1" ? " time" : " times") + " a second, from a " +
-      fmt(params.clock_mhz, 6) + " MHz clock.",
-    "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs. While reset " +
-      "is 1, it stops with the LED lit, as at its start, and starts again when reset goes back to 0."
+  var rate = fmt(actual, 3);
+  // What it does, then what reset does, in short lines (docs/wizards.md).
+  var L = describe("Heartbeat LED: " + (beat ? "beats " : "blinks ") +
+    (rate === "1" ? "once" : rate + " times") + " a second on a " + fmt(params.clock_mhz, 6) + " MHz clock.", [
+    beat ? "Each beat is two short flashes, like a heartbeat." : "Each blink lights the LED half the time.",
+    "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs.",
+    "While reset is 1, it stops with the LED lit, as at its start.",
+    "It starts again when reset goes back to 0."
   ]);
   L.push("module " + name + " (");
   var p = [

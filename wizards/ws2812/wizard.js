@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -248,15 +254,17 @@ function run(params, context) {
   var frameUs = n * 24 * period / mhz + gap / mhz;
   var fps = 1e6 / frameUs;
   var grb = params.order === "grb";
-  var L = comment("", [
-    "WS2812: sends the colors of a chain of " + n + " WS2812 LED" + (n > 1 ? "s" : "") +
-      " (NeoPixels) over one data line, again and again, " + fmt(fps, 4) + " times a second.",
-    "It asks for each LED's color by its index (0 is the first on the chain) and reads color " +
-      "when it starts sending that LED, at least " + period + " clock cycles after index shows it.",
-    "Each bit is " + period + " cycles of " + fmt(mhz, 6) + " MHz, 1 for " + t0 + " (a 0) or " + t1 +
-      " (a 1); a frame ends with the line at 0 for 300 us.",
-    "While reset is 1, data stays at 0; then it starts again as at power-up, with the 300 us " +
-      "at 0 and LED 0, so a reset in the middle of a frame is safe."
+  var L = describe("WS2812: sends colors to a chain of " + n + " WS2812 LED" + (n > 1 ? "s (NeoPixels)." : " (NeoPixel)."), [
+    "It sends them over one data line, " + fmt(fps, 4) + " times a second.",
+    "It asks for each LED's color by its index: 0 is the first on the chain.",
+    "It reads color when it starts sending that LED.",
+    "That's at least " + period + " clock cycles after index shows it.",
+    "Each bit lasts " + period + " cycles of the " + fmt(mhz, 6) + " MHz clock.",
+    "data is 1 for the first " + (t0 === 1 ? "cycle" : t0 + " cycles") + " of a 0, and " + t1 + " of a 1.",
+    "A frame ends with data at 0 for 300 us.",
+    "While reset is 1, data stays at 0.",
+    "Then it starts again as at power-up: 300 us at 0, then LED 0.",
+    "So a reset in the middle of a frame is safe."
   ]);
   L.push("module " + name + " (");
   var p = [

@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -263,17 +269,19 @@ function run(params, context) {
   var sw = dots ? 8 : 7;
   var dw = bitsFor(n - 1);
   var cw = bitsFor(divide - 1);
-  var L = comment("", [
-    "Seven-segment display: " + n + " digit" + (n > 1 ? "s" : "") + " of hex (0 to F), " +
-      (n > 1 ? "lit one at a time, each " + divide + " clock cycles, the whole display drawn " +
-        fmt(actual, 1) + " times a second" : "always on") +
-      ", from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
-    "Segments: bit 0 is a, then b, c, d, e, f, g" + (dots ? " and the decimal point (bit 7)" : "") +
-      ", each lit when " + (segLow ? "0" : "1") + ". A digit is on when its pin is " +
-      (digLow ? "0" : "1") + "; digit 0 is the rightmost.",
-    "While reset is 1, the display is dark, as at power-up" +
-      (n > 1 ? ", and it starts again from digit 0" : "") + "."
-  ]);
+  // What it shows and how, its pins, then reset and power-up, in short
+  // lines (docs/wizards.md).
+  var L = describe("Seven-segment display: " + n + " digit" + (n > 1 ? "s" : "") +
+    " of hex (0 to F), from a " + fmt(params.clock_mhz, 6) + " MHz clock.", (n > 1 ? [
+    "The digits are lit one at a time, each for " + divide + " clock cycles.",
+    "The whole display is drawn " + fmt(actual, 1) + " times a second."
+  ] : ["The digit is always on."]).concat([
+    "Segments: bit 0 is a, then b, c, d, e, f, g" + (dots ? " and the decimal point (bit 7)." : "."),
+    "Each segment is lit when its bit is " + (segLow ? "0" : "1") + ".",
+    (n > 1 ? "A digit" : "The digit") + " is on when its pin is " + (digLow ? "0" : "1") + "."
+  ]).concat(n > 1 ? ["Digit 0 is the rightmost."] : []).concat([
+    "While reset is 1, the display is dark, as at power-up."
+  ]).concat(n > 1 ? ["After reset, it starts again from digit 0."] : []));
   L.push("module " + name + " (");
   var list = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],

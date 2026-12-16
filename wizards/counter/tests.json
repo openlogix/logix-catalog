@@ -27,7 +27,7 @@
         "results": {"bits": 4},
         "module_name": "counter_10_up_down",
         "contains": [
-          "// whatever enable and load are.",
+          "// - This holds whatever enable and load are.",
           "    end else if (load) begin",
           "assign wrap = enable && (down ? !above_0 : at_last);",
           "// load, then counting. Counting up, after 9 it goes back to 0; counting down,"

@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -233,16 +239,24 @@ function run(params, context) {
   var w = bitsFor(n);
   var last = dec(n, w);
   var cycles = function (k) { return k + (k === 1 ? " cycle" : " cycles"); };
-  var L = comment("", [
-    (input ? "A reset: reset is 1 for " : "A power-on reset: reset is 1 for ") + cycles(n) +
-      " of clk from its first edge after the FPGA starts, then 0" +
-      (input ? "; again while reset_in is 1, then for " + cycles(n + 2) + " after it goes back to 0." : "."),
-    "Wire reset to every module's reset input, and use it in your own logic too. It comes " +
-      "from a register, so everything it resets leaves reset in the same cycle.",
-    (input ? "reset_in may change at any time, but must stay 1 for at least a cycle of clk; " +
-      "reset rises within 3 cycles of it. " : "") +
-      "Before clk's first edge, reset is 0, like every register."
-  ]);
+  // What it does, how to use it, then reset_in's timing and power-up, in
+  // short lines (docs/wizards.md).
+  var L = describe(input ? "Reset generator: a reset at power-up, and again when reset_in is 1." :
+    "Power-on reset: reset is 1 while the design starts, then 0.", [
+    "After power-up, reset is 1 for " + cycles(n) + " of clk, then 0."
+  ].concat(input ? [
+    "reset is 1 again while reset_in is 1.",
+    "It then stays 1 for " + cycles(n + 2) + " after reset_in goes back to 0."
+  ] : []).concat([
+    "Wire reset to every module's reset input and to your own logic.",
+    "It comes from a register, so all it resets leaves reset in the same cycle."
+  ]).concat(input ? [
+    "reset_in may change at any time.",
+    "It must stay 1 for a cycle of clk or more.",
+    "reset rises within 3 cycles of reset_in rising."
+  ] : []).concat([
+    "Before clk's first edge, reset is 0, like every register."
+  ]));
   var p = [["input", "wire", 1, "clk", "The clock of the logic it resets"]];
   if (input) p.push(["input", "wire", 1, "reset_in", "1 to reset, at any time"]);
   p.push(["output", "reg", 1, "reset = 1'b0", "1 while resetting"]);

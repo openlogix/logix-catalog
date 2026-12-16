@@ -209,6 +209,19 @@ user's request); points marked (Claude's) were added to them.
   largest values do, and what the module can't do; a few lines, in the
   module's own words (its ports and parameters), only what its code and
   port comments don't make plain (Claude's).
+- That description is short lines, never a paragraph wrapped to fit
+  (the user's rule, 2026-12-15): its first line says what the module is
+  and does, and each line after it is one point, led by `// - `, so no
+  sentence runs on to the next line and no word is left alone on one. A
+  point too long for 80 columns is reworded or split into two points,
+  with room for the longest value the form allows. Scripts write it with
+  `describe(first, points)`, which never wraps, and the tests check the
+  layout (Claude's).
+  ```verilog
+  // Clock divider: tick is 1 for one clk cycle out of every DIVISOR.
+  // - Slower logic stays on clk and does its work only when tick is 1.
+  // - The rest of the logic, such as reset, runs on every clk cycle.
+  ```
 - Comments are neutral about the board: the code works on any board of
   the families it's made for, so they name frequencies and counts, not
   the board.
@@ -233,9 +246,12 @@ user's request); points marked (Claude's) were added to them.
   cell's defaults.
 - Numbers are written in decimal with their exact width (`14'd11998`,
   `{W{1'b0}}`); binary or hex only for a bit pattern.
-- Lines are at most 80 characters, indentation included: a long comment
-  is broken where it reads well, not left for an editor to wrap (the
-  tests check it). Only a long name given in the form, such as a
+- The module and its instantiation are laid out so that a frontend's
+  viewer shows them with no horizontal scroll bar (the user's rule,
+  2026-12-15; Logix IDE's View shows 80 columns): lines are at most 80
+  characters, indentation included, and a long comment is broken where
+  it reads well, not left for an editor to wrap (the tests check every
+  line of both). Only a long name given in the form, such as a
   module's, may push a line of code past it.
 - The code is laid out as Logix IDE's Format (Verible) would, so
   formatting it changes nothing (Editing a Wizard's code again, below);
@@ -408,7 +424,7 @@ the markers or say which Wizard made the code: the engine does.
 //     ...
 //   }
 // }
-// 12 MHz in, 48 MHz wanted, 48 MHz out.
+// PLL: 12 MHz in, 48 MHz wanted, 48 MHz out.
 // ...
 // ---- End Open Logix Wizard (#3f9a) ----
 ```

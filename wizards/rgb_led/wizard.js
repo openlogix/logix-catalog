@@ -69,6 +69,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // The header's last line: the FPGA the code was made for.
@@ -305,17 +311,18 @@ function run(params, context) {
       lpMa + " mA.");
   }
   var mA = drv ? (drv.kind === "up" ? cur.ma : lpMa) + " mA" : "";
-  var pins = "drives a plain pin, lit when " + (low ? "0" : "1");
-  var L = comment("", [
-    "Lights an RGB LED: red, green and blue each " +
-      (bits > 1 ? "from 0 (off) to " + (steps - 1) + " (full)." : "on (1) or off (0)."),
-    "Set red, green and blue at any time." + (bits > 1 ?
-      " Each color is lit by PWM at " + fmt(pwmHz / 1000, 4) + " kHz" + (pwmHz >= 200 ? ", too fast to see" : "") +
-        ", and " + (drv ? "the FPGA's RGB LED driver limits it to " + mA + "." : pins + ".") :
-      (drv ? " The FPGA's RGB LED driver limits each color to " + mA + "." : " Each color " + pins + ".")),
+  // What it does and how it lights the LED, in short lines (docs/wizards.md).
+  var L = describe("RGB LED: red, green and blue each " +
+    (bits > 1 ? "from 0 (off) to " + (steps - 1) + " (full)." : "on (1) or off (0)."), [
+    "Set red, green and blue at any time."
+  ].concat(bits > 1 ? [
+    "Each color is lit by PWM at " + fmt(pwmHz / 1000, 4) + " kHz" + (pwmHz >= 200 ? ", too fast to see." : ".")
+  ] : []).concat([
+    drv ? "The FPGA's RGB LED driver limits each color to " + mA + "." :
+      "Each color drives a plain pin, lit when " + (low ? "0" : "1") + ".",
     "Every color is off at power-up and while reset is 1.",
     fpgaLine(context)
-  ]);
+  ]));
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
