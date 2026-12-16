@@ -219,7 +219,7 @@ user's request); points marked (Claude's) were added to them.
   (a flip-flop), with no logic after it, preferably as an `output reg`,
   where that costs at most a cycle the code makes up for. The user's
   logic then gets the whole clock cycle, a better timing margin than
-  after the Wizard's own logic: the Clock Divider's enable is set a cycle
+  after the Wizard's own logic: the Clock Divider's tick is set a cycle
   early, and the Reset Generator's reset is a register too. The
   register starts at 0, as every register does, and is never set to 1
   asynchronously: ECP5 and Gowin can't build a flip-flop that starts at

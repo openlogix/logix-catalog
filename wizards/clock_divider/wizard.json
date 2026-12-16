@@ -80,8 +80,8 @@
       "choices": [
         {
           "value": "enable",
-          "label": "Clock enable",
-          "help": "A one-cycle pulse at that frequency: logic stays on the fast clock. The safe choice."
+          "label": "Tick (clock enable)",
+          "help": "tick, a one-cycle pulse at that frequency: logic stays on the fast clock. The safe choice."
         },
         {
           "value": "clock",
@@ -93,7 +93,7 @@
   ],
   "summary": ["{clock_mhz} → {frequency_hz}", "÷ {divisor}", "{output}"],
   "ai_hints": [
-    "Prefer the clock enable: logic stays on clk and does its work when enable is 1.",
+    "Prefer the tick (a clock enable): logic stays on clk, slow work only when tick is 1.",
     "The divided clock is made by logic: fine for a pin or slow logic, not for precise timing.",
     "For a faster clock, or exact frequencies, use the PLL Wizard instead.",
     "With Divide by Parameter, each instantiation must set DIVISOR (2 or more).",
