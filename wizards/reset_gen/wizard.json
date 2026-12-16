@@ -18,13 +18,6 @@
       "help": "The module's name, and its file's (reset_gen.v)."
     },
     {
-      "id": "reset_input",
-      "label": "Reset input",
-      "type": "boolean",
-      "default": false,
-      "help": "Adds reset_in, 1 to reset, such as a button that reads 1 when pressed, or a PLL's lock inverted. It may change at any time but must stay 1 for at least a cycle of the clock. Without it, only a reset when the FPGA starts."
-    },
-    {
       "id": "period",
       "label": "Period",
       "type": "number",
@@ -36,9 +29,10 @@
     }
   ],
   "ai_hints": [
-    "Registers start at their declared values: add a reset only when the design needs one.",
-    "Use it to hold logic until a PLL locks (reset_in = !locked), or for a restart button.",
+    "Wizard modules have a reset input; tie it to 0, or to this Wizard's reset when needed.",
+    "Use it to wait for a PLL's lock (reset_in = !locked), or for a restart button.",
     "reset comes from a register: it rises at the first clock edge after the FPGA starts.",
+    "With reset_in tied to 0, it's a reset at power-up only.",
     "Two registers bring reset_in in step with the clock: reset rises within 3 cycles.",
     "Give each clock its own reset generator, on that clock.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."

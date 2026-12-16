@@ -22,6 +22,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PRINT = process.argv.includes("--print");
+// Wizards whose modules are memories, which a reset can't clear: they need no
+// reset input.
+const MEMORIES = ["ram", "rom"];
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
 
 // Every FPGA, by id, with its family (its file's name).
@@ -142,6 +145,13 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     // Generated lines are at most 80 characters (docs/wizards.md).
     for (const line of all.split("\n")) {
       if (line.length > 80) fail(where, `a line is longer than 80 characters: ${line}`);
+    }
+    // A module with a clock and registers has a reset input (docs/wizards.md),
+    // but for memories, which a reset can't clear.
+    const text = out.text || "";
+    if (!MEMORIES.includes(id) && /input\s+wire\s+(\w+_)?clk\b/.test(text) && /\breg\b/.test(text) &&
+        !/input\s+wire\s+(\w+_)?reset(_in)?\b/.test(text)) {
+      fail(where, "a module with a clock and registers needs a reset input");
     }
     for (const s of test.expect.contains || []) {
       if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);

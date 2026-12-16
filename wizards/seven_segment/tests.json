@@ -10,6 +10,10 @@
         "file": "seven_segment.v",
         "contains": [
           "wire [3:0] hex = value[digit*4+:4];",
+          "input  wire        reset,",
+          "    if (reset) begin\n      // Reset: back to the start, with digit 0.",
+          "always @(posedge clk) shown <= reset ? 2'd0 : digit;",
+          "always @(posedge clk) dot <= !reset && dots[digit];",
           "assign segments = ~{dot, pattern};",
           "assign digits   = ~(4'd1 << shown);",
           "  // count counts clock cycles from 0 to 11999, then starts again: each digit is",
@@ -42,7 +46,11 @@
       "parameters": {"digits": 1},
       "expect": {
         "results": {},
-        "contains": ["wire [3:0] hex = value;", "assign digits   = 1'b0;  // Always on"],
+        "contains": [
+          "wire [3:0] hex = value;",
+          "    if (reset) begin\n      pattern <= 7'd0;",
+          "assign digits   = 1'b0;  // Always on"
+        ],
         "lacks": ["count", "shown"]
       }
     },

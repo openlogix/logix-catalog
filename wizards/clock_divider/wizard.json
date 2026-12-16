@@ -89,13 +89,6 @@
           "help": "A square wave, such as to drive a pin or a slow part of the design."
         }
       ]
-    },
-    {
-      "id": "reset",
-      "label": "Reset input",
-      "type": "boolean",
-      "default": false,
-      "help": "An input that holds the divider at its start while it's 1, such as to line its ticks up with an event or to wait for a PLL to lock."
     }
   ],
   "summary": ["{clock_mhz} → {frequency_hz}", "÷ {divisor}", "{output}"],

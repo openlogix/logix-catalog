@@ -283,11 +283,13 @@ function run(params, context) {
       "; " + a + " bits in, " + b + " bits out" + (signed ? ", signed." : "."),
     "The values were worked out when this code was made, and the FPGA holds them from its start.",
     "Give x, and y has its value from the next rising edge of clk, one cycle later: delay " +
-      "what goes with x by a cycle to keep them together. y is 0 until that first edge."
+      "what goes with x by a cycle to keep them together. y is 0 until that first edge, and " +
+      "while reset is 1."
   ]);
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", "the clock"],
+    ["input", "wire", 1, "reset", "1: y back to 0"],
     ["input", "wire", a, "x", "0 to " + (n - 1)],
     ["output", signed ? "reg signed" : "reg", b, "y = " + (signed ? b + "'sd0" : dec(0, b)),
       range + ", a cycle after x"]
@@ -305,8 +307,14 @@ function run(params, context) {
     L.push(pad("    values[" + x + "]", w) + " = " + entry(v, b, signed) + ";");
   });
   L.push("  end");
-  L = L.concat(comment("  ", ["At each rising edge of clk, y takes the value for x."]));
-  L.push("  always @(posedge clk) y <= values[x];");
+  L = L.concat(comment("  ", [
+    "At each rising edge of clk, y takes the value for x, or 0 on reset, as at the start. " +
+      "values stays as it is."
+  ]));
+  L.push("  always @(posedge clk) begin");
+  L.push("    if (reset) y <= " + (signed ? b + "'sd0" : dec(0, b)) + ";");
+  L.push("    else y <= values[x];");
+  L.push("  end");
   L.push("endmodule");
   var zeros = 0;
   while (zeros < n && t.values[zeros] === 0) zeros++;

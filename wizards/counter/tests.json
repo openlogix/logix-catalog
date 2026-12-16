@@ -12,25 +12,23 @@
           "count <= count + 8'd1;",
           "output reg        wrap = 1'b0    // 1 in the step from 255 to 0",
           "wrap  <= count == 8'd254;",
-          "// count takes a step each cycle. After 255 it wraps to 0 by itself (256"
+          "    input  wire       reset,         // 1: back to 0, before counting",
+          "    if (reset) begin\n      count <= 8'd0;\n      wrap  <= 1'b0;\n    end else begin",
+          "wire counter_reset = 1'b0;  // 1 resets counter",
+          "// count takes a step each cycle. reset comes before counting. After 255 it"
         ]
       }
     },
     {
-      "name": "A decade counter, up or down, every input",
+      "name": "A decade counter, up or down, every input: reset wins over load",
       "board": "icesugar-1-5",
-      "parameters": {
-        "modulus": 10,
-        "direction": "up_down",
-        "enable": true,
-        "clear": true,
-        "load": true
-      },
+      "parameters": {"modulus": 10, "direction": "up_down", "enable": true, "load": true},
       "expect": {
         "results": {"bits": 4},
         "module_name": "counter_10_up_down",
         "contains": [
-          "// When clear and load are 1 in the same cycle, clear wins; either acts whether",
+          "// 1, and that cycle doesn't count; when reset and load are 1 in the same cycle,",
+          "    end else if (load) begin",
           "assign wrap = enable && (down ? !above_0 : at_last);",
           "// load, then counting. Counting up, after 9 it goes back to 0; counting down,"
         ]

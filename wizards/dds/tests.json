@@ -14,7 +14,10 @@
           "assign sample = value;",
           "wire [7:0] dds_sample;",
           "// STEP is f * 2^32 / 12000000, rounded, for a sine of f Hz: each 1 of STEP",
-          "output wire [7:0] sample  // 1 to 255, a new one each cycle"
+          "output wire [7:0] sample  // 1 to 255, a new one each cycle",
+          "    input  wire       reset,  // 1: stop at the sine's start",
+          "    if (reset) phase <= 32'd0;\n    else phase <= phase + STEP;",
+          "wire dds_reset = 1'b0;  // 1 resets dds"
         ]
       }
     },

@@ -242,11 +242,13 @@ function run(params, context) {
     "Heartbeat LED: " + (beat ? "two short flashes, like a heartbeat," : "a blink, on half the time,") +
       " " + fmt(actual, 3) + (fmt(actual, 3) === "1" ? " time" : " times") + " a second, from a " +
       fmt(params.clock_mhz, 6) + " MHz clock.",
-    "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs."
+    "While it " + (beat ? "beats" : "blinks") + ", the design is loaded and its clock runs. While reset " +
+      "is 1, it stops with the LED lit, as at its start, and starts again when reset goes back to 0."
   ]);
   L.push("module " + name + " (");
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start"],
     ["output", "wire", 1, "led", "The LED, lit when " + (low ? "0" : "1")]
   ];
   L = L.concat(ports(p));
@@ -260,7 +262,11 @@ function run(params, context) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  reg [3:0] slice = 4'd0;");
     L.push("  always @(posedge clk) begin");
-    L.push("    if (count == " + dec(divide - 1, cw) + ") begin");
+    L.push("    if (reset) begin");
+    L.push("      // Reset: back to the start, the LED lit.");
+    L.push("      count <= " + dec(0, cw) + ";");
+    L.push("      slice <= 4'd0;");
+    L.push("    end else if (count == " + dec(divide - 1, cw) + ") begin");
     L.push("      count <= " + dec(0, cw) + ";");
     L.push("      slice <= slice + 4'd1;");
     L.push("    end else begin");
@@ -273,7 +279,10 @@ function run(params, context) {
         "back to 0 by itself, since 16 doesn't fit in 4 bits."
     ]));
     L.push("  reg [3:0] slice = 4'd0;");
-    L.push("  always @(posedge clk) slice <= slice + 4'd1;");
+    L.push("  always @(posedge clk) begin");
+    L.push("    if (reset) slice <= 4'd0;  // Reset: back to the start, the LED lit.");
+    L.push("    else slice <= slice + 4'd1;");
+    L.push("  end");
   }
   L.push(beat ? "  // The LED is lit in slices 0 and 2, two short flashes." :
     "  // The LED is lit in slices 0 to 7, while bit 3 of slice is 0.");

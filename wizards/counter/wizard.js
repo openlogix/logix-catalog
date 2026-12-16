@@ -255,10 +255,12 @@ function run(params, context) {
   ].concat(byParam ? [
     "MODULUS, 2 or more, must be set where the module is instantiated: it has no default."
   ] : []).concat(usage(params, dir, N, LASTV)));
-  var p = [["input", "wire", 1, "clk", "The clock"]];
+  var p = [
+    ["input", "wire", 1, "clk", "The clock"],
+    ["input", "wire", 1, "reset", "1: back to 0, before counting"]
+  ];
   if (params.enable) p.push(["input", "wire", 1, "enable", "1: count this cycle"]);
   if (dir === "up_down") p.push(["input", "wire", 1, "down", "1: count down, 0: up"]);
-  if (params.clear) p.push(["input", "wire", 1, "clear", "1: back to 0, before counting"]);
   if (params.load) {
     p.push(["input", "wire", 1, "load", "1: take load_value, before counting"]);
     p.push(["input", "wire", w, "load_value", "At most " + LASTV]);
@@ -346,21 +348,19 @@ function run(params, context) {
   };
   var steps = dir === "up_down" ? "Counting up, " + after(false) + "; counting down, " + after(true) + "." :
     after(dir === "down").replace(/^a/, "A") + ".";
-  var first = params.clear && params.load ? " clear comes first, then load, then counting." :
-    params.clear ? " clear comes before counting." : params.load ? " load comes before counting." : "";
+  var first = params.load ? " reset comes first, then load, then counting." :
+    " reset comes before counting.";
   L = L.concat(comment("  ", ["count takes a step each cycle" + (params.enable ? " while enable is 1" : "") +
     "." + first + " " + steps]));
   L.push("  always @(posedge clk) begin");
-  var kw = "if";
-  if (params.clear) {
-    emit("    ", "if (clear)", step(zero, "1'b0", "1'b0"));
-    kw = "else if";
-  }
+  // Reset: back to 0, as at power-up.
+  emit("    ", "if (reset)", step(zero, "1'b0", "1'b0"));
+  var kw = "else if";
   if (params.load) {
     emit("    ", kw + " (load)", step("load_value", "load_value == " + last, "load_value != " + zero));
     kw = "else if";
   }
-  var head = params.enable ? (kw + " (enable)") : (kw === "if" ? "" : "else");
+  var head = params.enable ? (kw + " (enable)") : "else";
   if (dir === "up_down") {
     var ind = head ? "      " : "    ";
     if (head) open("    ", head);
@@ -386,15 +386,11 @@ function run(params, context) {
 // may be, when wrap is 1 and how to chain counters.
 function usage(params, dir, N, LASTV) {
   var u = [];
-  var ins = [];
-  if (params.clear) ins.push("clear");
-  if (params.load) ins.push("load");
-  if (ins.length) {
-    u.push((ins.length > 1 ? "When clear and load are 1 in the same cycle, clear wins; either " :
-      ins[0] + " ") + "acts" + (params.enable ? " whether or not enable is 1" : "") +
-      ", and that cycle doesn't count." +
-      (params.load ? " load_value must be at most " + LASTV + "." : ""));
-  }
+  var any = params.enable ? ", whether or not enable is 1" : "";
+  u.push("count starts at 0 at power-up, and goes back to 0 while reset is 1" + any + "." +
+    (params.load ? " load sets count to load_value" + any + ", and that cycle doesn't count;" +
+      " when reset and load are 1 in the same cycle, reset wins." +
+      " load_value must be at most " + LASTV + "." : ""));
   u.push("wrap is 1 for one cycle each round, while count is " + (dir === "up" ? LASTV :
     dir === "down" ? "0" : LASTV + " counting up, or 0 counting down") +
     (params.enable ? ", and enable is 1" : "") +

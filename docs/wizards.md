@@ -163,7 +163,7 @@ user's request); points marked (Claude's) were added to them.
   (`shown_when`), not shown greyed out: dividing by a number needs no
   frequency fields.
 - Labels are short, a word or two, the way people say them: Input and
-  Output, not Input clock and Target clock; Reset input, not Restart
+  Output, not Input clock and Target clock; Load input, not Preload
   input. The name of a Wizard says what it makes, and clients leave out
   the word Wizard where it goes without saying, such as in a menu of
   Wizards.
@@ -249,16 +249,21 @@ user's request); points marked (Claude's) were added to them.
   lint, unless asked not to) and never in testbenches, and a comment about
   the simulation code goes inside its branch.
 - Generated code follows Open Logix's rules for HDL code: every register
-  starts at 0, no reset unless the design needs one, and no x in a
-  simulation.
-- A module's clock is `clk` (`write_clk` and `read_clk` with two), and a
-  module that holds state a design may need to clear, such as a FIFO's
-  words or a bus transfer in progress, has a `reset` input, active high
-  and synchronous (one per clock domain, such as `write_reset`), always
-  there, not a parameter; what reset leaves as it was (a memory, the last
-  data read) is in an `always` block of its own. A module that needs no
-  reset may offer one as a field, Reset input (1: stop, back to its
-  start). (The reset rules are Claude's.)
+  starts at 0, and no x in a simulation. A design that needs no reset ties
+  a module's reset input to 0, as the instantiation does (below).
+- A module's clock is `clk` (`write_clk` and `read_clk` with two), and
+  every module with a clock and registers has a `reset` input (the user's
+  rule, 2026-12-15), active high and synchronous (one per clock domain,
+  such as `write_reset`), always there, never a field: while it's 1, the
+  module stops and its registers go back to the values they start with,
+  so its outputs are as at power-up. What reset leaves as it was (a
+  memory, the last data read) is in an `always` block of its own, and its
+  port's comment says what reset does (such as "1: stop, back to its
+  start"). The Reset Generator's input is `reset_in`, since its output is
+  `reset`. Memories alone (the RAM and ROM Wizards) have none, since a
+  reset can't clear them, and the PLL has no `clk`: its lock follows the
+  hardware's. The Wizards' tests check it (`tools/test_wizards.mjs`).
+  (The details are Claude's.)
 - The instantiation connects `clk` to `clk`, and every other port to a
   wire named `<module>_<port>`, declared above it; a reset's wire is tied
   to 0, with a comment. The form asks for no net names: people rename the
@@ -275,7 +280,7 @@ user's request); points marked (Claude's) were added to them.
   generic module's parameters have no default, so each instantiation
   sets them (SystemVerilog, an `.sv` file), and its instantiation shows
   example values. A value that changes the module's ports, such as how
-  many channels it has or whether it has a reset input, stays a field.
+  many channels it has or whether it has an enable input, stays a field.
   (Claude's.)
 
 ### Changing a Wizard

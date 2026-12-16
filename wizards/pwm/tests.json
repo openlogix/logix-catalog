@@ -11,9 +11,12 @@
         "module_name": "pwm_8bit_1khz",
         "contains": [
           "wire step = divide == 6'd46;",
-          "always @(posedge clk) pwm <= count < duty;",
-          ".duty(pwm_duty)",
-          "// divide counts the clock cycles of a step, 0 to 46, then starts again; step",
+          "always @(posedge clk) pwm <= !reset && count < duty;",
+          ".duty (pwm_duty)",
+          "input  wire       reset,      // 1: stop, back to its start, pwm at 0",
+          "wire pwm_reset = 1'b0;  // 1 resets pwm",
+          "    if (reset) count <= 8'd0;\n    else if (step) count <= count + 8'd1;",
+          "// divide counts the clock cycles of a step, 0 to 46, then starts again, as on",
           "// pwm is 1 for the steps before duty: duty steps of each period."
         ]
       }
@@ -29,8 +32,8 @@
           "input  wire [9:0] duty0,",
           "input  wire [9:0] duty2,",
           "output reg  [2:0] pwm = 3'd0",
-          "pwm[0] <= count < duty0;",
-          "pwm[2] <= count < duty2;",
+          "pwm[0] <= !reset && count < duty0;",
+          "pwm[2] <= !reset && count < duty2;",
           ".duty1(pwm_duty1)",
           "// Channel i's pwm[i] is 1 for the steps before its duty, duty<i>: that many"
         ],
@@ -55,7 +58,8 @@
           "    parameter integer DIVIDE,  // required, 1 to 2147483647",
           "    localparam W = DIVIDE > 1 ? $clog2(DIVIDE) : 1",
           "  wire step = divide == LAST[W-1:0];",
-          "    if (step) count <= count + 8'd1;",
+          "    else if (step) count <= count + 8'd1;",
+          "always @(posedge clk) divide <= reset || step ? '0 : divide + 1'b1;",
           "    .DIVIDE(47)"
         ],
         "lacks": ["kHz"]

@@ -11,7 +11,7 @@
         "file": "clock_divider.v",
         "contains": [
           "output reg  enable = 1'b0",
-          "enable <= count == 14'd11998;",
+          "enable <= !reset && count == 14'd11998;",
           "  // count counts clk's cycles",
           "    // enable is 1 while count is 11999."
         ]
@@ -56,7 +56,7 @@
       "expect": {
         "module_name": "clock_divider_div12000",
         "emphasized": [],
-        "contains": ["enable <= count == 14'd11998;", "1 for a cycle every 12000 cycles"],
+        "contains": ["enable <= !reset && count == 14'd11998;", "1 for a cycle every 12000 cycles"],
         "lacks": ["MHz", "kHz", " Hz"]
       }
     },
@@ -79,9 +79,9 @@
       "expect": {"emphasized": [], "contains": ["every 4 cycles."], "lacks": ["MHz"]}
     },
     {
-      "name": "A clock enable with a reset input",
+      "name": "A clock enable: reset starts it again",
       "board": "icesugar-1-5",
-      "parameters": {"reset": true},
+      "parameters": {},
       "expect": {
         "contains": [
           "input  wire reset",
@@ -91,9 +91,9 @@
       }
     },
     {
-      "name": "A divided clock with a reset input",
+      "name": "A divided clock: reset brings clk_out back to 0",
       "board": "icesugar-1-5",
-      "parameters": {"output": "clock", "divide_by": "number", "divisor": 4, "reset": true},
+      "parameters": {"output": "clock", "divide_by": "number", "divisor": 4},
       "expect": {"contains": ["if (reset) begin", "clk_out <= 1'b0;"]}
     },
     {
@@ -108,7 +108,7 @@
           "module clock_divider #(",
           "    parameter integer DIVISOR  // required, 2 to 2147483647\n) (",
           "localparam integer BEFORE_LAST = DIVISOR - 2;",
-          "enable <= count == BEFORE_LAST[W-1:0];",
+          "enable <= !reset && count == BEFORE_LAST[W-1:0];",
           "1 for a cycle every DIVISOR cycles",
           "clock_divider #(\n    .DIVISOR(1000)\n) clock_divider_i ("
         ],
@@ -116,9 +116,9 @@
       }
     },
     {
-      "name": "Divide by a parameter, a divided clock with a reset input",
+      "name": "Divide by a parameter, a divided clock",
       "board": "icesugar-1-5",
-      "parameters": {"divide_by": "parameter", "output": "clock", "reset": true},
+      "parameters": {"divide_by": "parameter", "output": "clock"},
       "expect": {
         "contains": [
           "localparam integer RISE = DIVISOR - DIVISOR / 2 - 1;",

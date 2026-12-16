@@ -254,11 +254,14 @@ function run(params, context) {
     "It asks for each LED's color by its index (0 is the first on the chain) and reads color " +
       "when it starts sending that LED, at least " + period + " clock cycles after index shows it.",
     "Each bit is " + period + " cycles of " + fmt(mhz, 6) + " MHz, 1 for " + t0 + " (a 0) or " + t1 +
-      " (a 1); a frame ends with the line at 0 for 300 us."
+      " (a 1); a frame ends with the line at 0 for 300 us.",
+    "While reset is 1, data stays at 0; then it starts again as at power-up, with the 300 us " +
+      "at 0 and LED 0, so a reset in the middle of a frame is safe."
   ]);
   L.push("module " + name + " (");
   var p = [
     ["input", "wire", 1, "clk", fmt(mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start"],
     ["input", "wire", 24, "color", "{red, green, blue}, 8 bits each"],
     ["output", "reg", iw, "index = " + dec(0, iw), "The LED whose color it reads next"],
     ["output", "reg", 1, "data = 1'b0", "To the first LED's data input"]
@@ -285,7 +288,17 @@ function run(params, context) {
     "coming in at the bottom."]));
   L.push("  reg [23:0] shift = 24'd0;");
   L.push("  always @(posedge clk) begin");
-  L.push("    if (!sending) begin");
+  L.push("    if (reset) begin");
+  L.push("      // Reset: back to the start, with data at 0, as at power-up.");
+  L.push("      data <= 1'b0;");
+  L.push("      index <= " + dec(0, iw) + ";");
+  L.push("      sending <= 1'b0;");
+  L.push("      ending <= 1'b0;");
+  L.push("      gap <= " + dec(0, gw) + ";");
+  L.push("      phase <= " + dec(0, pw) + ";");
+  L.push("      count <= 5'd0;");
+  L.push("      shift <= 24'd0;");
+  L.push("    end else if (!sending) begin");
   L.push("      data <= 1'b0;");
   L.push("      gap  <= gap + " + dec(1, gw) + ";");
   L.push("      if (gap == " + dec(gap - 1, gw) + ") begin");
