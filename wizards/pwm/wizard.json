@@ -98,6 +98,11 @@
           "value": "sixteenth",
           "label": "1/16",
           "help": "A sixteenth as bright at the most: the period has 16 times the steps."
+        },
+        {
+          "value": "thirtysecond",
+          "label": "1/32",
+          "help": "A thirty-second as bright at the most: the period has 32 times the steps."
         }
       ]
     },

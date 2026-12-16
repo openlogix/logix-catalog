@@ -290,9 +290,10 @@ function run(params, context) {
   // brightest is 1/2^k of full, and every brightness keeps its own step.
   // On and off (1 bit) is full without dimming, so its counter has k bits.
   // Dimming's choices: how many times dimmer the brightest is.
-  var dim = {none: 1, half: 2, quarter: 4, eighth: 8, sixteenth: 16}[
-    params.dimming || "none"
-  ];
+  var dims = {
+    none: 1, half: 2, quarter: 4, eighth: 8, sixteenth: 16, thirtysecond: 32
+  };
+  var dim = dims[params.dimming || "none"];
   var k = Math.round(Math.log(dim) / Math.LN2);
   var cw = bits > 1 ? bits + k : k;
   var ext = k ? cw - bits : 0;  // the 0s added on top of a brightness
