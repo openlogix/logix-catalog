@@ -46,7 +46,8 @@
         {"value": "half", "label": "1/2", "help": "Half as bright at the most."},
         {"value": "quarter", "label": "1/4", "help": "A quarter as bright at the most."},
         {"value": "eighth", "label": "1/8", "help": "An eighth as bright at the most."},
-        {"value": "sixteenth", "label": "1/16", "help": "A sixteenth as bright at the most."}
+        {"value": "sixteenth", "label": "1/16", "help": "A sixteenth as bright at the most."},
+        {"value": "thirtysecond", "label": "1/32", "help": "A thirty-second as bright at the most."}
       ],
       "help": "Lowers the brightest point without losing the dim end's steps. For very bright LEDs."
     },
@@ -81,7 +82,7 @@
       ]
     }
   ],
-  "summary": ["Bits {bits}", "{clock_mhz}"],
+  "summary": ["Bits {bits}", "{clock_mhz}", "Dimming {dimming}"],
   "ai_hints": [
     "On the board's RGB LED, the code follows its wiring: the iCE40 driver, or plain pins.",
     "Lit at applies only to an LED that isn't one of the board's.",

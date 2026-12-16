@@ -186,6 +186,15 @@
       "expect": {
         "error": "A 12 MHz clock can't make 16-bit PWM at 1 kHz. The most it can make is 0.183 kHz. Lower the frequency or the resolution."
       }
+    },
+    {
+      "name": "Dimming 1/32: a 13-bit count, the brightest 3.1%",
+      "board": "icesugar-1-5",
+      "parameters": {"dimming": "thirtysecond"},
+      "expect": {
+        "results": {"brightest": 3.1},
+        "contains": ["  reg [12:0] count = 13'd0;", "count < {5'd0, duty};"]
+      }
     }
   ]
 }

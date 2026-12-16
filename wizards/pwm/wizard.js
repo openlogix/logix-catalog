@@ -248,9 +248,10 @@ function run(params, context) {
   // Dimming: count gets k bits more than duty, so a period has 2^k times
   // the steps, and the largest duty is on for 1/2^k of what it was.
   // Dimming's choices: how many times dimmer the brightest is.
-  var dim = {none: 1, half: 2, quarter: 4, eighth: 8, sixteenth: 16}[
-    params.dimming || "none"
-  ];
+  var dims = {
+    none: 1, half: 2, quarter: 4, eighth: 8, sixteenth: 16, thirtysecond: 32
+  };
+  var dim = dims[params.dimming || "none"];
   var k = Math.round(Math.log(dim) / Math.LN2);
   var cw = bits + k;
   // With Frequency Parameter, DIVIDE sets the clock cycles per step where
