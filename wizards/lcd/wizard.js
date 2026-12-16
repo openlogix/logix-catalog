@@ -256,11 +256,14 @@ function run(params, context) {
       " times a second, asking for each character by its position: 0 to " + (cols - 1) + " is the first row, " +
       cols + " to " + (2 * cols - 1) + " the second, and so on.",
     "Each byte goes in two halves of 4 bits, top half first, on d: the LCD " +
-      "reads each half as e falls from 1 to 0."
+      "reads each half as e falls from 1 to 0.",
+    "While reset is 1 it stops, with e at 0; when reset goes back to 0, it starts the LCD again, " +
+      "as at power-up, from the 50 ms wait."
   ]);
   L.push("module " + name + " (");
   var p = [
     ["input", "wire", 1, "clk", fmt(mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start"],
     ["input", "wire", 8, "character", "At position, such as 8'd65 for A"],
     ["output", "reg", pw, "position = " + dec(0, pw), "The character it wants"],
     ["output", "wire", 1, "rs", "LCD RS: 0 for a command"],
@@ -343,7 +346,19 @@ function run(params, context) {
   L.push("    end");
   L.push("  end");
   L.push("  always @(posedge clk) begin");
-  L.push("    if (count != wait_for) begin");
+  L.push("    if (reset) begin");
+  L = L.concat(comment("      ", ["Reset: back to the start, as at power-up."]));
+  L.push("      started  <= 1'b0;");
+  L.push("      step     <= 4'd0;");
+  L.push("      in_row   <= 1'b0;");
+  L.push("      row      <= " + dec(0, roww) + ";");
+  L.push("      col      <= " + dec(0, colw) + ";");
+  L.push("      low      <= 1'b0;");
+  L.push("      part     <= 2'd0;");
+  L.push("      count    <= " + dec(0, cw) + ";");
+  L.push("      position <= " + dec(0, pw) + ";");
+  L.push("      e        <= 1'b0;");
+  L.push("    end else if (count != wait_for) begin");
   L.push("      count <= count + " + dec(1, cw) + ";");
   L.push("    end else begin");
   L.push("      count <= " + dec(0, cw) + ";");

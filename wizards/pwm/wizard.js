@@ -281,7 +281,8 @@ function run(params, context) {
   ] : []).concat([
     (one ? "duty" : "A duty") + " can change at any time and acts from the next cycle of clk, so the period it" +
       " changes in can have a pulse of neither the old length nor the new." +
-      (one ? "" : " The channels share one count, so their pulses all start together.")
+      (one ? "" : " The channels share one count, so their pulses all start together."),
+    "While reset is 1, pwm is 0; a period starts when reset goes back to 0, as at power-up."
   ]));
   if (byParam) {
     // W is in the parameter list, since it comes from DIVIDE.
@@ -293,7 +294,10 @@ function run(params, context) {
   } else {
     L.push("module " + name + " (");
   }
-  var p = [["input", "wire", 1, "clk", byParam ? "The clock" : fmt(params.clock_mhz, 6) + " MHz"]];
+  var p = [
+    ["input", "wire", 1, "clk", byParam ? "The clock" : fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start, pwm at 0"]
+  ];
   if (one) {
     p.push(["input", "wire", bits, "duty", "0 to " + (steps - 1)]);
   } else {
@@ -307,42 +311,48 @@ function run(params, context) {
   L.push(");");
   if (byParam) {
     L = L.concat(comment("  ", [
-      "divide counts the clock cycles of a step, 0 to LAST, DIVIDE - 1, then starts again; step is 1 " +
-        "in a step's last cycle, and always with DIVIDE 1. [W-1:0] takes LAST's low W bits, divide's width."
+      "divide counts the clock cycles of a step, 0 to LAST, DIVIDE - 1, then starts again, as on reset; " +
+        "step is 1 in a step's last cycle, and always with DIVIDE 1. [W-1:0] takes LAST's low W bits, " +
+        "divide's width."
     ]));
     L.push("  localparam integer LAST = DIVIDE - 1;");
     L.push("  reg [W-1:0] divide = '0;");
     L.push("  wire step = divide == LAST[W-1:0];");
-    L.push("  always @(posedge clk) divide <= step ? '0 : divide + 1'b1;");
+    L.push("  always @(posedge clk) divide <= reset || step ? '0 : divide + 1'b1;");
   } else if (divide > 1) {
     L = L.concat(comment("  ", [
-      "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ", then starts again; step is 1 " +
-        "in a step's last cycle."
+      "divide counts the clock cycles of a step, 0 to " + (divide - 1) + ", then starts again, as on " +
+        "reset; step is 1 in a step's last cycle."
     ]));
     // Verible lines a 1-bit reg up with the wire under it: "reg  divide".
     L.push("  reg " + (dw === 1 ? " " : range(dw)) + "divide = " + dec(0, dw) + ";");
     L.push("  wire step = divide == " + dec(divide - 1, dw) + ";");
-    L.push("  always @(posedge clk) divide <= step ? " + dec(0, dw) + " : divide + " + dec(1, dw) + ";");
+    L.push("  always @(posedge clk) divide <= reset || step ? " + dec(0, dw) + " : divide + " + dec(1, dw) + ";");
   }
   L = L.concat(comment("  ", [
     "count is the step in the period, 0 to " + (steps - 1) + ": it takes a step " +
       (byParam || divide > 1 ? "when step is 1" : "each cycle") + ", and goes from " + (steps - 1) +
-      " back to 0 by itself, since " + steps + " doesn't fit in " + (bits === 1 ? "1 bit" : bits + " bits") + "."
+      " back to 0 by itself, since " + steps + " doesn't fit in " + (bits === 1 ? "1 bit" : bits + " bits") +
+      ". Reset brings it back to 0."
   ]));
   L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
   L.push("  always @(posedge clk) begin");
-  L.push(byParam || divide > 1 ? "    if (step) count <= count + " + dec(1, bits) + ";" : "    count <= count + " + dec(1, bits) + ";");
+  L.push("    if (reset) count <= " + dec(0, bits) + ";");
+  L.push(byParam || divide > 1 ? "    else if (step) count <= count + " + dec(1, bits) + ";" :
+    "    else count <= count + " + dec(1, bits) + ";");
   L.push("  end");
   if (one) {
-    L.push("  // pwm is 1 for the steps before duty: duty steps of each period.");
-    L.push("  always @(posedge clk) pwm <= count < duty;");
+    L = L.concat(comment("  ", [
+      "pwm is 1 for the steps before duty: duty steps of each period. !reset keeps it at 0 on reset."
+    ]));
+    L.push("  always @(posedge clk) pwm <= !reset && count < duty;");
   } else {
     L = L.concat(comment("  ", [
       "Channel i's pwm[i] is 1 for the steps before its duty, duty" + "<i>: that many steps of each " +
-        "period. The channels share count, so their periods start together."
+        "period. The channels share count, so their periods start together. !reset keeps them at 0 on reset."
     ]));
     L.push("  always @(posedge clk) begin");
-    for (var c = 0; c < n; c++) L.push("    pwm[" + c + "] <= count < duty" + c + ";");
+    for (var c = 0; c < n; c++) L.push("    pwm[" + c + "] <= !reset && count < duty" + c + ";");
     L.push("  end");
   }
   L.push("endmodule");

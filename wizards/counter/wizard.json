@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
   "name": "Counter Wizard",
-  "description": "Counts up, down or both through a chosen number of values, with optional enable, clear and load.",
+  "description": "Counts up, down or both through a chosen number of values, with optional enable and load, and a reset back to 0.",
   "group": "math",
   "api": 1,
   "context": 1,
@@ -58,13 +58,6 @@
       "type": "boolean",
       "default": false,
       "help": "Count only while enable is 1, such as a clock enable."
-    },
-    {
-      "id": "clear",
-      "label": "Clear input",
-      "type": "boolean",
-      "default": false,
-      "help": "An input that sets the count back to 0."
     },
     {
       "id": "load",

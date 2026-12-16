@@ -13,8 +13,12 @@
           "assign p = o[21:0];",
           "wire [21:0] multiplier_p;",
           ".A_SIGNED                (1'b1),",
-          "output wire signed [21:0] p     // a * b, 2 cycles after them",
-          "// bits. a and b are widened to the block's 16 bits, with copies of their sign"
+          "output wire signed [21:0] p       // a * b, 2 cycles after them",
+          "    input  wire               reset,  // 1: stop, p back to 0",
+          ".IRSTTOP   (reset),",
+          ".IRSTBOT   (reset),",
+          "// reset is 1, not at the next rising edge of clk. a and b are widened to the",
+          "wire multiplier_reset = 1'b0;  // 1 resets multiplier"
         ],
         "lacks": ["board", "adders and accumulators"],
         "warnings": 0
@@ -44,7 +48,10 @@
       "parameters": {"width_a": 18, "width_b": 18},
       "expect": {
         "results": {"product_bits": 36, "cell": "MULT18X18D"},
-        "contains": ["rp <= ra * rb;"],
+        "contains": [
+          "rp <= ra * rb;",
+          "    if (reset) begin\n      ra <= 18'd0;\n      rb <= 18'd0;\n      rp <= 36'd0;\n    end else begin"
+        ],
         "warnings": 0
       }
     },

@@ -320,9 +320,9 @@ function run(params, context) {
   ] : []).concat([
     // How to use it: when it starts and what reset does (docs/wizards.md).
     enable ?
-      "It counts from power-up" + (params.reset ? ", and again from when reset goes back to 0 (enable stays 0 while reset is 1)" : "") +
+      "It counts from power-up, and again from when reset goes back to 0 (enable stays 0 while reset is 1)" +
         ": enable is first 1 after " + (byParam ? "DIVISOR - 1" : String(divide - 1)) + " cycles of clk, then once every " + n + "." :
-      "clk_out starts at 0" + (params.reset ? ", and goes back to 0 while reset is 1" : "") +
+      "clk_out starts at 0, and goes back to 0 while reset is 1" +
         "; it first rises after " + (byParam ? "DIVISOR - DIVISOR / 2" : String(divide - Math.floor(divide / 2))) + " cycles of clk."
   ]));
   if (byParam) {
@@ -334,12 +334,10 @@ function run(params, context) {
   }
   var p = [
     ["input", "wire", 1, "clk", byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start"],
     enable ? ["output", "reg", 1, "enable = 1'b0", "1 for a cycle every " + n + " cycles"] :
       ["output", "reg", 1, "clk_out = 1'b0", byNumber ? "clk / " + n : freqText(actual)]
   ];
-  if (params.reset) {
-    p.splice(1, 0, ["input", "wire", 1, "reset", "1: stop, back to its start"]);
-  }
   L = L.concat(ports(p));
   L.push(");");
   // The body, with comments for beginners: what count does, when the
@@ -370,29 +368,26 @@ function run(params, context) {
   var cut = byParam ? " [W-1:0] takes the low W bits of a number, the count's width." : "";
   if (enable) {
     L = L.concat(comment("    ", [
-      (params.reset ? "On reset, or once" : "Once") + " count is at its last value, " + lastText +
+      "On reset, or once count is at its last value, " + lastText +
         " (enable is 1 then), it starts again from 0."
     ]));
-    L.push("    if (" + (params.reset ? "reset || " : "") + "enable) count <= " + z + ";");
+    L.push("    if (reset || enable) count <= " + z + ";");
     L.push("    else count <= count + " + (byParam ? "1'b1" : dec(1, cw)) + ";");
     L = L.concat(comment("    ", [
       "enable is 1 while count is " + lastText + ". It's set one cycle early, when count is " +
         (byParam ? "BEFORE_LAST" : String(divide - 2)) + ", so it comes from a register (a flip-flop): " +
         "the logic it drives gets the whole clock cycle." +
-        (params.reset ? " !reset keeps it at 0 after a reset." : "") + cut
+        " !reset keeps it at 0 after a reset." + cut
     ]));
-    L.push("    enable <= " + (params.reset ? "!reset && " : "") + "count == " +
+    L.push("    enable <= !reset && count == " +
       (byParam ? "BEFORE_LAST[W-1:0]" : dec(divide - 2, cw)) + ";");
   } else {
-    var ind = "    ";
-    if (params.reset) {
-      L.push("    if (reset) begin");
-      L = L.concat(comment("      ", ["Reset: back to the start, with clk_out at 0."]));
-      L.push("      count <= " + z + ";");
-      L.push("      clk_out <= 1'b0;");
-      L.push("    end else begin");
-      ind = "      ";
-    }
+    var ind = "      ";
+    L.push("    if (reset) begin");
+    L = L.concat(comment("      ", ["Reset: back to the start, with clk_out at 0."]));
+    L.push("      count <= " + z + ";");
+    L.push("      clk_out <= 1'b0;");
+    L.push("    end else begin");
     L = L.concat(comment(ind, ["After its last value, " + lastText + ", count starts again from 0." + cut]));
     if (byParam) {
       L.push(ind + "if (count == LAST[W-1:0]) count <= " + z + ";");
@@ -418,7 +413,7 @@ function run(params, context) {
       L.push(ind + "clk_out <= " + (rise ? "count >= " + dec(rise, cw) + " && " : "") +
         "count != " + dec(divide - 1, cw) + ";");
     }
-    if (params.reset) L.push("    end");
+    L.push("    end");
   }
   L.push("  end");
   L.push("endmodule");

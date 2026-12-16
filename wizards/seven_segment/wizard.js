@@ -270,11 +270,14 @@ function run(params, context) {
       ", from a " + fmt(params.clock_mhz, 6) + " MHz clock.",
     "Segments: bit 0 is a, then b, c, d, e, f, g" + (dots ? " and the decimal point (bit 7)" : "") +
       ", each lit when " + (segLow ? "0" : "1") + ". A digit is on when its pin is " +
-      (digLow ? "0" : "1") + "; digit 0 is the rightmost."
+      (digLow ? "0" : "1") + "; digit 0 is the rightmost.",
+    "While reset is 1, the display is dark, as at power-up" +
+      (n > 1 ? ", and it starts again from digit 0" : "") + "."
   ]);
   L.push("module " + name + " (");
   var list = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, display dark"],
     ["input", "wire", 4 * n, "value", n > 1 ? "A hex digit each, digit 0's lowest" : "The hex digit"]
   ];
   if (dots) list.push(["input", "wire", n, "dots", n > 1 ? "Each digit's decimal point, lit when 1" : "The decimal point, lit when 1"]);
@@ -293,7 +296,11 @@ function run(params, context) {
     L.push("  reg " + range(cw) + "count = " + dec(0, cw) + ";");
     L.push("  reg " + range(dw) + "digit = " + dec(0, dw) + ";");
     L.push("  always @(posedge clk) begin");
-    L.push("    if (count == " + dec(divide - 1, cw) + ") begin");
+    L.push("    if (reset) begin");
+    L.push("      // Reset: back to the start, with digit 0.");
+    L.push("      count <= " + dec(0, cw) + ";");
+    L.push("      digit <= " + dec(0, dw) + ";");
+    L.push("    end else if (count == " + dec(divide - 1, cw) + ") begin");
     L.push("      count <= " + dec(0, cw) + ";");
     if (Math.pow(2, dw) === n) {
       L.push("      digit <= digit + " + dec(1, dw) + ";");
@@ -310,25 +317,29 @@ function run(params, context) {
   }
   L.push("  wire [3:0] hex = " + (n > 1 ? "value[digit*4+:4]" : "value") + ";");
   L = L.concat(comment("  ", ["The segments that show hex, g to a, 1 for lit: a case picks them " +
-    "on every clock cycle."]));
+    "on every clock cycle, or none on reset."]));
   // Two spaces after reg: Verible lines it up with the wire above.
   L.push("  reg  [6:0] pattern = 7'd0;");
   L.push("  always @(posedge clk) begin");
-  L.push("    case (hex)");
+  L.push("    if (reset) begin");
+  L.push("      pattern <= 7'd0;");
+  L.push("    end else begin");
+  L.push("      case (hex)");
   SEGMENTS.forEach(function (s, i) {
-    L.push("      " + pad("4'd" + i + ":", 6) + " pattern <= 7'b" + s + ";");
+    L.push("        " + pad("4'd" + i + ":", 6) + " pattern <= 7'b" + s + ";");
   });
-  L.push("    endcase");
+  L.push("      endcase");
+  L.push("    end");
   L.push("  end");
   if (n > 1) {
     L.push("  // The digit that pattern is for: digit, a cycle late as pattern is.");
     L.push("  reg " + range(dw) + "shown = " + dec(0, dw) + ";");
-    L.push("  always @(posedge clk) shown <= digit;");
+    L.push("  always @(posedge clk) shown <= reset ? " + dec(0, dw) + " : digit;");
   }
   if (dots) {
     L.push("  // The digit's decimal point, 1 for lit, a cycle later as pattern is.");
     L.push("  reg dot = 1'b0;");
-    L.push("  always @(posedge clk) dot <= " + (n > 1 ? "dots[digit]" : "dots") + ";");
+    L.push("  always @(posedge clk) dot <= !reset && " + (n > 1 ? "dots[digit]" : "dots") + ";");
   }
   var lit = dots ? "{dot, pattern}" : "pattern";
   var notes = [];

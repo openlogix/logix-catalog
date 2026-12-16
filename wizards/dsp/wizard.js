@@ -254,7 +254,8 @@ function run(params, context) {
   var s = signed ? " signed" : "";
   var L = comment("", [
     "Multiplier: P = A * B, " + (signed ? "signed" : "unsigned") + ", " + wa + " by " + wb +
-      " bits. P comes 2 clock cycles after A and B, and a new multiply can start every cycle.",
+      " bits. P comes 2 clock cycles after A and B, and a new multiply can start every cycle." +
+      " While reset is 1, its registers, p included, are 0, as at power-up.",
     cell ? (mac ? "On this FPGA the build doesn't put a multiply in a DSP block by itself, so " +
         "the code places one." :
       "The build puts the multiply and its registers in one of the FPGA's DSP blocks.") :
@@ -263,6 +264,7 @@ function run(params, context) {
   L.push("module " + name + " (");
   var p = [
     ["input", "wire", 1, "clk", "Works at its rising edge"],
+    ["input", "wire", 1, "reset", "1: stop, p back to 0"],
     ["input", "wire" + s, wa, "a", "The first number"],
     ["input", "wire" + s, wb, "b", "The second number"],
     ["output", "wire" + s, wp, "p", "a * b, 2 cycles after them"]
@@ -283,13 +285,19 @@ function run(params, context) {
     G.push("  reg" + s + " " + rg(wb) + "rb = " + zero(wb) + ";");
     G.push("  reg" + s + " " + rg(wp) + "rp = " + zero(wp) + ";");
     G = G.concat(comment("  ", [
-      "ra and rb hold a and b, and rp their product, all 0 at the start. At each rising edge " +
-        "of clk, ra and rb take a and b, and rp takes ra * rb, so p comes 2 cycles after a and b." +
+      "ra and rb hold a and b, and rp their product, all 0 at the start and while reset is 1. At each " +
+        "rising edge of clk, ra and rb take a and b, and rp takes ra * rb, so p comes 2 cycles " +
+        "after a and b." +
         (signed ? " signed makes * multiply them as signed numbers (two's complement)." : "") +
         (cell && !mac ? " The DSP blocks hold these registers." : "")
     ]));
     G.push("  always @(posedge clk) begin");
-    G = G.concat(alignAssignments(["    ra <= a;", "    rb <= b;", "    rp <= ra * rb;"]));
+    G.push("    if (reset) begin");
+    G = G.concat(alignAssignments(["      ra <= " + zero(wa) + ";", "      rb <= " + zero(wb) + ";",
+      "      rp <= " + zero(wp) + ";"]));
+    G.push("    end else begin");
+    G = G.concat(alignAssignments(["      ra <= a;", "      rb <= b;", "      rp <= ra * rb;"]));
+    G.push("    end");
     G.push("  end");
     G.push("  assign p = rp;");
     return G;
@@ -320,7 +328,8 @@ function run(params, context) {
     L = L.concat(comment("  ", [
       "The block keeps A and B in registers and their product in another, whose top and " +
         "bottom halves make its 32-bit result, o" + (wp < 32 ? ", of which p is the low " + wp +
-        " bits." : ".") + (wa < 16 || wb < 16 ? " a and b are widened to the block's 16 bits, " +
+        " bits." : ".") + " reset clears them through IRSTTOP and IRSTBOT, which act as " +
+        "soon as reset is 1, not at the next rising edge of clk." + (wa < 16 || wb < 16 ? " a and b are widened to the block's 16 bits, " +
         (signed ? "with copies of their sign bit in front ({n{x}} repeats x n times)." :
           "with 0s in front.") : "")
     ]));
@@ -332,7 +341,7 @@ function run(params, context) {
     var con = [
       ["CLK", "clk"], ["CE", "1'b1"], ["A", ext("a", wa)], ["B", ext("b", wb)], ["C", "16'd0"],
       ["D", "16'd0"], ["AHOLD", "1'b0"], ["BHOLD", "1'b0"], ["CHOLD", "1'b0"], ["DHOLD", "1'b0"],
-      ["IRSTTOP", "1'b0"], ["IRSTBOT", "1'b0"], ["ORSTTOP", "1'b0"], ["ORSTBOT", "1'b0"],
+      ["IRSTTOP", "reset"], ["IRSTBOT", "reset"], ["ORSTTOP", "1'b0"], ["ORSTBOT", "1'b0"],
       ["OLOADTOP", "1'b0"], ["OLOADBOT", "1'b0"], ["ADDSUBTOP", "1'b0"], ["ADDSUBBOT", "1'b0"],
       ["OHOLDTOP", "1'b0"], ["OHOLDBOT", "1'b0"], ["CI", "1'b0"], ["ACCUMCI", "1'b0"],
       ["SIGNEXTIN", "1'b0"], ["O", "o"], ["CO", ""], ["ACCUMCO", ""], ["SIGNEXTOUT", ""]

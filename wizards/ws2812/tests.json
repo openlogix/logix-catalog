@@ -9,6 +9,9 @@
         "file": "ws2812.v",
         "contains": [
           "index = 3'd0,",
+          "input  wire        reset,",
+          "    if (reset) begin\n      // Reset: back to the start, with data at 0, as at power-up.",
+          "    end else if (!sending) begin",
           "{color[15:8], color[23:16], color[7:0]}",
           "shift[23] ? 4'd10 : 4'd5",
           "wire [23:0] ws2812_color;",
@@ -24,7 +27,11 @@
       "parameters": {"leds": 1, "order": "rgb"},
       "expect": {
         "results": {"bit_cycles": 125},
-        "contains": ["wire [23:0] bits = color;", "wire last = index == 1'd0;"]
+        "contains": [
+          "wire [23:0] bits = color;",
+          "      index   <= 1'd0;",
+          "wire last = index == 1'd0;"
+        ]
       }
     },
     {

@@ -244,11 +244,14 @@ function run(params, context) {
       (one ? "its pin keeps" : "a pin keeps") + " its new level for " + fmt(params.time_ms, 3) +
       " ms, so a button's bounces count as one press.",
     "The " + fmt(params.time_ms, 3) + " ms are " + cycles + " cycles of the " + fmt(params.clock_mhz, 6) +
-      " MHz clock."
+      " MHz clock.",
+    "While reset is 1, every button counts as released (pressed is 0), as at power-up" +
+      (pulses ? ", with no pulses." : ".")
   ]);
   var w = n;
   var p = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop, all released"],
     ["input", "wire", w, "buttons", (one ? "The pin, " : "The pins, ") + (low ? "0" : "1") + " while pressed"],
     ["output", "reg", w, "pressed = " + dec(0, w), "1 while pressed"]
   ];
@@ -266,8 +269,13 @@ function run(params, context) {
   L.push("  reg " + range(w) + "sync0 = " + dec(0, w) + ";");
   L.push("  reg " + range(w) + "sync1 = " + dec(0, w) + ";");
   L.push("  always @(posedge clk) begin");
-  L.push("    sync0 <= " + (low ? "~buttons" : "buttons") + ";");
-  L.push("    sync1 <= sync0;");
+  L.push("    if (reset) begin");
+  L.push("      sync0 <= " + dec(0, w) + ";");
+  L.push("      sync1 <= " + dec(0, w) + ";");
+  L.push("    end else begin");
+  L.push("      sync0 <= " + (low ? "~buttons" : "buttons") + ";");
+  L.push("      sync1 <= sync0;");
+  L.push("    end");
   L.push("  end");
   var body = function (ind) {
     var B = [];
@@ -285,7 +293,11 @@ function run(params, context) {
       B.push(ind + "  " + at("on_press") + " <= 1'b0;");
       B.push(ind + "  " + at("on_release") + " <= 1'b0;");
     }
-    B.push(ind + "  if (" + at("sync1") + " == " + at("pressed") + ") begin");
+    B = B.concat(comment(ind + "  ", ["Reset: back to the start, released."]));
+    B.push(ind + "  if (reset) begin");
+    B.push(ind + "    count <= " + dec(0, cw) + ";");
+    B.push(ind + "    " + at("pressed") + " <= 1'b0;");
+    B.push(ind + "  end else if (" + at("sync1") + " == " + at("pressed") + ") begin");
     B.push(ind + "    count <= " + dec(0, cw) + ";");
     B.push(ind + "  end else if (count == " + dec(cycles - 1, cw) + ") begin");
     B.push(ind + "    count <= " + dec(0, cw) + ";");

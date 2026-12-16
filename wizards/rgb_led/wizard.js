@@ -312,11 +312,13 @@ function run(params, context) {
       (bits > 1 ? "a brightness from 0 (off) to " + (steps - 1) + " (full), by PWM at " +
         fmt(pwmHz / 1000, 4) + " kHz" : "on (1) or off (0)") + ".",
     "The LED is on " + where + ".",
+    "While reset is 1, every color is off, as at power-up.",
     fpgaLine(context)
   ]);
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: every color off"],
     ["input", "wire", bits, "red", bits > 1 ? "Red's brightness" : "1 lights red"],
     ["input", "wire", bits, "green", bits > 1 ? "Green's brightness" : "1 lights green"],
     ["input", "wire", bits, "blue", bits > 1 ? "Blue's brightness" : "1 lights blue"],
@@ -327,19 +329,21 @@ function run(params, context) {
   if (bits > 1) {
     L = L.concat(comment("  ", ["Counts clock cycles from 0 to " + (steps - 1) +
       ", then overflows back to 0: one PWM period. A color is lit while its " +
-      "brightness is more than count."]));
+      "brightness is more than count. Reset brings it back to 0."]));
     L.push("  reg " + range(bits) + "count = " + dec(0, bits) + ";");
-    L.push("  always @(posedge clk) count <= count + " + dec(1, bits) + ";");
+    L.push("  always @(posedge clk) begin");
+    L.push("    if (reset) count <= " + dec(0, bits) + ";");
+    L.push("    else count <= count + " + dec(1, bits) + ";");
+    L.push("  end");
   }
   L = L.concat(comment("  ", ["Each color is lit while its bit here is 1: [0] red, [1] green, " +
     "[2] blue. It's set on every clock cycle" + (bits > 1 ? ", from comparing each brightness " +
-    "with count" : "") + "; {a, b, c} joins bits, c lowest."]));
+    "with count" : "") + "; {a, b, c} joins bits, c lowest. Reset turns every color off."]));
   L.push("  reg [2:0] lit = 3'd0;");
-  if (bits > 1) {
-    L.push("  always @(posedge clk) lit <= {blue > count, green > count, red > count};");
-  } else {
-    L.push("  always @(posedge clk) lit <= {blue, green, red};");
-  }
+  L.push("  always @(posedge clk) begin");
+  L.push("    if (reset) lit <= 3'd0;");
+  L.push("    else lit <= " + (bits > 1 ? "{blue > count, green > count, red > count};" : "{blue, green, red};"));
+  L.push("  end");
   if (drv) {
     var cell = drv.kind === "up" ? "SB_RGBA_DRV" : "SB_RGB_DRV";
     var pinsBits = drv.kind === "up" ? cur.up[1] : LP_BITS[lpMa];

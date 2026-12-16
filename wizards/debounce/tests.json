@@ -12,7 +12,10 @@
           "sync0 <= buttons;",
           "begin : button",
           ".buttons(debounce_buttons)",
-          "// The generate loop makes a copy of this logic for each button, i."
+          "// The generate loop makes a copy of this logic for each button, i.",
+          "    input  wire       reset,          // 1: stop, all released",
+          "        if (reset) begin\n          count      <= 18'd0;\n          pressed[i] <= 1'b0;\n        end else if (sync1[i] == pressed[i]) begin",
+          "wire debounce_reset = 1'b0;  // 1 resets debounce"
         ],
         "lacks": ["on_press"]
       }
@@ -35,7 +38,9 @@
           "on_release <= !sync1;",
           "wire key_on_press;",
           "// sync0 and sync1 hold the pins, inverted so 1 means pressed, one cycle",
-          "// on_press and on_release are 0 unless set below: in an always block, the"
+          "// on_press and on_release are 0 unless set below: in an always block, the",
+          "    if (reset) begin\n      sync0 <= 1'd0;\n      sync1 <= 1'd0;\n    end else begin\n      sync0 <= ~buttons;",
+          "// While reset is 1, every button counts as released (pressed is 0), as at"
         ],
         "lacks": ["genvar"]
       }

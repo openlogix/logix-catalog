@@ -262,11 +262,14 @@ function run(params, context) {
       (signed ? "signed: -" + (half - 1) + " to " + (half - 1) + "." :
         "unsigned: 1 to " + (2 * half - 1) + ", " + half + " at the middle."),
     "A " + p + "-bit phase grows by STEP each cycle, and its top " + a + " bits pick one of the " + n +
-      " samples of a table that holds one period of the sine."
+      " samples of a table that holds one period of the sine.",
+    "While reset is 1, the sample settles on the middle; the sine starts again from its start " +
+      "when reset goes back to 0."
   ]);
   L.push("module " + name + " (");
   var portList = [
     ["input", "wire", 1, "clk", fmt(params.clock_mhz, 6) + " MHz"],
+    ["input", "wire", 1, "reset", "1: stop at the sine's start"],
     ["output", "wire", b, "sample",
       (signed ? "-" + (half - 1) + " to " + (half - 1) : "1 to " + (2 * half - 1)) + ", a new one each cycle"]
   ];
@@ -297,11 +300,18 @@ function run(params, context) {
   L = L.concat(comment("  ", ["value holds the sample read from the table, 0 at the start."]));
   L.push("  reg " + range(b) + "value = " + dec(0, b) + ";");
   L = L.concat(comment("  ", [
-    "At each rising edge of clk, phase grows by STEP and value takes the sample that phase's top " +
-      a + " bits, phase[" + (p - 1) + ":" + (p - a) + "], pick."
+    "At each rising edge of clk, phase grows by STEP; reset sets it back to 0, the sine's start."
   ]));
   L.push("  always @(posedge clk) begin");
-  L.push("    phase <= phase + STEP;");
+  L.push("    if (reset) phase <= " + dec(0, p) + ";");
+  L.push("    else phase <= phase + STEP;");
+  L.push("  end");
+  L = L.concat(comment("  ", [
+    "value takes the sample that phase's top " + a + " bits, phase[" + (p - 1) + ":" + (p - a) +
+      "], pick. reset leaves it reading the table (a memory's read is best without a reset), " +
+      "so while reset is 1 it settles on sine[0], the middle."
+  ]));
+  L.push("  always @(posedge clk) begin");
   L.push("    value <= sine[phase[" + (p - 1) + ":" + (p - a) + "]];");
   L.push("  end");
   if (signed) {

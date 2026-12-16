@@ -11,16 +11,21 @@
           "output reg  reset = 1'b0",
           "reg [4:0] count = 5'd0;",
           "always @(posedge clk) begin",
-          "if (count != 5'd16) count <= count + 5'd1;",
-          "reset <= count != 5'd16;"
+          "input  wire reset_in,",
+          "in <= {in[0], reset_in};",
+          "if (in[1]) count <= 5'd0;",
+          "else if (count != 5'd16) count <= count + 5'd1;",
+          "reset <= in[1] || count != 5'd16;",
+          "wire reset_gen_reset_in = 1'b0;  // 1 to reset",
+          "wire reset_gen_reset;\n"
         ],
-        "lacks": ["reset_in", "ready"]
+        "lacks": ["ready"]
       }
     },
     {
-      "name": "A reset input, 1000 cycles",
+      "name": "1000 cycles, and 1002 after reset_in",
       "board": "arty-s7-25",
-      "parameters": {"reset_input": true, "period": 1000},
+      "parameters": {"period": 1000},
       "expect": {
         "results": {"cycles": 1000, "after_input": 1002},
         "contains": [
@@ -38,7 +43,7 @@
       "name": "One cycle, the shortest",
       "board": "icesugar-1-5",
       "parameters": {"period": 1},
-      "expect": {"contains": ["reg count = 1'd0;", "reset <= count != 1'd1;"]}
+      "expect": {"contains": ["reg count = 1'd0;", "reset <= in[1] || count != 1'd1;"]}
     },
     {
       "name": "Too long a period",

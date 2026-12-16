@@ -16,7 +16,9 @@
           "values[128] = 8'd56;",
           "values[255] = 8'd255;",
           "output reg  [7:0] y = 8'd0",
-          "always @(posedge clk) y <= values[x];",
+          "    input  wire       reset,    // 1: y back to 0",
+          "    if (reset) y <= 8'd0;\n    else y <= values[x];",
+          "wire gamma_8bit_reset = 1'b0;  // 1 resets gamma_8bit",
           "wire [7:0] gamma_8bit_y;"
         ]
       }
@@ -61,7 +63,8 @@
           "output reg signed [9:0] y = 10'sd0",
           "values[0]  = 10'sd511;",
           "values[32] = -10'sd511;",
-          "values[16] = 10'sd0;"
+          "values[16] = 10'sd0;",
+          "if (reset) y <= 10'sd0;"
         ]
       }
     },

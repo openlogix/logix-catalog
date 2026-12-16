@@ -14,7 +14,13 @@
           "wire [7:0] lcd_character;",
           "// The part of sending 4 bits: 0 sets d, 1 raises e, 2 lowers e. Each part",
           "always @(*) makes logic, not registers:",
-          "      wait_for = CHAR;"
+          "      wait_for = CHAR;",
+          "input  wire       reset,            // 1: stop, back to its start",
+          "    if (reset) begin",
+          "      started  <= 1'b0;",
+          "      e        <= 1'b0;",
+          "    end else if (count != wait_for) begin",
+          "wire lcd_reset = 1'b0;  // 1 resets lcd"
         ],
         "lacks": ["RW pin", " ? POWER :"]
       }

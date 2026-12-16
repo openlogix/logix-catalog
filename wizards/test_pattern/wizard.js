@@ -260,9 +260,16 @@ function run(params, context) {
     "The checker takes the first value it gets as its start, then expects each value to " +
       "follow the one before. A wrong value counts twice: itself, and the value after it, " +
       "which the checker follows from there."
-  ] : []));
+  ] : []).concat([
+    "While reset is 1, it stops and goes back to its start, as at power-up" +
+      (gen ? ": pattern to 0" : "") + (chk ? (gen ? ", and" : ":") + " the checker with no errors and no value to follow" : "") +
+      "."
+  ]));
 
-  var p = [["input", "wire", 1, "clk", "Works at its rising edge"]];
+  var p = [
+    ["input", "wire", 1, "clk", "Works at its rising edge"],
+    ["input", "wire", 1, "reset", "1: stop, back to its start"]
+  ];
   if (gen) {
     p.push(["input", "wire", 1, "step", "1: move to the next value"]);
     p.push(["output", "reg", w, "pattern = " + dec(0, w), "The pattern's value"]);
@@ -302,11 +309,12 @@ function run(params, context) {
   if (gen) {
     L.push("");
     L = L.concat(comment("  ", [
-      "pattern holds the generator's value, 0 at the start. At each rising edge of clk where " +
+      "pattern holds the generator's value, 0 at the start and on reset. At each rising edge of clk where " +
         "step is 1, it moves to the next value."
     ]));
     L.push("  always @(posedge clk) begin");
-    L.push("    if (step) pattern <= next(pattern);");
+    L.push("    if (reset) pattern <= " + dec(0, w) + ";");
+    L.push("    else if (step) pattern <= next(pattern);");
     L.push("  end");
   }
   if (chk) {
@@ -314,14 +322,19 @@ function run(params, context) {
     L.push("  reg " + range(w) + "last = " + dec(0, w) + ";  // The value checked last");
     L = L.concat(comment("  ", [
       "At each rising edge of clk where check_valid is 1, the checker keeps check_data in last, " +
-        "as the value to follow, and checking turns 1 for good. From the second value on, a " +
+        "as the value to follow, and checking turns 1 until a reset. From the second value on, a " +
         "value other than next(last) sets mismatch and adds 1 to errors, which stops at 65535.",
       "mismatch <= 1'b0 comes first, so mismatch is 0 in every cycle where the lines after it " +
         "don't set it: the last assignment in a cycle wins."
     ]));
     L.push("  always @(posedge clk) begin");
     L.push("    mismatch <= 1'b0;");
-    L.push("    if (check_valid) begin");
+    L.push("    if (reset) begin");
+    L.push("      // Reset: back to the start, with no value to follow and no errors.");
+    L.push("      checking <= 1'b0;");
+    L.push("      last <= " + dec(0, w) + ";");
+    L.push("      errors <= 16'd0;");
+    L.push("    end else if (check_valid) begin");
     L.push("      checking <= 1'b1;");
     L.push("      last     <= check_data;");
     L.push("      if (checking && check_data != next(last)) begin");

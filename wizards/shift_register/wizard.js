@@ -236,7 +236,10 @@ function run(params, context) {
     (params.load ? "load takes data_in all at once, to send it out bit by bit. " : "") +
       "data shows every bit, to take bits in one by one and read them all at once."
   ]);
-  var p = [["input", "wire", 1, "clk", "Shifts at its rising edge"]];
+  var p = [
+    ["input", "wire", 1, "clk", "Shifts at its rising edge"],
+    ["input", "wire", 1, "reset", "1: every bit back to 0"]
+  ];
   if (params.enable) p.push(["input", "wire", 1, "shift", "1: shift this cycle"]);
   p.push(["input", "wire", 1, "serial_in", "The bit that enters at bit " + inBit]);
   if (params.load) {
@@ -253,20 +256,21 @@ function run(params, context) {
   var rest = w === 2 ? "bit " + (msb ? 0 : 1) : msb ? "bits " + (top - 1) + " to 0" : "bits " + top + " to 1";
   var joins = msb ? rest + " and serial_in" : "serial_in and " + rest;
   L = L.concat(comment("  ", [
-    "data holds the bits, 0 at the start. " +
+    "data holds the bits, 0 at the start and while reset is 1. " +
       (params.load ? "Where load is 1, it takes data_in. " : "") +
       (params.load ? "Otherwise" : "At each rising edge of clk") + (params.enable ? ", where shift is 1" : "") +
       ", every bit moves one place toward bit " + outBit + ", bit " + outBit + " leaves and serial_in enters at bit " +
       inBit + ". " + shifted + " joins " + joins + " into " + w + " bits: data shifted by one."
   ]));
   L.push("  always @(posedge clk) begin");
+  L.push("    if (reset) data <= " + dec(0, w) + ";");
   if (params.load) {
-    L.push("    if (load) data <= data_in;");
+    L.push("    else if (load) data <= data_in;");
     L.push("    else " + (params.enable ? "if (shift) " : "") + "data <= " + shifted + ";");
   } else if (params.enable) {
-    L.push("    if (shift) data <= " + shifted + ";");
+    L.push("    else if (shift) data <= " + shifted + ";");
   } else {
-    L.push("    data <= " + shifted + ";");
+    L.push("    else data <= " + shifted + ";");
   }
   L.push("  end");
   L.push("endmodule");
