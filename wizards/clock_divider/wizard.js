@@ -64,6 +64,12 @@ function comment(ind, parts) {
   return lines;
 }
 
+// The description above the module (docs/wizards.md): `first` says what
+// it is and does, then one line per point, never wrapped.
+function describe(first, points) {
+  return ["// " + first].concat(points.map(function (p) { return "// - " + p; }));
+}
+
 function pad(s, n) { while (s.length < n) s += " "; return s; }
 
 // A module's ports, as Verible formats them: direction, kind, width and
@@ -309,26 +315,26 @@ function run(params, context) {
   var clockText = byNumber ? "" : fmt(params.clock_mhz, 6) + " MHz clock";
   var first = byParam ? (enable ? "DIVISOR - 1" : "DIVISOR - DIVISOR / 2") :
     String(enable ? divide - 1 : divide - Math.floor(divide / 2));
-  // What it does, how to use it, then what reset and power-up do
-  // (docs/wizards.md): short sentences, one idea each.
-  var L = comment("", (enable ? [
-    (byNumber ? "A tick every " + n + " cycles of clk" : "A " + freq + " tick from a " + clockText) +
-      ": tick is 1 for one clk cycle out of every " + n + ".",
-    "Logic that should run " + (byNumber ? n + " times slower" : "at " + freq) +
-      " stays on clk and does its slow work only in the cycles where tick is 1; " +
-      "the rest, such as reset, runs on every cycle."
+  // What it does, how to use it, then what reset and power-up do, in
+  // short lines (docs/wizards.md).
+  var L = describe(enable ?
+    (byNumber ? "Clock divider: tick is 1 for one clk cycle out of every " + n + "." :
+      "Clock divider: a " + freq + " tick from a " + clockText + ".") :
+    (byNumber ? "Clock divider: clk_out is clk divided by " + n + "." :
+      "Clock divider: a " + freq + " clock from a " + clockText + "."),
+  (byNumber ? [] : [enable ? "tick is 1 for one clk cycle out of every " + n + "." :
+    "clk_out is clk divided by " + n + "."]).concat(enable ? [
+    "Slower logic stays on clk and does its work only when tick is 1.",
+    "The rest of the logic, such as reset, runs on every clk cycle."
   ] : [
-    (byNumber ? "A clock " + n + " times slower than clk" : "A " + freq + " clock from a " + clockText) +
-      ": clk_out is clk divided by " + n + ".",
-    "clk_out is made by logic, so it lags clk and its edges wander more than a clock pin's: " +
-      "use it for a slow clock or to drive a pin, not where its timing must match clk's."
+    "clk_out is made by logic, so it lags clk and its edges wander more.",
+    "Use it for a slow clock or to drive a pin, not to keep time with clk."
   ]).concat(byParam ? [
-    "DIVISOR, 2 or more, must be set where the module is instantiated: it has no default." +
-      (enable ? "" : " With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0.")
-  ] : []).concat([
-    "While reset is 1, " + port + " stays 0. After power-up or reset, " +
-      (enable ? "the first tick comes after " + first + " cycles, then one every " + n + "." :
-        "clk_out first rises after " + first + " cycles of clk.")
+    "DIVISOR (2 or more) has no default: set it where you instantiate it."
+  ].concat(enable ? [] : ["With an odd DIVISOR, clk_out is 1 for one cycle less than it's 0."]) : []).concat([
+    "While reset is 1, " + port + " stays 0.",
+    (enable ? "The first tick comes " : "clk_out first rises ") + first +
+      (first === "1" ? " cycle" : " cycles") + " after power-up or reset."
   ]));
   if (byParam) {
     L.push("module " + name + " #(");

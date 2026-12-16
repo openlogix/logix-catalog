@@ -209,6 +209,19 @@ user's request); points marked (Claude's) were added to them.
   largest values do, and what the module can't do; a few lines, in the
   module's own words (its ports and parameters), only what its code and
   port comments don't make plain (Claude's).
+- That description is short lines, never a paragraph wrapped to fit
+  (the user's rule, 2026-12-15): its first line says what the module is
+  and does, and each line after it is one point, led by `// - `, so no
+  sentence runs on to the next line and no word is left alone on one. A
+  point too long for 80 columns is reworded or split into two points,
+  with room for the longest value the form allows. Scripts write it with
+  `describe(first, points)`, which never wraps, and the tests check the
+  layout (Claude's).
+  ```verilog
+  // Clock divider: tick is 1 for one clk cycle out of every DIVISOR.
+  // - Slower logic stays on clk and does its work only when tick is 1.
+  // - The rest of the logic, such as reset, runs on every clk cycle.
+  ```
 - Comments are neutral about the board: the code works on any board of
   the families it's made for, so they name frequencies and counts, not
   the board.
