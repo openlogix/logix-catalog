@@ -279,12 +279,11 @@ function run(params, context) {
   var lo = Math.min.apply(null, t.values), hi = Math.max.apply(null, t.values);
   var range = lo + " to " + hi;
   var L = comment("", [
-    "Lookup table: " + LABELS[fn] + ", " + t.says + ", for each x from 0 to " + (n - 1) +
-      "; " + a + " bits in, " + b + " bits out" + (signed ? ", signed." : "."),
-    "The values were worked out when this code was made, and the FPGA holds them from its start.",
-    "Give x, and y has its value from the next rising edge of clk, one cycle later: delay " +
-      "what goes with x by a cycle to keep them together. y is 0 until that first edge, and " +
-      "while reset is 1."
+    LABELS[fn] + ": " + t.says + ", for x from 0 to " + (n - 1) + ".",
+    (fn === "gamma" ? "It makes brightness steps look even to the eye: give it the brightness you " +
+      "want and drive the LED with y. " : "") +
+      "y follows x one clk cycle later, so delay anything that goes with x by a cycle.",
+    "y is 0 at power-up and while reset is 1."
   ]);
   L.push("module " + name + " (");
   var portList = [

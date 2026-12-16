@@ -234,15 +234,14 @@ function run(params, context) {
   var last = dec(n, w);
   var cycles = function (k) { return k + (k === 1 ? " cycle" : " cycles"); };
   var L = comment("", [
-    "Reset generator: reset is 1 for " + cycles(n) + " of clk from the " +
-      "first clock edge after the FPGA starts" +
-      (input ? ", and while reset_in is 1, then for " + cycles(n + 2) +
-        " after it goes back to 0" : "") +
-      ". It comes from a register, in step with clk, so every register it " +
-      "resets leaves reset in the same cycle, with the whole cycle to spare.",
-    input ? "reset_in may change at any time, but must stay 1 for at least " +
-      "a cycle of clk. reset rises within 3 cycles of it." :
-      "With no reset input, it's a power-on reset: a reset when the FPGA starts."
+    (input ? "A reset: reset is 1 for " : "A power-on reset: reset is 1 for ") + cycles(n) +
+      " of clk from its first edge after the FPGA starts, then 0" +
+      (input ? "; again while reset_in is 1, then for " + cycles(n + 2) + " after it goes back to 0." : "."),
+    "Wire reset to every module's reset input, and use it in your own logic too. It comes " +
+      "from a register, so everything it resets leaves reset in the same cycle.",
+    (input ? "reset_in may change at any time, but must stay 1 for at least a cycle of clk; " +
+      "reset rises within 3 cycles of it. " : "") +
+      "Before clk's first edge, reset is 0, like every register."
   ]);
   var p = [["input", "wire", 1, "clk", "The clock of the logic it resets"]];
   if (input) p.push(["input", "wire", 1, "reset_in", "1 to reset, at any time"]);

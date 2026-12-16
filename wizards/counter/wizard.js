@@ -248,11 +248,7 @@ function run(params, context) {
   var full = !byParam && Math.pow(2, w) === n;
   var last = byParam ? "LAST[W-1:0]" : dec(n - 1, w), zero = byParam ? "'0" : dec(0, w);
   var one = byParam ? "1'b1" : dec(1, w);
-  var L = comment("", [
-    "Counter: " + (dir === "up" ? "counts up" : dir === "down" ? "counts down" : "counts up or down") +
-      " through " + N + " values, 0 to " + LASTV + ", one step a cycle" +
-      (params.enable ? " while enable is 1" : "") + ", and wraps around."
-  ].concat(byParam ? [
+  var L = comment("", summaryLine(params, dir, LASTV).concat(byParam ? [
     "MODULUS, 2 or more, must be set where the module is instantiated: it has no default."
   ] : []).concat(usage(params, dir, N, LASTV)));
   var p = [
@@ -382,18 +378,29 @@ function run(params, context) {
   };
 }
 
-// How to use the module (docs/wizards.md): what comes first, what load_value
-// may be, when wrap is 1 and how to chain counters.
+// What the counter does: its first line (docs/wizards.md, usage comments).
+function summaryLine(params, dir, LASTV) {
+  var step = "one step in each clk cycle" + (params.enable ? " where enable is 1" : "");
+  if (dir === "up") return ["Counts up from 0 to " + LASTV + ", " + step + ", then wraps around to 0."];
+  if (dir === "down") return ["Counts down, " + step + ": from 0 it wraps around to " + LASTV + ", then goes down to 0 again."];
+  return ["Counts 0 to " + LASTV + ", up or down, " + step + ", and wraps around: after " +
+    LASTV + " counting up comes 0, after 0 counting down " + LASTV + "."];
+}
+
+// How to use it, then what power-up and reset do.
 function usage(params, dir, N, LASTV) {
   var u = [];
-  var any = params.enable ? ", whether or not enable is 1" : "";
-  u.push("count starts at 0 at power-up, and goes back to 0 while reset is 1" + any + "." +
-    (params.load ? " load sets count to load_value" + any + ", and that cycle doesn't count;" +
-      " when reset and load are 1 in the same cycle, reset wins." +
-      " load_value must be at most " + LASTV + "." : ""));
-  u.push("wrap is 1 for one cycle each round, while count is " + (dir === "up" ? LASTV :
-    dir === "down" ? "0" : LASTV + " counting up, or 0 counting down") +
-    (params.enable ? ", and enable is 1" : "") +
-    ". Wire it to another counter's enable to count " + N + " times slower.");
+  var how = [];
+  if (params.enable) how.push("Drive enable from a tick to count slowly.");
+  if (dir === "up_down") how.push("down picks the direction.");
+  if (params.load) how.push("load sets count to load_value, at most " + LASTV +
+    ", instead of counting in that cycle" + (params.enable ? ", whatever enable is" : "") + ".");
+  how.push("wrap is 1 in the step that wraps around: wire it to another counter's enable to count " +
+    N + " times slower.");
+  u.push(how.join(" "));
+  var others = params.enable && params.load ? "whatever enable and load are" :
+    params.enable ? "whatever enable is" : params.load ? "whatever load is" : "";
+  u.push("count starts at 0. While reset is 1, count goes back to 0 and stays there" +
+    (others ? ", " + others : "") + ".");
   return u;
 }

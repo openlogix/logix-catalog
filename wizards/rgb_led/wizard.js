@@ -304,15 +304,16 @@ function run(params, context) {
     warnings.push("The iCE5LP's LED driver has no " + cur.ma + " mA current limit, so it uses " +
       lpMa + " mA.");
   }
-  var where = drv ? "the FPGA's RGB LED driver, which limits the current through each color to " +
-    (drv.kind === "up" ? cur.ma : lpMa) + " mA while it's lit" :
-    "plain pins, lit when " + (low ? "0" : "1");
+  var mA = drv ? (drv.kind === "up" ? cur.ma : lpMa) + " mA" : "";
+  var pins = "drives a plain pin, lit when " + (low ? "0" : "1");
   var L = comment("", [
-    "RGB LED: lights each color of an RGB LED at " +
-      (bits > 1 ? "a brightness from 0 (off) to " + (steps - 1) + " (full), by PWM at " +
-        fmt(pwmHz / 1000, 4) + " kHz" : "on (1) or off (0)") + ".",
-    "The LED is on " + where + ".",
-    "While reset is 1, every color is off, as at power-up.",
+    "Lights an RGB LED: red, green and blue each " +
+      (bits > 1 ? "from 0 (off) to " + (steps - 1) + " (full)." : "on (1) or off (0)."),
+    "Set red, green and blue at any time." + (bits > 1 ?
+      " Each color is lit by PWM at " + fmt(pwmHz / 1000, 4) + " kHz" + (pwmHz >= 200 ? ", too fast to see" : "") +
+        ", and " + (drv ? "the FPGA's RGB LED driver limits it to " + mA + "." : pins + ".") :
+      (drv ? " The FPGA's RGB LED driver limits each color to " + mA + "." : " Each color " + pins + ".")),
+    "Every color is off at power-up and while reset is 1.",
     fpgaLine(context)
   ]);
   L.push("module " + name + " (");
