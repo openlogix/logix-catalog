@@ -38,7 +38,7 @@
     },
     {
       "id": "current",
-      "label": "Current",
+      "label": "Current limit",
       "type": "choice",
       "default": "ma4",
       "families": ["ice40"],
@@ -54,7 +54,7 @@
         {"value": "ma12", "label": "12 mA"},
         {"value": "ma24", "label": "24 mA", "help": "The brightest: check the LED can take it."}
       ],
-      "help": "The current through each color, for an LED on the iCE40's RGB LED driver pads; ignored elsewhere."
+      "help": "The most current the driver lets through each color, for an LED on the iCE40's RGB LED driver pads; ignored elsewhere."
     },
     {
       "id": "active",

@@ -1,7 +1,7 @@
 {
   "tests": [
     {
-      "name": "iCESugar: its LED driver at 2 mA",
+      "name": "iCESugar: its LED driver with a 2 mA current limit",
       "board": "icesugar-1-5",
       "parameters": {},
       "expect": {
@@ -33,7 +33,7 @@
       }
     },
     {
-      "name": "iCE5LP: SB_RGB_DRV, nearest current",
+      "name": "iCE5LP: SB_RGB_DRV, nearest current limit",
       "board": "odt-icyblue-feather",
       "parameters": {"current": "ma6"},
       "expect": {
