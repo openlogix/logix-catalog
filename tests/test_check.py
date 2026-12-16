@@ -290,6 +290,10 @@ class Catalog(unittest.TestCase):
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
             "group", "script", "summary/0", "summary/1", *[f"parameters/{i}" for i in bad]])
+        # module_name comes first.
+        w = copy.deepcopy(good)
+        w["parameters"].insert(1, w["parameters"].pop(0))
+        self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], ["parameters/0"])
         # The groups.
         self.assertEqual(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, **groups}), [])
         self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "Clocks": groups["clocks"]}))

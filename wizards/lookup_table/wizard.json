@@ -11,6 +11,13 @@
   "script": "wizard.js",
   "parameters": [
     {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "gamma_8bit",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as gamma_8bit or sine_8_to_12."
+    },
+    {
       "id": "function",
       "label": "Function",
       "type": "choice",
@@ -34,13 +41,6 @@
           "help": "An exponential, scaled, the inverse of Log: rises slowly, then fast."
         }
       ]
-    },
-    {
-      "id": "module_name",
-      "label": "Module name",
-      "type": "net",
-      "default": "gamma_8bit",
-      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as gamma_8bit or sine_8_to_12."
     },
     {
       "id": "gamma",

@@ -137,8 +137,11 @@ def wizard_problems(wizard, folder, groups):
         for name in names:
             if name not in ids:
                 out.append((f"summary/{i}", f"{{{name}}} isn't one of the Wizard's parameters."))
+    params = wizard.get("parameters", [])
+    if params and params[0]["id"] != "module_name":
+        out.append(("parameters/0", "The first parameter must be module_name, the module's name."))
     seen = set()
-    for i, p in enumerate(wizard.get("parameters", [])):
+    for i, p in enumerate(params):
         where = f"parameters/{i}"
         if p["id"] in seen:
             out.append((where, f"Two parameters named {p['id']!r}."))

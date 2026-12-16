@@ -94,7 +94,8 @@ shown for, such as `{"simulation": ["exact"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
 
-A field that turns another on or off, or changes what it means, comes
+After `module_name`, always the first (the user's rule, 2026-12-15), a
+field that turns another on or off, or changes what it means, comes
 before it in `parameters`, so people fill in the form from the top down
 (the user's rule, 2026-12-14). For example, the Clock Divider's Divide
 by (Frequency or Number) comes before Clock, Frequency and Number, which it
@@ -155,8 +156,9 @@ user's request); points marked (Claude's) were added to them.
 
 ### The form
 
-- The first field is `module_name`, and a field that turns another on or
-  off, or changes what it means, comes before it (wizard.json, above).
+- The first field is always `module_name` (the user's rule, 2026-12-15;
+  the checker enforces it), and a field that turns another on or off, or
+  changes what it means, comes before it (wizard.json, above).
 - A field that doesn't apply to the values chosen is hidden
   (`shown_when`), not shown greyed out: dividing by a number needs no
   frequency fields.
