@@ -126,8 +126,10 @@ def mode_problems(p, number):
         out.append("A mode_for parameter is a choice of fixed, optional and required, in that order, fixed by default.")
     if not number or number["id"] != p["mode_for"] or number["type"] != "number":
         out.append(f"mode_for names {p['mode_for']!r}, which must be the number parameter right after it.")
-    elif number.get("shown_when") != {p["id"]: ["fixed", "optional"]}:
-        out.append(f"{number['id']} needs shown_when {{{p['id']!r}: ['fixed', 'optional']}}.")
+    elif number.get("shown_when") != {**p.get("shown_when", {}), p["id"]: ["fixed", "optional"]}:
+        # The number shows with its mode (the mode's own shown_when), and
+        # not when it's required.
+        out.append(f"{number['id']} needs shown_when {{{p['id']!r}: ['fixed', 'optional']}}, plus its mode's shown_when.")
     return out
 
 

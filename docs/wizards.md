@@ -101,8 +101,10 @@ FIFO's width or depth, comes right after its *mode*: a `choice` with
 ("Optional param": a module parameter, with the number as its default)
 and `required` ("Required param": a module parameter with no default,
 which each instantiation sets). The number has `shown_when`
-`{"<mode's id>": ["fixed", "optional"]}`, so it's hidden when required;
-`tools/check.py` checks the pairing. Hosts may show the mode as a menu in
+`{"<mode's id>": ["fixed", "optional"]}`, so it's hidden when required,
+plus the mode's own `shown_when` when it has one (a mode shown only for
+some values of a choice, such as the Clock Divider's divisor, shown when
+it divides by a number); `tools/check.py` checks the pairing. Hosts may show the mode as a menu in
 the number's row (Logix IDE does), and Logix Engine folds it into the
 number's text in the module's values and summary (`WIDTH (8 bits)`,
 `WIDTH`). With a parameter, the code is SystemVerilog (a `.sv` file)
