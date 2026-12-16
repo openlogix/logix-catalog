@@ -307,6 +307,16 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(fifo)
             change(w)
             self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
+        # unit_when names parameters listed before it, with values that fit them.
+        for change in [
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(nothing=[1]),
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(width=["8"]),
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(width_mode=["sometimes"]),
+            lambda w: w["parameters"][index["width"]].update(unit_when=[{"when": {"depth": [16]}, "unit": "x"}]),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
         # module_name comes first.
         w = copy.deepcopy(good)
         w["parameters"].insert(1, w["parameters"].pop(0))
