@@ -302,6 +302,7 @@ class Catalog(unittest.TestCase):
             lambda w: w["parameters"][index["width_mode"]]["choices"].pop(),
             lambda w: w["parameters"][index["width_mode"]].update(mode_for="depth"),
             lambda w: w["parameters"][index["width"]].pop("shown_when"),
+            lambda w: w["parameters"][index["width"]]["shown_when"].update(depth_mode=["fixed"]),
             lambda w: w["parameters"].insert(index["width"], w["parameters"].pop(index["depth"])),
         ]:
             w = copy.deepcopy(fifo)
