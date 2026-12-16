@@ -81,7 +81,7 @@
       ]
     }
   ],
-  "summary": ["Bits {bits}", "{clock_mhz}"],
+  "summary": ["Bits {bits}", "{clock_mhz}", "Dimming {dimming}"],
   "ai_hints": [
     "On the board's RGB LED, the code follows its wiring: the iCE40 driver, or plain pins.",
     "Lit at applies only to an LED that isn't one of the board's.",
