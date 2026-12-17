@@ -5,6 +5,7 @@ Each test design checks the module itself where the debugger is too slow
 which the debugger then reads.
 """
 
+import re
 import time
 
 
@@ -33,7 +34,14 @@ def measure(sig, p, bits=24):
 """
 
 
-def more_tests(Test, Fail, expect):
+def resource(board, kind):
+    """The board's first resource of a type, or None."""
+    return next((r for r in board["resources"].values()
+                 if r["type"] == kind), None)
+
+
+def more_tests(Test, Fail, Skip, expect, board):
+    hz = round(board["mhz"] * 1_000_000)
 
     def near(what, got, want, tol):
         if abs(got - want) > tol:
@@ -62,7 +70,7 @@ def more_tests(Test, Fail, expect):
 
     tests = []
 
-    # ---- clock_divider: a tick every 12000 cycles ----
+    # ---- clock_divider: a tick every millisecond ----
     def check_clock_divider(d, made):
         time.sleep(0.05)
         v = d.read()
@@ -79,7 +87,8 @@ def more_tests(Test, Fail, expect):
         expect("ticks while reset", d.get("edges"), e1)
         d.set("reset", 0)
         time.sleep(0.01)
-        expect("tick period after reset", d.get("period"), 12000)
+        expect("tick period after reset", d.get("period"),
+               result(made, "Divided by"))
 
     tests.append(Test("clock_divider", "clock_divider", {}, """
   wire clock_divider_reset = 1'b0;
@@ -112,10 +121,11 @@ def more_tests(Test, Fail, expect):
 """, watch=[("cycles", "cycles"), ("reset_gen_reset", "reset")], drive=[],
         check=check_reset_gen))
 
-    # ---- pll: 48 MHz from 12 MHz. With SB_PLL40_PAD the board's clock
-    # drives only the PLL, so the debugger runs on clk_out too (its UART
-    # works only if clk_out is within about 2% of 48 MHz), and a counter
-    # on clk_out, timed by the host, measures it more closely. ----
+    # ---- pll: about 48 MHz from the board's clock. On iCE40, with
+    # SB_PLL40_PAD, the board's clock drives only the PLL, so the debugger
+    # runs on clk_out too (its UART works only if clk_out is within about
+    # 2% of what it's told); elsewhere it stays on clk. A counter on
+    # clk_out, timed by the host, measures it. ----
     def check_pll(d, made):
         mhz = result(made, "Frequency")
         expect("locked", d.get("locked"), 1)
@@ -145,7 +155,91 @@ def more_tests(Test, Fail, expect):
     locked <= pll_locked;
   end
 """, watch=[("cycles", "cycles"), ("locked", "locked")], drive=[],
-        check=check_pll, debug_clock=("pll_clk_out", 48)))
+        check=check_pll,
+        debug_clock=(lambda made: ("pll_clk_out", result(made, "Frequency")))
+        if board["family"] == "ice40" else None))
+
+    # ---- pll_normal: the same PLL in a normal build, with no debugger.
+    # A transmitter on clk_out sends a line over the board's UART,
+    # "<cycles> <locked>\r\n", cycles (8 hex digits) counting clk_out, again
+    # and again; the host times the lines, as check_pll does. A line that
+    # reads right also says clk_out is within about 2% of what the Wizard
+    # says (the baud rate comes from it). ----
+    def pll_normal_body(made):
+        div = round(result(made, "Frequency") * 1_000_000 / 115_200)
+        return f"""
+  wire pll_clk_out;
+  wire pll_locked;
+  pll pll_i (
+      .clk_in (clk),
+      .clk_out(pll_clk_out),
+      .locked (pll_locked)
+  );
+  localparam DIV = {div};
+  reg [31:0] cycles = 32'd0;
+  reg [31:0] snap = 32'd0;
+  reg locked = 1'b0;
+  reg [3:0] chr = 4'd0;
+  reg [3:0] nbits = 4'd0;
+  reg [15:0] baud = 16'd0;
+  reg [9:0] sh = 10'd0;
+  reg busy = 1'b0;
+  wire [3:0] nib = snap[(7 - chr) * 4 +: 4];
+  reg [7:0] c;
+  always @* begin
+    case (chr)
+      4'd8: c = 8'h20;
+      4'd9: c = locked ? 8'h31 : 8'h30;
+      4'd10: c = 8'h0d;
+      4'd11: c = 8'h0a;
+      default: c = nib < 4'd10 ? 8'h30 + nib : 8'h57 + nib;
+    endcase
+  end
+  always @(posedge pll_clk_out) begin
+    cycles <= cycles + 32'd1;
+    if (!busy) begin
+      sh <= {{1'b1, c, 1'b0}};
+      busy <= 1'b1;
+      baud <= 16'd0;
+      nbits <= 4'd0;
+    end else if (baud == DIV - 1) begin
+      baud <= 16'd0;
+      sh <= {{1'b0, sh[9:1]}};
+      if (nbits == 4'd9) begin
+        busy <= 1'b0;
+        if (chr == 4'd11) begin
+          chr <= 4'd0;
+          snap <= cycles;
+          locked <= pll_locked;
+        end else chr <= chr + 4'd1;
+      end else nbits <= nbits + 4'd1;
+    end else baud <= baud + 16'd1;
+  end
+  assign tx = busy ? sh[0] : 1'b1;
+"""
+
+    def check_pll_normal(s, made):
+        mhz = result(made, "Frequency")
+        got = [(t, l) for t, l in s.lines(4.0)
+               if re.fullmatch("[0-9a-f]{8} [01]", l)]
+        if len(got) < 2:
+            raise Fail("no line read from the board's UART (clk_out more "
+                       "than about 2% off, or not running)")
+        (t1, l1), (t2, l2) = got[0], got[-1]
+        expect("locked", int(l2[-1]), 1)
+        cycles = (int(l2[:8], 16) - int(l1[:8], 16)) % (1 << 32)
+        f = cycles / (t2 - t1) / 1_000_000
+        # The host's times are off by a few ms, so 1% over about 4 s.
+        if abs(f - mhz) > mhz * 0.01:
+            raise Fail(f"clk_out: {f:.2f} MHz, expected {mhz}")
+        print(f"      clk_out {f:.3f} MHz")
+
+    uart = resource(board, "uart")
+    tests.append(Test(
+        "pll_normal", "pll", {}, pll_normal_body, watch=[], drive=[],
+        check=check_pll_normal, normal=True,
+        ports=[("output tx", [("tx", uart["tx"])])] if uart else [],
+        skip=None if uart else "no UART"))
 
     # ---- fifo and fifo_dual_clock: fill, then empty in order ----
     def fifo_check(prefix_resets):
@@ -485,8 +579,8 @@ def more_tests(Test, Fail, expect):
     def check_heartbeat(d, made):
         time.sleep(2.2)
         v = d.read()
-        expect("period", v["period"], 12_000_000)
-        near("high", v["highs"], 6_000_000, 1)
+        expect("period", v["period"], hz)
+        near("high", v["highs"], hz // 2, 1)
 
     tests.append(Test("heartbeat", "heartbeat", {}, """
   wire heartbeat_reset = 1'b0;
@@ -496,7 +590,7 @@ def more_tests(Test, Fail, expect):
       .reset(heartbeat_reset),
       .led  (heartbeat_led)
   );
-""" + measure("heartbeat_led", "m"),
+""" + measure("heartbeat_led", "m", bits=28),
         watch=[("m_period", "period"), ("m_highs", "highs")],
         drive=[("heartbeat_reset", "reset")],
         check=check_heartbeat))
@@ -506,9 +600,11 @@ def more_tests(Test, Fail, expect):
         d.pulse("clear")
         time.sleep(0.03)
         v = d.read()
-        near("period", v["period"], 12000, 1)
-        # 128, the middle, counts as high: one table step (47 cycles) over.
-        near("half high", v["highs"], 6047, 2)
+        period = hz // 1000
+        near("period", v["period"], period, 1)
+        # 128, the middle, counts as high: one table step (1/256 of the
+        # period) over.
+        near("half high", v["highs"], period // 2 + period // 256, 2)
         expect("lowest sample", v["lo"], 1)
         expect("highest sample", v["hi"], 255)
 
@@ -696,14 +792,16 @@ def more_tests(Test, Fail, expect):
         v = d.read()
         expect("bits in a frame", v["frame_bits"], 192)
         expect("first LED's bits (GRB)", v["first"], 0x341256)
-        expect("shortest bit", v["bit_min"], 15)
-        expect("longest bit", v["bit_max"], 15)
+        cycles = result(made, "Clock cycles per bit")
+        expect("shortest bit", v["bit_min"], cycles)
+        expect("longest bit", v["bit_max"], cycles)
         f = v["frames"]
         time.sleep(0.01)
         if d.get("frames") == f:
             raise Fail("no new frames")
 
-    tests.append(Test("ws2812", "ws2812", {}, """
+    ws_bit = round(hz * 1.25e-6)
+    tests.append(Test("ws2812", "ws2812", {}, f"""
   wire ws_reset = 1'b0;
   wire [23:0] ws_color = 24'd0;
   wire [2:0] ws_index;
@@ -734,7 +832,7 @@ def more_tests(Test, Fail, expect):
     end
     if (ws_data && !wprev) begin
       // A bit starts: the previous bit's length, unless it ended a frame.
-      if (lowcnt < 12'd100 && bits != 8'd0) begin
+      if (lowcnt < 12'd{ws_bit * 2} && bits != 8'd0) begin
         if (~bcyc > bit_min_n) bit_min_n <= ~bcyc;
         if (bcyc > bit_max) bit_max <= bcyc;
       end
@@ -743,9 +841,9 @@ def more_tests(Test, Fail, expect):
     if (!ws_data && wprev) begin
       bits <= bits + 8'd1;
       hcnt <= 8'd0;
-      sh <= {sh[22:0], hcnt > 8'd7};
-      if (bits == 8'd23) first <= {sh[22:0], hcnt > 8'd7};
-    end else if (lowcnt == 12'd200 && bits != 8'd0) begin
+      sh <= {{sh[22:0], hcnt > 8'd{ws_bit // 2}}};
+      if (bits == 8'd23) first <= {{sh[22:0], hcnt > 8'd{ws_bit // 2}}};
+    end else if (lowcnt == 12'd{ws_bit * 4} && bits != 8'd0) begin
       frame_bits <= bits;
       bits <= 8'd0;
       frames <= frames + 8'd1;
@@ -914,6 +1012,9 @@ def more_tests(Test, Fail, expect):
             raise Fail(f"{v['scl_edges']} scl rising edges, expected 19-21")
         print(f"      scl rising edges: {v['scl_edges']}")
 
+    # Two free pins with pull-ups: a PMOD's first two.
+    pmod = resource(board, "pmod")
+    i2c_pins = pmod["pins"][:2] if pmod else ["0", "0"]
     tests.append(Test("i2c", "i2c", {}, """
   wire i2c_reset = 1'b0;
   wire i2c_go = 1'b0;
@@ -947,8 +1048,9 @@ def more_tests(Test, Fail, expect):
     dones <= dones + i2c_done;
     scl_edges <= scl_edges + (scl_in && !scl_prev);
   end
-""", ports=[("inout scl", [("scl", ("46", "-pullup yes"))]),
-            ("inout sda", [("sda", ("44", "-pullup yes"))])],
+""", ports=[("inout scl", [("scl", (i2c_pins[0], "pullup"))]),
+            ("inout sda", [("sda", (i2c_pins[1], "pullup"))])],
+        skip=None if pmod else "no PMOD for the bus's pins",
         watch=[("i2c_ready", "ready"), ("dones", "dones"),
                ("i2c_acked", "acked"), ("i2c_rx_data", "rx_data"),
                ("scl_in", "scl_in"), ("sda_in", "sda_in"),
@@ -1030,12 +1132,24 @@ def more_tests(Test, Fail, expect):
         expect("bytes read", v["count"], 256)
         expect("ready after reading", v["ready"], 1)
         if not v["found_at"]:
-            raise Fail("no 7E AA 99 7E (the bitstream's preamble) in the "
+            raise Fail(f"no {sync_text} (the bitstream's sync word) in the "
                        f"flash's first 256 bytes; bytes 0-7: {shown}; "
                        f"cycles cs low {v['cs_low']}, miso low {v['miso_low']}")
-        print(f"      bytes 0-7: {shown}; preamble ends at byte "
+        print(f"      bytes 0-7: {shown}; sync word ends at byte "
               f"{v['found_at'] - 1}")
 
+    # The bitstream's sync word, which every bitstream has near its start.
+    sync = {"ice40": 0x7EAA997E, "ecp5": 0xFFFFBDB3,
+            "artix7": 0xAA995566, "spartan7": 0xAA995566,
+            "zynq7000": 0xAA995566}.get(board["family"], 0)
+    sync_text = " ".join(f"{(sync >> s) & 0xFF:02X}" for s in (24, 16, 8, 0))
+    flash = resource(board, "spi_flash") or {}
+    sck = "clk" in flash  # else the module drives the FPGA's own clock pin
+    flash_ports = [(d, n, flash.get(k, "0")) for d, n, k in (
+        ("output", "flash_cs", "cs"), ("output", "flash_clk", "clk"),
+        ("output", "flash_mosi", "mosi"), ("input", "flash_miso", "miso"),
+        ("output", "flash_wp", "wp"), ("output", "flash_hold", "hold"))
+        if k != "clk" or sck]
     tests.append(Test("spi_flash", "spi_flash", {}, """
   wire sf_reset = 1'b0;
   wire sf_start = 1'b0;
@@ -1058,8 +1172,7 @@ def more_tests(Test, Fail, expect):
       .rd_data (sf_rd_data),
       .rd_valid(sf_rd_valid),
       .cs_n    (flash_cs),
-      .sck     (flash_clk),
-      .mosi    (flash_mosi),
+SCK      .mosi    (flash_mosi),
       .miso    (flash_miso),
       .wp_n    (flash_wp),
       .hold_n  (flash_hold)
@@ -1079,16 +1192,15 @@ def more_tests(Test, Fail, expect):
     else if (sf_rd_valid) begin
       count <= count + 9'd1;
       last4 <= {last4[23:0], sf_rd_data};
-      if ({last4[23:0], sf_rd_data} == 32'h7EAA997E && found_at == 9'd0)
+      if ({last4[23:0], sf_rd_data} == SYNC && found_at == 9'd0)
         found_at <= count + 9'd1;
     end
   end
-""", ports=[("output flash_cs", [("flash_cs", "16")]),
-            ("output flash_clk", [("flash_clk", "15")]),
-            ("output flash_mosi", [("flash_mosi", "14")]),
-            ("input flash_miso", [("flash_miso", "17")]),
-            ("output flash_wp", [("flash_wp", "12")]),
-            ("output flash_hold", [("flash_hold", "13")])],
+""".replace("SCK", "      .sck     (flash_clk),\n" if sck else "")
+        .replace("SYNC", f"32'h{sync:08X}"),
+        ports=[(f"{d} {n}", [(n, pin)]) for d, n, pin in flash_ports],
+        skip=None if flash and sync else "no SPI flash, or no sync word "
+        "known for the family",
         watch=[("sf_ready", "ready"), ("count", "count"),
                ("found_at", "found_at"), ("sf_rd_data", "rd_data"),
                ("cs_low", "cs_low"), ("miso_low", "miso_low")],
@@ -1105,6 +1217,7 @@ def more_tests(Test, Fail, expect):
             time.sleep(0.2)
         expect("reset read back", d.get("reset_seen"), 0)
 
+    rgb = resource(board, "rgb_led") or {}
     tests.append(Test("rgb_led", "rgb_led", {}, """
   wire rgb_reset = 1'b0;
   wire [7:0] rgb_red = 8'd0;
@@ -1120,9 +1233,10 @@ def more_tests(Test, Fail, expect):
   );
   reg reset_seen = 1'b0;
   always @(posedge clk) reset_seen <= rgb_reset;
-""", ports=[("output [2:0] rgb_led", [("rgb_led[0]", "40"),
-                                      ("rgb_led[1]", "39"),
-                                      ("rgb_led[2]", "41")])],
+""", ports=[("output [2:0] rgb_led",
+                 [(f"rgb_led[{i}]", rgb.get(c, "0"))
+                  for i, c in enumerate(("red", "green", "blue"))])],
+        skip=None if rgb else "no RGB LED",
         watch=[("reset_seen", "reset_seen")],
         drive=[("rgb_reset", "reset"), ("rgb_red", "red"),
                ("rgb_green", "green"), ("rgb_blue", "blue")],
