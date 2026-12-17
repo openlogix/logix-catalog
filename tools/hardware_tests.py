@@ -167,6 +167,10 @@ def more_tests(Test, Fail, Skip, expect, board):
     # says (the baud rate comes from it). ----
     def pll_normal_body(made):
         div = round(result(made, "Frequency") * 1_000_000 / 115_200)
+        # Ten lines a second, not a flood: the Tang Nano 9K's BL702 stopped
+        # passing on data until it was unplugged after a design sent at full
+        # speed with no one reading (macOS, 2026-12-16).
+        gap = round(result(made, "Frequency") * 1_000_000 / 10)
         return f"""
   wire pll_clk_out;
   wire pll_locked;
@@ -176,7 +180,9 @@ def more_tests(Test, Fail, Skip, expect, board):
       .locked (pll_locked)
   );
   localparam DIV = {div};
+  localparam GAP = {gap};
   reg [31:0] cycles = 32'd0;
+  reg [31:0] wait_ = 32'd0;
   reg [31:0] snap = 32'd0;
   reg locked = 1'b0;
   reg [3:0] chr = 4'd0;
@@ -197,7 +203,9 @@ def more_tests(Test, Fail, Skip, expect, board):
   end
   always @(posedge pll_clk_out) begin
     cycles <= cycles + 32'd1;
-    if (!busy) begin
+    if (wait_ != 32'd0) begin
+      wait_ <= wait_ - 32'd1;
+    end else if (!busy) begin
       sh <= {{1'b1, c, 1'b0}};
       busy <= 1'b1;
       baud <= 16'd0;
@@ -209,6 +217,7 @@ def more_tests(Test, Fail, Skip, expect, board):
         busy <= 1'b0;
         if (chr == 4'd11) begin
           chr <= 4'd0;
+          wait_ <= GAP;
           snap <= cycles;
           locked <= pll_locked;
         end else chr <= chr + 4'd1;
@@ -220,8 +229,12 @@ def more_tests(Test, Fail, Skip, expect, board):
 
     def check_pll_normal(s, made):
         mhz = result(made, "Frequency")
-        got = [(t, l) for t, l in s.lines(4.0)
-               if re.fullmatch("[0-9a-f]{8} [01]", l)]
+        # The first second's lines are left out: some USB serial bridges
+        # (the Tang Nano 9K's BL702) pass on what they held at first late,
+        # which made clk_out read 10% fast.
+        start = time.time() + 1.0
+        got = [(t, l) for t, l in s.lines(5.0)
+               if t > start and re.fullmatch("[0-9a-f]{8} [01]", l)]
         if len(got) < 2:
             raise Fail("no line read from the board's UART (clk_out more "
                        "than about 2% off, or not running)")
