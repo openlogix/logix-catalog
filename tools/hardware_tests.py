@@ -1,0 +1,1131 @@
+"""The Wizards' hardware tests, other than the counter's (hardware_test.py).
+
+Each test design checks the module itself where the debugger is too slow
+(it reads a few times a millisecond): small counters and latches on clk,
+which the debugger then reads.
+"""
+
+import time
+
+
+def measure(sig, p, bits=24):
+    """Verilog that measures sig: {p}_period (cycles between rising edges),
+    {p}_highs (cycles high in that period) and {p}_edges (rising edges)."""
+    z = f"{bits}'d0"
+    return f"""
+  reg {p}_prev = 1'b0;
+  reg [{bits - 1}:0] {p}_cyc = {z}, {p}_high = {z};
+  reg [{bits - 1}:0] {p}_period = {z}, {p}_highs = {z};
+  reg [7:0] {p}_edges = 8'd0;
+  always @(posedge clk) begin
+    {p}_prev <= {sig};
+    if ({sig} && !{p}_prev) begin
+      {p}_period <= {p}_cyc + 1'b1;
+      {p}_highs  <= {p}_high + 1'b1;
+      {p}_cyc    <= {z};
+      {p}_high   <= {z};
+      {p}_edges  <= {p}_edges + 8'd1;
+    end else begin
+      {p}_cyc  <= {p}_cyc + 1'b1;
+      {p}_high <= {p}_high + {sig};
+    end
+  end
+"""
+
+
+def more_tests(Test, Fail, expect):
+
+    def near(what, got, want, tol):
+        if abs(got - want) > tol:
+            raise Fail(f"{what}: got {got}, expected {want} ± {tol}")
+
+    def wait_for(d, name, want, timeout=2.0):
+        end = time.time() + timeout
+        while True:
+            got = d.get(name)
+            if got == want:
+                return
+            if time.time() > end:
+                raise Fail(f"{name}: got {got}, waited for {want}")
+            time.sleep(0.01)
+
+    def reset(d, name="reset"):
+        d.set(name, 1)
+        time.sleep(0.01)
+        d.set(name, 0)
+
+    def result(made, label):
+        for r in made.get("results", []):
+            if r.get("label") == label:
+                return r["value"]
+        raise Fail(f"no result {label!r}")
+
+    tests = []
+
+    # ---- clock_divider: a tick every 12000 cycles ----
+    def check_clock_divider(d, made):
+        time.sleep(0.05)
+        v = d.read()
+        expect("tick period", v["period"], result(made, "Divided by"))
+        expect("tick length", v["highs"], 1)
+        e1 = v["edges"]
+        time.sleep(0.01)
+        if d.get("edges") == e1:
+            raise Fail("no ticks")
+        d.set("reset", 1)
+        time.sleep(0.01)
+        e1 = d.get("edges")
+        time.sleep(0.01)
+        expect("ticks while reset", d.get("edges"), e1)
+        d.set("reset", 0)
+        time.sleep(0.01)
+        expect("tick period after reset", d.get("period"), 12000)
+
+    tests.append(Test("clock_divider", "clock_divider", {}, """
+  wire clock_divider_reset = 1'b0;
+  wire clock_divider_tick;
+  clock_divider clock_divider_i (
+      .clk  (clk),
+      .reset(clock_divider_reset),
+      .tick (clock_divider_tick)
+  );
+""" + measure("clock_divider_tick", "m"),
+        watch=[("m_period", "period"), ("m_highs", "highs"),
+               ("m_edges", "edges")],
+        drive=[("clock_divider_reset", "reset")],
+        check=check_clock_divider))
+
+    # ---- reset_gen: reset high for 16 cycles at the start ----
+    def check_reset_gen(d, made):
+        v = d.read()
+        expect("reset cycles", v["cycles"], result(made, "Reset"))
+        expect("reset now", v["reset"], 0)
+
+    tests.append(Test("reset_gen", "reset_gen", {}, """
+  wire reset_gen_reset;
+  reset_gen reset_gen_i (
+      .clk  (clk),
+      .reset(reset_gen_reset)
+  );
+  reg [7:0] cycles = 8'd0;
+  always @(posedge clk) if (reset_gen_reset && cycles != 8'hff) cycles <= cycles + 8'd1;
+""", watch=[("cycles", "cycles"), ("reset_gen_reset", "reset")], drive=[],
+        check=check_reset_gen))
+
+    # ---- pll: 48 MHz from 12 MHz. With SB_PLL40_PAD the board's clock
+    # drives only the PLL, so the debugger runs on clk_out too (its UART
+    # works only if clk_out is within about 2% of 48 MHz), and a counter
+    # on clk_out, timed by the host, measures it more closely. ----
+    def check_pll(d, made):
+        mhz = result(made, "Frequency")
+        expect("locked", d.get("locked"), 1)
+        v1 = d.read()
+        time.sleep(1.0)
+        v2 = d.read()
+        cycles = (v2["cycles"] - v1["cycles"]) % (1 << 32)
+        ms = v2["time_ms"] - v1["time_ms"]
+        got = cycles / ms / 1000
+        # The host's times are off by a few ms (USB), so 1% over 1 s.
+        if abs(got - mhz) > mhz * 0.01:
+            raise Fail(f"clk_out: {got:.2f} MHz, expected {mhz}")
+        print(f"      clk_out {got:.3f} MHz")
+
+    tests.append(Test("pll", "pll", {}, """
+  wire pll_clk_out;
+  wire pll_locked;
+  pll pll_i (
+      .clk_in (clk),
+      .clk_out(pll_clk_out),
+      .locked (pll_locked)
+  );
+  reg [31:0] cycles = 32'd0;
+  reg locked = 1'b0;
+  always @(posedge pll_clk_out) begin
+    cycles <= cycles + 32'd1;
+    locked <= pll_locked;
+  end
+""", watch=[("cycles", "cycles"), ("locked", "locked")], drive=[],
+        check=check_pll, debug_clock=("pll_clk_out", 48)))
+
+    # ---- fifo and fifo_dual_clock: fill, then empty in order ----
+    def fifo_check(prefix_resets):
+        def check(d, made):
+            for r in prefix_resets:
+                d.set(r, 1)
+            time.sleep(0.01)
+            for r in prefix_resets:
+                d.set(r, 0)
+            time.sleep(0.01)
+            expect("empty after reset", d.get("empty"), 1)
+            expect("full after reset", d.get("full"), 0)
+            words = []
+            for i in range(40):
+                if d.get("full"):
+                    break
+                w = (i * 37 + 11) & 0xFF
+                d.set("write_data", w)
+                d.pulse("write")
+                words.append(w)
+            else:
+                raise Fail("never full after 40 writes")
+            if len(words) not in (16, 17):
+                raise Fail(f"full after {len(words)} words, expected 16 or 17")
+            expect("empty when full", d.get("empty"), 0)
+            for i, w in enumerate(words):
+                time.sleep(0.002)
+                v = d.read()
+                expect(f"empty before word {i}", v["empty"], 0)
+                expect(f"word {i}", v["read_data"], w)
+                d.pulse("read")
+            time.sleep(0.002)
+            expect("empty at the end", d.get("empty"), 1)
+            expect("full at the end", d.get("full"), 0)
+            print(f"      depth {len(words)}")
+        return check
+
+    tests.append(Test("fifo", "fifo", {}, """
+  wire fifo_reset = 1'b0;
+  wire [7:0] fifo_write_data = 8'd0;
+  wire fifo_write = 1'b0;
+  wire fifo_full;
+  wire [7:0] fifo_read_data;
+  wire fifo_empty;
+  wire fifo_read = 1'b0;
+  fifo fifo_i (
+      .clk       (clk),
+      .reset     (fifo_reset),
+      .write_data(fifo_write_data),
+      .write     (fifo_write),
+      .full      (fifo_full),
+      .read_data (fifo_read_data),
+      .empty     (fifo_empty),
+      .read      (fifo_read)
+  );
+""", watch=[("fifo_full", "full"), ("fifo_read_data", "read_data"),
+            ("fifo_empty", "empty")],
+        drive=[("fifo_reset", "reset"), ("fifo_write_data", "write_data"),
+               ("fifo_write", "write"), ("fifo_read", "read")],
+        check=fifo_check(["reset"])))
+
+    tests.append(Test("fifo_dual_clock", "fifo_dual_clock", {}, """
+  wire f_write_reset = 1'b0;
+  wire [7:0] f_write_data = 8'd0;
+  wire f_write = 1'b0;
+  wire f_full;
+  wire f_read_reset = 1'b0;
+  wire [7:0] f_read_data;
+  wire f_empty;
+  wire f_read = 1'b0;
+  fifo_dual_clock fifo_dual_clock_i (
+      .write_clk  (clk),
+      .write_reset(f_write_reset),
+      .write_data (f_write_data),
+      .write      (f_write),
+      .full       (f_full),
+      .read_clk   (clk),
+      .read_reset (f_read_reset),
+      .read_data  (f_read_data),
+      .empty      (f_empty),
+      .read       (f_read)
+  );
+""", watch=[("f_full", "full"), ("f_read_data", "read_data"),
+            ("f_empty", "empty")],
+        drive=[("f_write_reset", "write_reset"),
+               ("f_read_reset", "read_reset"),
+               ("f_write_data", "write_data"), ("f_write", "write"),
+               ("f_read", "read")],
+        check=fifo_check(["write_reset", "read_reset"])))
+
+    # ---- ram: write words, read them back ----
+    def check_ram(d, made):
+        addrs = [0, 1, 2, 3, 100, 200, 254, 255]
+        val = {a: (a * 7 + 3) & 0xFF for a in addrs}
+        for a in addrs:
+            d.set("addr", a)
+            d.set("write_data", val[a])
+            d.pulse("write")
+        for a in reversed(addrs):
+            d.set("addr", a)
+            time.sleep(0.002)
+            expect(f"ram[{a}]", d.get("read_data"), val[a])
+
+    tests.append(Test("ram", "ram", {}, """
+  wire [7:0] ram_addr = 8'd0;
+  wire ram_write = 1'b0;
+  wire [7:0] ram_write_data = 8'd0;
+  wire [7:0] ram_read_data;
+  ram ram_i (
+      .clk       (clk),
+      .addr      (ram_addr),
+      .write     (ram_write),
+      .write_data(ram_write_data),
+      .read_data (ram_read_data)
+  );
+""", watch=[("ram_read_data", "read_data")],
+        drive=[("ram_addr", "addr"), ("ram_write", "write"),
+               ("ram_write_data", "write_data")],
+        check=check_ram))
+
+    # ---- rom: the words of rom.hex ----
+    rom_words = [(i * 5 + 1) & 0xFF for i in range(256)]
+
+    def check_rom(d, made):
+        for a in [0, 1, 2, 77, 128, 254, 255]:
+            d.set("addr", a)
+            time.sleep(0.002)
+            expect(f"rom[{a}]", d.get("data"), rom_words[a])
+
+    tests.append(Test("rom", "rom", {}, """
+  wire [7:0] rom_addr = 8'd0;
+  wire [7:0] rom_data;
+  rom rom_i (
+      .clk (clk),
+      .addr(rom_addr),
+      .data(rom_data)
+  );
+""", watch=[("rom_data", "data")], drive=[("rom_addr", "addr")],
+        check=check_rom,
+        extra_files={"rom.hex": "".join(f"{w:02x}\n" for w in rom_words)}))
+
+    # ---- dsp: p = a * b ----
+    def check_dsp(d, made):
+        for a, b in [(3, 5), (0, 1234), (65535, 65535), (1234, 5678),
+                     (40000, 2), (1, 65535)]:
+            d.set("a", a)
+            d.set("b", b)
+            time.sleep(0.002)
+            expect(f"{a} * {b}", d.get("p"), a * b)
+
+    tests.append(Test("dsp", "dsp", {}, """
+  wire multiplier_reset = 1'b0;
+  wire [15:0] multiplier_a = 16'd0;
+  wire [15:0] multiplier_b = 16'd0;
+  wire [31:0] multiplier_p;
+  multiplier multiplier_i (
+      .clk  (clk),
+      .reset(multiplier_reset),
+      .a    (multiplier_a),
+      .b    (multiplier_b),
+      .p    (multiplier_p)
+  );
+""", watch=[("multiplier_p", "p")],
+        drive=[("multiplier_reset", "reset"), ("multiplier_a", "a"),
+               ("multiplier_b", "b")],
+        check=check_dsp))
+
+    # ---- lookup_table: the gamma curve ----
+    def check_lookup(d, made):
+        ys = []
+        for x in range(256):
+            d.set("x", x)
+            time.sleep(0.001)
+            ys.append(d.get("y"))
+        expect("y(0)", ys[0], 0)
+        expect("y(14)", ys[14], 0)
+        expect("y(15)", ys[15], 1)
+        expect("y(255)", ys[255], 255)
+        for x in range(1, 256):
+            if ys[x] < ys[x - 1]:
+                raise Fail(f"y falls at x={x}: {ys[x - 1]} then {ys[x]}")
+
+    tests.append(Test("lookup_table", "lookup_table", {}, """
+  wire gamma_8bit_reset = 1'b0;
+  wire [7:0] gamma_8bit_x = 8'd0;
+  wire [7:0] gamma_8bit_y;
+  gamma_8bit gamma_8bit_i (
+      .clk  (clk),
+      .reset(gamma_8bit_reset),
+      .x    (gamma_8bit_x),
+      .y    (gamma_8bit_y)
+  );
+""", watch=[("gamma_8bit_y", "y")],
+        drive=[("gamma_8bit_reset", "reset"), ("gamma_8bit_x", "x")],
+        check=check_lookup))
+
+    # ---- shift_register (with its shift input) ----
+    def check_shift(d, made):
+        reset(d)
+        expect("data after reset", d.get("data"), 0)
+        word = 0xA5
+        want = 0
+        for i in range(8):
+            bit = (word >> (7 - i)) & 1
+            d.set("serial_in", bit)
+            d.pulse("shift")
+            want = ((want << 1) | bit) & 0xFF
+            v = d.read()
+            expect(f"data after {i + 1} shifts", v["data"], want)
+            expect(f"serial_out after {i + 1} shifts", v["serial_out"],
+                   want >> 7)
+        d.set("serial_in", 1)
+        time.sleep(0.01)
+        expect("data without shift", d.get("data"), word)
+
+    tests.append(Test("shift_register", "shift_register", {"enable": True}, """
+  wire sr_reset = 1'b0;
+  wire sr_shift = 1'b0;
+  wire sr_serial_in = 1'b0;
+  wire [7:0] sr_data;
+  wire sr_serial_out;
+  shift_register shift_register_i (
+      .clk       (clk),
+      .reset     (sr_reset),
+      .shift     (sr_shift),
+      .serial_in (sr_serial_in),
+      .data      (sr_data),
+      .serial_out(sr_serial_out)
+  );
+""", watch=[("sr_data", "data"), ("sr_serial_out", "serial_out")],
+        drive=[("sr_reset", "reset"), ("sr_shift", "shift"),
+               ("sr_serial_in", "serial_in")],
+        check=check_shift))
+
+    # ---- test_pattern: the LFSR's sequence, checked by its own checker ----
+    def lfsr_next(v):
+        fb = 1 ^ (((v >> 7) ^ (v >> 5) ^ (v >> 4) ^ (v >> 3)) & 1)
+        return ((v << 1) | fb) & 0xFF
+
+    def check_test_pattern(d, made):
+        reset(d)
+        seen = set()
+        v = d.get("pattern")
+        for i in range(20):
+            d.pulse("step")
+            n = d.get("pattern")
+            expect(f"pattern after {v:#04x}", n, lfsr_next(v))
+            v = n
+        x = d.read()
+        expect("checking", x["checking"], 1)
+        expect("errors", x["errors"], 0)
+        # Steps at full speed: each value checked, still no errors.
+        d.set("run", 1)
+        time.sleep(0.05)
+        d.set("run", 0)
+        expect("errors after a run", d.get("errors"), 0)
+        # A wrong value.
+        d.set("bad", 1)
+        d.pulse("step")
+        d.set("bad", 0)
+        d.pulse("step", 3)
+        # A wrong value counts twice: itself, and the value after it.
+        e = d.get("errors")
+        expect("errors after one wrong value", e, 2)
+        # Every value: 255 steps come back to the start.
+        v = d.get("pattern")
+        for _ in range(255):
+            d.pulse("step")
+            seen.add(d.get("pattern"))
+        expect("pattern after 255 steps", d.get("pattern"), v)
+        expect("values seen", len(seen), result(made,
+                                                "Values before it repeats"))
+        print(f"      errors after one wrong value: {e}")
+
+    tests.append(Test("test_pattern", "test_pattern", {}, """
+  wire tp_reset = 1'b0;
+  wire tp_step_pulse = 1'b0;
+  wire tp_run = 1'b0;
+  wire tp_bad = 1'b0;
+  wire tp_step = tp_step_pulse | tp_run;
+  wire [7:0] tp_pattern;
+  wire tp_checking;
+  wire tp_mismatch;
+  wire [15:0] tp_errors;
+  test_lfsr_8bit test_lfsr_8bit_i (
+      .clk        (clk),
+      .reset      (tp_reset),
+      .step       (tp_step),
+      .pattern    (tp_pattern),
+      .check_valid(tp_step),
+      .check_data (tp_pattern ^ {7'd0, tp_bad}),
+      .checking   (tp_checking),
+      .mismatch   (tp_mismatch),
+      .errors     (tp_errors)
+  );
+""", watch=[("tp_pattern", "pattern"), ("tp_checking", "checking"),
+            ("tp_errors", "errors")],
+        drive=[("tp_reset", "reset"), ("tp_step_pulse", "step"),
+               ("tp_run", "run"), ("tp_bad", "bad")],
+        check=check_test_pattern))
+
+    # ---- pwm: duty * 47 cycles high in a period of 256 * 47 ----
+    def check_pwm(d, made):
+        step = result(made, "Step")
+        for duty in (64, 192, 1, 255):
+            d.set("duty", duty)
+            time.sleep(0.03)
+            v = d.read()
+            expect(f"period (duty {duty})", v["period"], 256 * step)
+            expect(f"high (duty {duty})", v["highs"], duty * step)
+        d.set("duty", 0)
+        time.sleep(0.01)
+        d.pulse("clear")
+        time.sleep(0.03)
+        expect("out ever high at duty 0", d.get("seen"), 0)
+
+    tests.append(Test("pwm", "pwm", {}, """
+  wire pwm_reset = 1'b0;
+  wire [7:0] pwm_duty = 8'd0;
+  wire pwm_out;
+  wire clear = 1'b0;
+  pwm pwm_i (
+      .clk  (clk),
+      .reset(pwm_reset),
+      .duty (pwm_duty),
+      .out  (pwm_out)
+  );
+  reg seen = 1'b0;
+  always @(posedge clk) seen <= clear ? 1'b0 : seen | pwm_out;
+""" + measure("pwm_out", "m"),
+        watch=[("m_period", "period"), ("m_highs", "highs"), ("seen", "seen")],
+        drive=[("pwm_reset", "reset"), ("pwm_duty", "duty"),
+               ("clear", "clear")],
+        check=check_pwm))
+
+    # ---- heartbeat: 1 Hz, half high ----
+    def check_heartbeat(d, made):
+        time.sleep(2.2)
+        v = d.read()
+        expect("period", v["period"], 12_000_000)
+        near("high", v["highs"], 6_000_000, 1)
+
+    tests.append(Test("heartbeat", "heartbeat", {}, """
+  wire heartbeat_reset = 1'b0;
+  wire heartbeat_led;
+  heartbeat heartbeat_i (
+      .clk  (clk),
+      .reset(heartbeat_reset),
+      .led  (heartbeat_led)
+  );
+""" + measure("heartbeat_led", "m"),
+        watch=[("m_period", "period"), ("m_highs", "highs")],
+        drive=[("heartbeat_reset", "reset")],
+        check=check_heartbeat))
+
+    # ---- dds: a 1 kHz sine, 1 to 255 ----
+    def check_dds(d, made):
+        d.pulse("clear")
+        time.sleep(0.03)
+        v = d.read()
+        near("period", v["period"], 12000, 1)
+        # 128, the middle, counts as high: one table step (47 cycles) over.
+        near("half high", v["highs"], 6047, 2)
+        expect("lowest sample", v["lo"], 1)
+        expect("highest sample", v["hi"], 255)
+
+    tests.append(Test("dds", "dds", {}, """
+  wire dds_reset = 1'b0;
+  wire [7:0] dds_sample;
+  wire clear = 1'b0;
+  dds dds_i (
+      .clk   (clk),
+      .reset (dds_reset),
+      .sample(dds_sample)
+  );
+  wire above = dds_sample[7];
+  // lo is kept inverted, so it starts at 0 like every register.
+  reg [7:0] lo_n = 8'd0, hi = 8'd0;
+  always @(posedge clk)
+    if (clear) begin lo_n <= 8'd0; hi <= 8'd0; end
+    else begin
+      if (~dds_sample > lo_n) lo_n <= ~dds_sample;
+      if (dds_sample > hi) hi <= dds_sample;
+    end
+  wire [7:0] lo = ~lo_n;
+""" + measure("above", "m"),
+        watch=[("m_period", "period"), ("m_highs", "highs"), ("lo", "lo"),
+               ("hi", "hi")],
+        drive=[("dds_reset", "reset"), ("clear", "clear")],
+        check=check_dds))
+
+    # ---- rotary_encoder: quadrature steps both ways ----
+    seq = [(0, 0), (0, 1), (1, 1), (1, 0)]
+
+    def turn(d, pos, steps):
+        """Moves the pins `steps` quarter steps from seq[pos]."""
+        for _ in range(abs(steps)):
+            pos = (pos + (1 if steps > 0 else -1)) % 4
+            d.set("a", seq[pos][0])
+            d.set("b", seq[pos][1])
+            time.sleep(0.002)
+        return pos
+
+    def check_rotary(d, made):
+        reset(d)
+        expect("count after reset", d.get("count"), 0)
+        pos = turn(d, 0, 4)
+        v = d.read()
+        if v["count"] not in (1, 255):
+            raise Fail(f"count after one step: {v['count']}")
+        sign = 1 if v["count"] == 1 else -1
+        up = v["up"]
+        expect("steps", v["steps"], 1)
+        pos = turn(d, pos, -4)
+        v = d.read()
+        expect("count after one step back", v["count"], 0)
+        expect("up after a step back", v["up"], 1 - up)
+        pos = turn(d, pos, 12)
+        expect("count after three steps", d.get("count"), (3 * sign) & 0xFF)
+        pos = turn(d, pos, 2)
+        expect("count after half a step", d.get("count"), (3 * sign) & 0xFF)
+        pos = turn(d, pos, -2)
+        v = d.read()
+        expect("count after half a step back", v["count"], (3 * sign) & 0xFF)
+        print(f"      a leading b counts {'up' if sign > 0 else 'down'}; "
+              f"{v['steps']} steps")
+
+    tests.append(Test("rotary_encoder", "rotary_encoder", {}, """
+  wire re_reset = 1'b0;
+  wire re_a = 1'b0;
+  wire re_b = 1'b0;
+  wire re_step;
+  wire re_up;
+  wire [7:0] re_count;
+  rotary_encoder rotary_encoder_i (
+      .clk  (clk),
+      .reset(re_reset),
+      .a    (re_a),
+      .b    (re_b),
+      .step (re_step),
+      .up   (re_up),
+      .count(re_count)
+  );
+  reg [7:0] steps = 8'd0;
+  always @(posedge clk) steps <= re_reset ? 8'd0 : steps + re_step;
+""", watch=[("re_count", "count"), ("re_up", "up"), ("steps", "steps")],
+        drive=[("re_reset", "reset"), ("re_a", "a"), ("re_b", "b")],
+        check=check_rotary))
+
+    # ---- seven_segment: each digit's segments, one digit at a time ----
+    font = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07,
+            0x7F, 0x6F, 0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71]
+
+    def check_seven(d, made):
+        value, dots = 0x8E5A, 0b0101
+        d.set("value", value)
+        d.set("dots", dots)
+        time.sleep(0.01)
+        seen = set()
+        for _ in range(300):
+            v = d.read()
+            on = (~v["digits"]) & 0xF
+            if on not in (1, 2, 4, 8):
+                raise Fail(f"digits {v['digits']:04b}: not one digit on")
+            k = on.bit_length() - 1
+            hexd = (value >> (4 * k)) & 0xF
+            want = (~((((dots >> k) & 1) << 7) | font[hexd])) & 0xFF
+            expect(f"segments of digit {k} ({hexd:X})", v["segments"], want)
+            seen.add(k)
+            if len(seen) == 4:
+                break
+        else:
+            raise Fail(f"saw only digits {sorted(seen)}")
+        d.set("reset", 1)
+        time.sleep(0.005)
+        v = d.read()
+        expect("digits on reset", v["digits"], 0xF)
+        expect("segments on reset", v["segments"], 0xFF)
+        d.set("reset", 0)
+
+    tests.append(Test("seven_segment", "seven_segment", {}, """
+  wire ss_reset = 1'b0;
+  wire [15:0] ss_value = 16'd0;
+  wire [3:0] ss_dots = 4'd0;
+  wire [7:0] ss_segments;
+  wire [3:0] ss_digits;
+  seven_segment seven_segment_i (
+      .clk     (clk),
+      .reset   (ss_reset),
+      .value   (ss_value),
+      .dots    (ss_dots),
+      .segments(ss_segments),
+      .digits  (ss_digits)
+  );
+""", watch=[("ss_segments", "segments"), ("ss_digits", "digits")],
+        drive=[("ss_reset", "reset"), ("ss_value", "value"),
+               ("ss_dots", "dots")],
+        check=check_seven))
+
+    # ---- debounce: a press held, a one-cycle glitch ignored ----
+    def check_debounce(d, made):
+        time.sleep(0.03)
+        expect("pressed at rest", d.get("pressed"), 0)
+        d.set("press", 0b0001)
+        time.sleep(0.03)
+        expect("pressed, button 0 held", d.get("pressed"), 0b0001)
+        d.pulse("glitch", 5)
+        time.sleep(0.03)
+        expect("pressed after glitches", d.get("pressed"), 0b0001)
+        # Button 3's press shows after 10 ms, by the host's clock: the
+        # USB round trips make it 8 to 20 ms.
+        t0 = d.set("press", 0b1001)
+        while True:
+            v = d.read()
+            if v["pressed"] != 0b0001 or v["time_ms"] - t0 > 100:
+                break
+        expect("pressed, buttons 0 and 3 held", v["pressed"], 0b1001)
+        took = v["time_ms"] - t0
+        if not 8 <= took <= 20:
+            raise Fail(f"button 3's press showed after {took} ms, expected 10")
+        print(f"      button 3's press showed after {took} ms")
+        d.set("press", 0)
+        time.sleep(0.03)
+        expect("pressed after release", d.get("pressed"), 0)
+
+    tests.append(Test("debounce", "debounce", {"inputs": 4, "active": "low"}, """
+  wire db_reset = 1'b0;
+  wire [3:0] db_press = 4'd0;
+  wire db_glitch = 1'b0;
+  // The buttons are active low: 0 while pressed.
+  wire [3:0] debounce_buttons = ~(db_press | {2'b00, db_glitch, 1'b0});
+  wire [3:0] db_pressed;
+  debounce debounce_i (
+      .clk    (clk),
+      .reset  (db_reset),
+      .buttons(debounce_buttons),
+      .pressed(db_pressed)
+  );
+""", watch=[("db_pressed", "pressed")],
+        drive=[("db_reset", "reset"), ("db_press", "press"),
+               ("db_glitch", "glitch")],
+        check=check_debounce))
+
+    # ---- ws2812: 192 bits a frame, the first LED's 24 in GRB order ----
+    def check_ws2812(d, made):
+        d.set("color", 0x123456)
+        time.sleep(0.02)
+        v = d.read()
+        expect("bits in a frame", v["frame_bits"], 192)
+        expect("first LED's bits (GRB)", v["first"], 0x341256)
+        expect("shortest bit", v["bit_min"], 15)
+        expect("longest bit", v["bit_max"], 15)
+        f = v["frames"]
+        time.sleep(0.01)
+        if d.get("frames") == f:
+            raise Fail("no new frames")
+
+    tests.append(Test("ws2812", "ws2812", {}, """
+  wire ws_reset = 1'b0;
+  wire [23:0] ws_color = 24'd0;
+  wire [2:0] ws_index;
+  wire ws_data;
+  ws2812 ws2812_i (
+      .clk  (clk),
+      .reset(ws_reset),
+      .color(ws_color),
+      .index(ws_index),
+      .data (ws_data)
+  );
+  reg wprev = 1'b0;
+  reg [7:0] hcnt = 8'd0;
+  reg [7:0] bcyc = 8'd0;
+  reg [11:0] lowcnt = 12'd0;
+  reg [7:0] bits = 8'd0, frame_bits = 8'd0, frames = 8'd0;
+  reg [23:0] sh = 24'd0, first = 24'd0;
+  // bit_min kept inverted, so it starts at 0.
+  reg [7:0] bit_min_n = 8'd0, bit_max = 8'd0;
+  always @(posedge clk) begin
+    wprev <= ws_data;
+    bcyc <= bcyc + 8'd1;
+    if (ws_data) begin
+      hcnt <= hcnt + 8'd1;
+      lowcnt <= 12'd0;
+    end else if (lowcnt != 12'hfff) begin
+      lowcnt <= lowcnt + 12'd1;
+    end
+    if (ws_data && !wprev) begin
+      // A bit starts: the previous bit's length, unless it ended a frame.
+      if (lowcnt < 12'd100 && bits != 8'd0) begin
+        if (~bcyc > bit_min_n) bit_min_n <= ~bcyc;
+        if (bcyc > bit_max) bit_max <= bcyc;
+      end
+      bcyc <= 8'd1;
+    end
+    if (!ws_data && wprev) begin
+      bits <= bits + 8'd1;
+      hcnt <= 8'd0;
+      sh <= {sh[22:0], hcnt > 8'd7};
+      if (bits == 8'd23) first <= {sh[22:0], hcnt > 8'd7};
+    end else if (lowcnt == 12'd200 && bits != 8'd0) begin
+      frame_bits <= bits;
+      bits <= 8'd0;
+      frames <= frames + 8'd1;
+    end
+  end
+  wire [7:0] bit_min = ~bit_min_n;
+""", watch=[("frame_bits", "frame_bits"), ("first", "first"),
+            ("frames", "frames"), ("bit_min", "bit_min"),
+            ("bit_max", "bit_max")],
+        drive=[("ws_reset", "reset"), ("ws_color", "color")],
+        check=check_ws2812))
+
+    # ---- uart: tx looped to rx ----
+    def check_uart(d, made):
+        reset(d)
+        n = 0
+        for byte in (0x55, 0x00, 0xFF, 0xA7, 0x41):
+            expect("tx_ready", d.get("tx_ready"), 1)
+            d.set("tx_data", byte)
+            d.pulse("tx_valid")
+            n += 1
+            time.sleep(0.003)
+            v = d.read()
+            expect(f"rx_data after {byte:#04x}", v["rx_data"], byte)
+            expect("bytes received", v["received"], n)
+            expect("errors", v["errors"], 0)
+        v = d.read()
+        near("bit time", v["bit_cycles"], result(made, "Clock cycles per bit"),
+             1)
+
+    tests.append(Test("uart", "uart", {}, """
+  wire uart_reset = 1'b0;
+  wire [7:0] uart_tx_data = 8'd0;
+  wire uart_tx_valid = 1'b0;
+  wire uart_tx_ready;
+  wire uart_tx;
+  wire [7:0] uart_rx_data;
+  wire uart_rx_valid;
+  wire uart_rx_error;
+  uart uart_i (
+      .clk     (clk),
+      .reset   (uart_reset),
+      .tx_data (uart_tx_data),
+      .tx_valid(uart_tx_valid),
+      .tx_ready(uart_tx_ready),
+      .tx      (uart_tx),
+      .rx      (uart_tx),
+      .rx_data (uart_rx_data),
+      .rx_valid(uart_rx_valid),
+      .rx_error(uart_rx_error)
+  );
+  reg [7:0] received = 8'd0, errors = 8'd0;
+  always @(posedge clk) begin
+    if (uart_reset) begin received <= 8'd0; errors <= 8'd0; end
+    else begin
+      received <= received + uart_rx_valid;
+      errors <= errors + uart_rx_error;
+    end
+  end
+  // The start bit's length: tx falls, then the first rise (0x55's bit 0 is 1).
+  reg tprev = 1'b0;
+  reg [9:0] low = 10'd0, bit_cycles = 10'd0;
+  always @(posedge clk) begin
+    tprev <= uart_tx;
+    if (!uart_tx) low <= low + 10'd1;
+    else begin
+      if (!tprev && uart_tx_data == 8'h55) bit_cycles <= low;
+      low <= 10'd0;
+    end
+  end
+""", watch=[("uart_rx_data", "rx_data"), ("uart_tx_ready", "tx_ready"),
+            ("received", "received"), ("errors", "errors"),
+            ("bit_cycles", "bit_cycles")],
+        drive=[("uart_reset", "reset"), ("uart_tx_data", "tx_data"),
+               ("uart_tx_valid", "tx_valid")],
+        check=check_uart))
+
+    # ---- spi: mosi looped to miso ----
+    def check_spi(d, made):
+        reset(d)
+        n = 0
+        for byte in (0x5A, 0xC3, 0x00, 0xFF):
+            expect("ready", d.get("ready"), 1)
+            d.set("tx_data", byte)
+            d.pulse("start")
+            n += 1
+            time.sleep(0.002)
+            v = d.read()
+            expect(f"rx_data after {byte:#04x}", v["rx_data"], byte)
+            expect("transfers", v["received"], n)
+            expect("sck rising edges", v["sck_edges"], 8 * n)
+            expect("cs_n after the transfer", v["cs_n"], 1)
+            expect("cs_n falls", v["cs_falls"], n)
+
+    tests.append(Test("spi", "spi", {}, """
+  wire spi_reset = 1'b0;
+  wire spi_start = 1'b0;
+  wire [7:0] spi_tx_data = 8'd0;
+  wire spi_hold = 1'b0;
+  wire spi_ready;
+  wire [7:0] spi_rx_data;
+  wire spi_rx_valid;
+  wire spi_sck;
+  wire spi_mosi;
+  wire spi_cs_n;
+  spi spi_i (
+      .clk     (clk),
+      .reset   (spi_reset),
+      .start   (spi_start),
+      .tx_data (spi_tx_data),
+      .hold    (spi_hold),
+      .ready   (spi_ready),
+      .rx_data (spi_rx_data),
+      .rx_valid(spi_rx_valid),
+      .sck     (spi_sck),
+      .mosi    (spi_mosi),
+      .miso    (spi_mosi),
+      .cs_n    (spi_cs_n)
+  );
+  reg sprev = 1'b0, cprev = 1'b0;
+  reg [7:0] received = 8'd0, sck_edges = 8'd0, cs_falls = 8'd0;
+  always @(posedge clk) begin
+    sprev <= spi_sck;
+    cprev <= spi_cs_n;
+    if (spi_reset) begin
+      received <= 8'd0; sck_edges <= 8'd0; cs_falls <= 8'd0;
+    end else begin
+      received <= received + spi_rx_valid;
+      sck_edges <= sck_edges + (spi_sck && !sprev);
+      cs_falls <= cs_falls + (!spi_cs_n && cprev);
+    end
+  end
+""", watch=[("spi_rx_data", "rx_data"), ("spi_ready", "ready"),
+            ("received", "received"), ("sck_edges", "sck_edges"),
+            ("spi_cs_n", "cs_n"), ("cs_falls", "cs_falls")],
+        drive=[("spi_reset", "reset"), ("spi_start", "start"),
+               ("spi_tx_data", "tx_data")],
+        check=check_spi))
+
+    # ---- i2c: no device on the bus, so every write is NACKed ----
+    def check_i2c(d, made):
+        reset(d)
+        time.sleep(0.002)
+
+        def command(c, data=0, ack=0):
+            expect("ready", d.get("ready"), 1)
+            n = d.get("dones")
+            d.set("command", c)
+            d.set("tx_data", data)
+            d.set("ack_read", ack)
+            d.pulse("go")
+            time.sleep(0.003)
+            expect(f"done after command {c}", d.get("dones"), (n + 1) & 0xFF)
+
+        command(0)
+        command(1, 0xA0)
+        expect("acked with no device", d.get("acked"), 0)
+        command(2)
+        expect("rx_data with no device (pulled up)", d.get("rx_data"), 0xFF)
+        command(3)
+        v = d.read()
+        expect("scl at rest", v["scl_in"], 1)
+        expect("sda at rest", v["sda_in"], 1)
+        # Write and read: 9 each; start and stop: one or two more.
+        if not 19 <= v["scl_edges"] <= 21:
+            raise Fail(f"{v['scl_edges']} scl rising edges, expected 19-21")
+        print(f"      scl rising edges: {v['scl_edges']}")
+
+    tests.append(Test("i2c", "i2c", {}, """
+  wire i2c_reset = 1'b0;
+  wire i2c_go = 1'b0;
+  wire [1:0] i2c_command = 2'd0;
+  wire [7:0] i2c_tx_data = 8'd0;
+  wire i2c_ack_read = 1'b0;
+  wire i2c_ready;
+  wire i2c_done;
+  wire [7:0] i2c_rx_data;
+  wire i2c_acked;
+  i2c i2c_i (
+      .clk     (clk),
+      .reset   (i2c_reset),
+      .go      (i2c_go),
+      .command (i2c_command),
+      .tx_data (i2c_tx_data),
+      .ack_read(i2c_ack_read),
+      .ready   (i2c_ready),
+      .done    (i2c_done),
+      .rx_data (i2c_rx_data),
+      .acked   (i2c_acked),
+      .scl     (scl),
+      .sda     (sda)
+  );
+  reg scl_in = 1'b0, sda_in = 1'b0, scl_prev = 1'b0;
+  reg [7:0] dones = 8'd0, scl_edges = 8'd0;
+  always @(posedge clk) begin
+    scl_in <= scl;
+    sda_in <= sda;
+    scl_prev <= scl_in;
+    dones <= dones + i2c_done;
+    scl_edges <= scl_edges + (scl_in && !scl_prev);
+  end
+""", ports=[("inout scl", [("scl", ("46", "-pullup yes"))]),
+            ("inout sda", [("sda", ("44", "-pullup yes"))])],
+        watch=[("i2c_ready", "ready"), ("dones", "dones"),
+               ("i2c_acked", "acked"), ("i2c_rx_data", "rx_data"),
+               ("scl_in", "scl_in"), ("sda_in", "sda_in"),
+               ("scl_edges", "scl_edges")],
+        drive=[("i2c_reset", "reset"), ("i2c_go", "go"),
+               ("i2c_command", "command"), ("i2c_tx_data", "tx_data"),
+               ("i2c_ack_read", "ack_read")],
+        check=check_i2c))
+
+    # ---- lcd: no LCD; the nibbles it sends ----
+    def check_lcd(d, made):
+        d.set("character", 0x41)
+        time.sleep(0.2)
+        v = d.read()
+        if v["e_falls"] < 100:
+            raise Fail(f"only {v['e_falls']} E pulses")
+        expect("last character sent", v["last_char"], 0x41)
+        positions = {d.get("position") for _ in range(50)}
+        if len(positions) < 3:
+            raise Fail(f"position seen only at {sorted(positions)}")
+        d.set("character", 0x7A)
+        time.sleep(0.05)
+        expect("last character sent", d.get("last_char"), 0x7A)
+
+    tests.append(Test("lcd", "lcd", {}, """
+  wire lcd_reset = 1'b0;
+  wire [7:0] lcd_character = 8'd0;
+  wire [4:0] lcd_position;
+  wire lcd_rs;
+  wire lcd_e;
+  wire [3:0] lcd_d;
+  lcd lcd_i (
+      .clk      (clk),
+      .reset    (lcd_reset),
+      .character(lcd_character),
+      .position (lcd_position),
+      .rs       (lcd_rs),
+      .e        (lcd_e),
+      .d        (lcd_d)
+  );
+  // The LCD reads rs and d as E falls: high nibble, then low.
+  reg eprev = 1'b0, half = 1'b0;
+  reg [3:0] hi = 4'd0;
+  reg [7:0] last_char = 8'd0;
+  reg [15:0] e_falls = 16'd0;
+  always @(posedge clk) begin
+    eprev <= lcd_e;
+    if (eprev && !lcd_e) begin
+      if (e_falls != 16'hffff) e_falls <= e_falls + 16'd1;
+      if (lcd_rs) begin
+        if (!half) hi <= lcd_d;
+        else last_char <= {hi, lcd_d};
+        half <= !half;
+      end else half <= 1'b0;
+    end
+  end
+""", watch=[("lcd_position", "position"), ("e_falls", "e_falls"),
+            ("last_char", "last_char")],
+        drive=[("lcd_reset", "reset"), ("lcd_character", "character")],
+        check=check_lcd))
+
+    # ---- spi_flash: read the bitstream's start from the board's flash ----
+    def check_spi_flash(d, made):
+        time.sleep(0.2)
+        expect("ready", d.get("ready"), 1)
+        first = []
+        for a in range(8):
+            d.set("address", a)
+            d.set("length", 1)
+            d.pulse("start")
+            time.sleep(0.002)
+            first.append(d.get("rd_data"))
+        shown = " ".join(f"{b:02X}" for b in first)
+        d.set("address", 0)
+        d.set("length", 256)
+        d.pulse("start")
+        time.sleep(0.01)
+        v = d.read()
+        expect("bytes read", v["count"], 256)
+        expect("ready after reading", v["ready"], 1)
+        if not v["found_at"]:
+            raise Fail("no 7E AA 99 7E (the bitstream's preamble) in the "
+                       f"flash's first 256 bytes; bytes 0-7: {shown}; "
+                       f"cycles cs low {v['cs_low']}, miso low {v['miso_low']}")
+        print(f"      bytes 0-7: {shown}; preamble ends at byte "
+              f"{v['found_at'] - 1}")
+
+    tests.append(Test("spi_flash", "spi_flash", {}, """
+  wire sf_reset = 1'b0;
+  wire sf_start = 1'b0;
+  wire [23:0] sf_address = 24'd0;
+  wire [23:0] sf_length = 24'd0;
+  wire sf_wr_taken;
+  wire sf_ready;
+  wire [7:0] sf_rd_data;
+  wire sf_rd_valid;
+  spi_flash spi_flash_i (
+      .clk     (clk),
+      .reset   (sf_reset),
+      .start   (sf_start),
+      .op      (2'd0),
+      .address (sf_address),
+      .length  (sf_length),
+      .wr_data (8'd0),
+      .wr_taken(sf_wr_taken),
+      .ready   (sf_ready),
+      .rd_data (sf_rd_data),
+      .rd_valid(sf_rd_valid),
+      .cs_n    (flash_cs),
+      .sck     (flash_clk),
+      .mosi    (flash_mosi),
+      .miso    (flash_miso),
+      .wp_n    (flash_wp),
+      .hold_n  (flash_hold)
+  );
+  reg [8:0] count = 9'd0;
+  reg [8:0] found_at = 9'd0;
+  reg [31:0] last4 = 32'd0;
+  // Diagnostics, for a failure: cycles with cs_n low, and with miso low
+  // among them (miso stays high when the flash doesn't answer).
+  reg [23:0] cs_low = 24'd0, miso_low = 24'd0;
+  always @(posedge clk) begin
+    if (!flash_cs) cs_low <= cs_low + 24'd1;
+    if (!flash_cs && !flash_miso) miso_low <= miso_low + 24'd1;
+  end
+  always @(posedge clk) begin
+    if (sf_start) begin count <= 9'd0; found_at <= 9'd0; end
+    else if (sf_rd_valid) begin
+      count <= count + 9'd1;
+      last4 <= {last4[23:0], sf_rd_data};
+      if ({last4[23:0], sf_rd_data} == 32'h7EAA997E && found_at == 9'd0)
+        found_at <= count + 9'd1;
+    end
+  end
+""", ports=[("output flash_cs", [("flash_cs", "16")]),
+            ("output flash_clk", [("flash_clk", "15")]),
+            ("output flash_mosi", [("flash_mosi", "14")]),
+            ("input flash_miso", [("flash_miso", "17")]),
+            ("output flash_wp", [("flash_wp", "12")]),
+            ("output flash_hold", [("flash_hold", "13")])],
+        watch=[("sf_ready", "ready"), ("count", "count"),
+               ("found_at", "found_at"), ("sf_rd_data", "rd_data"),
+               ("cs_low", "cs_low"), ("miso_low", "miso_low")],
+        drive=[("sf_reset", "reset"), ("sf_start", "start"),
+               ("sf_address", "address"), ("sf_length", "length")],
+        check=check_spi_flash))
+
+    # ---- rgb_led: builds with SB_RGBA_DRV; colors set, nothing to read ----
+    def check_rgb(d, made):
+        for r, g, b in ((255, 0, 0), (0, 255, 0), (0, 0, 255), (0, 0, 0)):
+            d.set("red", r)
+            d.set("green", g)
+            d.set("blue", b)
+            time.sleep(0.2)
+        expect("reset read back", d.get("reset_seen"), 0)
+
+    tests.append(Test("rgb_led", "rgb_led", {}, """
+  wire rgb_reset = 1'b0;
+  wire [7:0] rgb_red = 8'd0;
+  wire [7:0] rgb_green = 8'd0;
+  wire [7:0] rgb_blue = 8'd0;
+  rgb_led_driver rgb_led_driver_i (
+      .clk  (clk),
+      .reset(rgb_reset),
+      .red  (rgb_red),
+      .green(rgb_green),
+      .blue (rgb_blue),
+      .led  (rgb_led)
+  );
+  reg reset_seen = 1'b0;
+  always @(posedge clk) reset_seen <= rgb_reset;
+""", ports=[("output [2:0] rgb_led", [("rgb_led[0]", "40"),
+                                      ("rgb_led[1]", "39"),
+                                      ("rgb_led[2]", "41")])],
+        watch=[("reset_seen", "reset_seen")],
+        drive=[("rgb_reset", "reset"), ("rgb_red", "red"),
+               ("rgb_green", "green"), ("rgb_blue", "blue")],
+        check=check_rgb))
+
+    return tests

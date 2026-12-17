@@ -5,3 +5,6 @@ __pycache__/
 _site/
 .venv-docs/
 _out/
+
+# Logix Engine's sample client, copied here for tools/hardware_test.py
+tools/logix_engine.py
