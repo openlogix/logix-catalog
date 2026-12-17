@@ -1012,9 +1012,23 @@ def more_tests(Test, Fail, Skip, expect, board):
             raise Fail(f"{v['scl_edges']} scl rising edges, expected 19-21")
         print(f"      scl rising edges: {v['scl_edges']}")
 
-    # Two free pins with pull-ups: a PMOD's first two.
-    pmod = resource(board, "pmod")
-    i2c_pins = pmod["pins"][:2] if pmod else ["0", "0"]
+    # Two free pins with pull-ups: the first two PMOD pins that no other
+    # resource uses (on some boards, such as the iCESugar v1.5, a PMOD
+    # also carries the UART, which the debugger needs).
+    used = set()
+    for r in board["resources"].values():
+        if r["type"] == "pmod":
+            continue
+        for k, v in r.items():
+            if k == "pins":
+                used.update(v)
+            elif isinstance(v, str) and k not in ("type", "io_standard",
+                                                  "active"):
+                used.add(v)
+    free = [pin for r in board["resources"].values() if r["type"] == "pmod"
+            for pin in r["pins"] if pin not in used]
+    pmod = len(free) >= 2
+    i2c_pins = free[:2] if pmod else ["0", "0"]
     tests.append(Test("i2c", "i2c", {}, """
   wire i2c_reset = 1'b0;
   wire i2c_go = 1'b0;
