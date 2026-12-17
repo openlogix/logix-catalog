@@ -24,11 +24,11 @@
       "mode_for": "clock_mhz",
       "default": "fixed",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
-      "help": "Fixed: built into the module. Optional param: CLOCK_HZ, a parameter with this default. Required param: CLOCK_HZ, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: CLOCK_HZ, a parameter with this default. Required param: CLOCK_HZ, which each instantiation sets."
     },
     {
       "id": "clock_mhz",
@@ -48,11 +48,11 @@
       "mode_for": "inputs",
       "default": "fixed",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
-      "help": "Fixed: built into the module. Optional param: INPUTS, a parameter with this default. Required param: INPUTS, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: INPUTS, a parameter with this default. Required param: INPUTS, which each instantiation sets."
     },
     {
       "id": "inputs",
@@ -86,11 +86,11 @@
       "mode_for": "time_ms",
       "default": "fixed",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
-      "help": "Fixed: built into the module. Optional param: TIME_US, a parameter with this default. Required param: TIME_US, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: TIME_US, a parameter with this default. Required param: TIME_US, which each instantiation sets."
     },
     {
       "id": "time_ms",

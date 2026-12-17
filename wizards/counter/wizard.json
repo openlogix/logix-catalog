@@ -23,12 +23,12 @@
       "type": "choice",
       "mode_for": "modulus",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: MODULUS, a parameter with this default. Required param: MODULUS, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: MODULUS, a parameter with this default. Required param: MODULUS, which each instantiation sets."
     },
     {
       "id": "modulus",
@@ -62,13 +62,13 @@
       "type": "choice",
       "mode_for": "lowest",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
       "shown_when": {"direction": ["bounce"]},
-      "help": "Fixed: built into the module. Optional param: LOWEST, a parameter with this default. Required param: LOWEST, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: LOWEST, a parameter with this default. Required param: LOWEST, which each instantiation sets."
     },
     {
       "id": "lowest",

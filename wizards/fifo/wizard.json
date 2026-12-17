@@ -23,12 +23,12 @@
       "type": "choice",
       "mode_for": "width",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: WIDTH, a parameter with this default. Required param: WIDTH, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: WIDTH, a parameter with this default. Required param: WIDTH, which each instantiation sets."
     },
     {
       "id": "width",
@@ -47,12 +47,12 @@
       "type": "choice",
       "mode_for": "depth",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: DEPTH, a parameter with this default. Required param: DEPTH, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: DEPTH, a parameter with this default. Required param: DEPTH, which each instantiation sets."
     },
     {
       "id": "depth",

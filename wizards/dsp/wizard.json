@@ -23,12 +23,12 @@
       "type": "choice",
       "mode_for": "width_a",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
     },
     {
       "id": "width_a",
@@ -46,12 +46,12 @@
       "type": "choice",
       "mode_for": "width_b",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
     },
     {
       "id": "width_b",

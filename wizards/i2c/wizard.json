@@ -23,12 +23,12 @@
       "type": "choice",
       "mode_for": "clock_mhz",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: CLOCK_HZ, a parameter with this default. Required param: CLOCK_HZ, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: CLOCK_HZ, a parameter with this default. Required param: CLOCK_HZ, which each instantiation sets."
     },
     {
       "id": "clock_mhz",
@@ -47,12 +47,12 @@
       "type": "choice",
       "mode_for": "scl_hz",
       "choices": [
-        {"value": "fixed", "label": "Fixed"},
+        {"value": "fixed", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
         {"value": "required", "label": "Required param"}
       ],
       "default": "fixed",
-      "help": "Fixed: built into the module. Optional param: SCL_HZ, a parameter with this default. Required param: SCL_HZ, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: SCL_HZ, a parameter with this default. Required param: SCL_HZ, which each instantiation sets."
     },
     {
       "id": "scl_hz",

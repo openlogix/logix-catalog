@@ -97,7 +97,7 @@ and of the code's marks, so the script uses a value of its own.
 A number that may also be a parameter of the module it makes, such as a
 FIFO's width or depth, comes right after its *mode*: a `choice` with
 `mode_for`, naming the number, whose choices are exactly `fixed`
-("Fixed": the number is built into the module, the default), `optional`
+("Hard-coded": the number is built into the module, the default; the user's name, 2026-12-16, replacing "Fixed"), `optional`
 ("Optional param": a module parameter, with the number as its default)
 and `required` ("Required param": a module parameter with no default,
 which each instantiation sets). The number has `shown_when`
