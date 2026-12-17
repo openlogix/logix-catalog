@@ -220,10 +220,18 @@ def debug_file(test, made):
     return "\n".join(toml) + "\n"
 
 
-def pick_device(found):
-    strong = [d for d in found["devices"] if d.get("build_match") == "strong"]
+def pick_device(found, board):
+    """The one device that is the board under test: a strong match, or,
+    for a board whose USB chip is a generic one (such as the Tang Nano
+    9K's FTDI), a possible match that the engine says is likely it."""
+    devices = found["devices"]
+    strong = [d for d in devices if d.get("build_match") == "strong"]
     if len(strong) == 1:
         return strong[0]
+    likely = [d for d in devices if d.get("build_match") == "possible"
+              and board in d.get("likely_boards", [])]
+    if not strong and len(likely) == 1:
+        return likely[0]
     raise Fail("no single board found: " + found["status"]["message"])
 
 
@@ -239,16 +247,20 @@ def run_test(engine, test, board, work):
                 source_folder=folder, source_files=sources,
                 constraint_file=board["pin_file"], build_folder=build_folder,
                 **extra)
-    found = pick_device(engine.call("list_devices", build_folder=build_folder))
+    found = pick_device(engine.call("list_devices", build_folder=build_folder),
+                        board["id"])
     device = found["id"]
     if test.normal:
         if "serial_port" not in found:
             raise Fail("the board's UART port isn't known")
+        # Programmed first, as for the debugger: on the Tang Nano 9K, whose
+        # BL702 has the programmer and the UART on one chip, a UART port
+        # held open while openFPGALoader programs the board stopped giving
+        # data until the board was unplugged (macOS, 2026-12-16).
+        engine.call("program_board", build_folder=build_folder, device=device)
         session = engine.call("open_serial", port=found["serial_port"],
                               device=device)["session"]
         try:
-            engine.call("program_board", build_folder=build_folder,
-                        device=device)
             test.check(Serial(engine, session), made)
         finally:
             engine.call("close_serial", session=session)
