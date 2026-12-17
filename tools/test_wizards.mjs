@@ -121,6 +121,52 @@ function checkLayout(where, out) {
   }
 }
 
+// A Required parameter has no value in the Wizard (the instantiation's is
+// only an example), so no result may come from it, and no warning may speak
+// of the code "as instantiated". For each mode parameter (mode_for), the
+// results whose values change with the parameter's value while it's fixed
+// come from it; with the mode Required, none of them may be there.
+function checkRequired(id, wizard, js) {
+  const ctx = context({ board: "icesugar-1-5" });
+  if (!wizard.families.includes(ctx.fpga.family) || js.available(io(ctx))) return;
+  const results = (given) => {
+    const out = io(js.run(parameters(js, wizard, ctx, given), io(ctx)));
+    return out.error ? null : out;
+  };
+  for (const mode of forFamily(wizard, ctx).filter((p) => p.mode_for)) {
+    const where = `wizards/${id}, ${mode.id} Required`;
+    const value = wizard.parameters.find((p) => p.id === mode.mode_for);
+    const base = parameters(js, wizard, ctx, {})[value.id] ?? value.default;
+    const tries = value.type === "number" ?
+      [value.min, value.max, base * 2, base / 2, base + 1].filter((v) =>
+        typeof v === "number" && v !== base && (value.min === undefined || v >= value.min) &&
+        (value.max === undefined || v <= value.max)) : [];
+    const first = results({ [mode.id]: "fixed", [value.id]: base });
+    if (!first) continue;
+    const from = new Set();
+    for (const v of tries) {
+      const other = results({ [mode.id]: "fixed", [value.id]: v });
+      if (!other) continue;
+      for (const r of first.results || []) {
+        const o = (other.results || []).find((x) => x.id === r.id);
+        if (!o || o.value !== r.value) from.add(r.id);
+      }
+    }
+    const out = results({ [mode.id]: "required" });
+    if (!out) {
+      fail(where, "error");
+      continue;
+    }
+    for (const r of out.results || []) {
+      if (from.has(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
+      if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
+    }
+    for (const w of out.warnings || []) {
+      if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
+    }
+  }
+}
+
 for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
   const dir = path.join(ROOT, "wizards", id);
   if (!fs.statSync(dir).isDirectory()) continue;
@@ -202,6 +248,7 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     const out = io(js.run(parameters(js, wizard, ctx, {}), io(ctx)));
     if (!out.error) checkLayout(`wizards/${id} on ${board}, its defaults`, out);
   }
+  checkRequired(id, wizard, js);
 }
 
 if (failures) {
