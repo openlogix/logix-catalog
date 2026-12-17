@@ -570,13 +570,17 @@ to the test or given with `--client`). To test a clone of this repo, point
 LOGIX_DEV_CATALOG_FOLDER=/path/to/logix-catalog \
   python3 tools/hardware_test.py --engine /path/to/logix-engine \
   --engine-folder ~/.logix/scripts/engine-data --work /path/to/scratch \
-  [--board icesugar-pro] [test ...]
+  [--board icesugar-pro] [--memory ram] [test ...]
 ```
 
 It prints a line per Wizard, `PASS`, `FAIL` with what differed, `ERROR`,
 or `SKIP` for a Wizard the board can't use (`get_wizards`) or a test whose
 pins the board doesn't list (such as an RGB LED), and ends with the count.
-Name tests to run only those (`spi_flash pwm`). A new Wizard gets a test
+Name tests to run only those (`spi_flash pwm`). `--memory` picks the
+board's variant by its memory (`ram` or `flash`), as `board_variant` does;
+without it, the board's first variant is used. A new Wizard gets a test
 there too. On ECP5, the PLL's test needs Logix Engine 2026.12.17 or later:
 earlier debug builds dropped the PLL's loop filter attributes, so it never
-locked.
+locked. On Xilinx, the I2C test needs Logix Engine 2026.12.17 or later:
+earlier builds didn't flatten the design, and nextpnr-xilinx couldn't place
+the I2C module's open-drain buffers.
