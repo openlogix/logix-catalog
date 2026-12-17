@@ -166,8 +166,10 @@ def constraints(board, ports):
             out.append(f'IO_PORT "{n}" IO_TYPE={std}'
                        f'{" PULL_MODE=UP" if pull else ""};')
         elif ext == "xdc":
+            # PULLTYPE PULLUP, not Vivado's other form, PULLUP true, which
+            # nextpnr-xilinx ignores without a word (openXC7 2026-12-14).
             out.append(f"set_property -dict {{PACKAGE_PIN {pin} IOSTANDARD "
-                       f"{std}{' PULLUP true' if pull else ''}}} "
+                       f"{std}{' PULLTYPE PULLUP' if pull else ''}}} "
                        f"[get_ports {{{n}}}]")
         else:
             raise Skip(f"no {ext} pin files in this test")
@@ -243,6 +245,8 @@ def run_test(engine, test, board, work):
     sources = write_design(folder, test, made, board)
     build_folder = os.path.join(folder, "_build")
     extra = {} if test.normal else {"debug_file": "debug.toml"}
+    if board.get("memory"):
+        extra["board_variant"] = {"memory": board["memory"]}
     engine.call("build", board=board["id"], top_module="main",
                 source_folder=folder, source_files=sources,
                 constraint_file=board["pin_file"], build_folder=build_folder,
@@ -366,6 +370,9 @@ def main():
         help="Logix Engine's sample client (default: next to this file)")
     p.add_argument("--board", default=BOARD,
                    help=f"the board's catalog ID (default: {BOARD})")
+    p.add_argument("--memory", choices=["flash", "ram"],
+                   help="the board variant's memory (default: its first "
+                   "variant's)")
     p.add_argument("only", nargs="*", help="tests to run (default: all)")
     a = p.parse_args()
     if not os.path.isfile(a.client):
@@ -379,6 +386,7 @@ def main():
     results = []
     with client.Engine(a.engine, a.engine_folder, []) as engine:
         board = read_board(engine, a.board)
+        board["memory"] = a.memory
         tests = all_tests(board)
         unknown = sorted(set(a.only) - {t.name for t in tests})
         if unknown:
