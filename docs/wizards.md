@@ -545,15 +545,20 @@ the catalog has no GW5A board yet).
 
 ### Hardware tests
 
-`tools/hardware_test.py` checks every Wizard's code on a real board, an
-iCESugar v1.5 (the tests use its pins). For each Wizard, it makes a module
+`tools/hardware_test.py` checks every Wizard's code on a real board, the
+iCESugar v1.5 unless `--board` names another. The tests take the board's
+family, clock and pins from its catalog entry (`get_catalog`) and write
+the pin file in the family's format. For each Wizard, it makes a module
 with `run_wizard`, wraps it in a small test design with a debug file, makes
 a debug build, programs the board, then drives and reads the module's nets
 with the debugger and checks what they do (`tools/hardware_tests.py` has
 the tests). Where the debugger is too slow, the test design measures the
-module itself, with small counters that the debugger then reads. It goes
-through Logix Engine, like any client, so it tests the engine and the
-catalog together.
+module itself, with small counters that the debugger then reads. A few
+tests make a normal build instead, since most designs are built without
+the debugger: `pll_normal` checks the PLL's code that way, its design
+sending a count of `clk_out`'s cycles over the board's UART, which the
+test reads and times. It goes through Logix Engine, like any client, so it
+tests the engine and the catalog together.
 
 CI has no board, so it's run by hand, before a release that changes
 Wizards. It needs Python 3, the board plugged in, Logix Engine and its
@@ -565,9 +570,13 @@ to the test or given with `--client`). To test a clone of this repo, point
 LOGIX_DEV_CATALOG_FOLDER=/path/to/logix-catalog \
   python3 tools/hardware_test.py --engine /path/to/logix-engine \
   --engine-folder ~/.logix/scripts/engine-data --work /path/to/scratch \
-  [test ...]
+  [--board icesugar-pro] [test ...]
 ```
 
-It prints a line per Wizard, `PASS`, `FAIL` with what differed, or
-`ERROR`, and ends with the count. Name tests to run only those
-(`spi_flash pwm`). A new Wizard gets a test there too.
+It prints a line per Wizard, `PASS`, `FAIL` with what differed, `ERROR`,
+or `SKIP` for a Wizard the board can't use (`get_wizards`) or a test whose
+pins the board doesn't list (such as an RGB LED), and ends with the count.
+Name tests to run only those (`spi_flash pwm`). A new Wizard gets a test
+there too. On ECP5, the PLL's test needs Logix Engine 2026.12.17 or later:
+earlier debug builds dropped the PLL's loop filter attributes, so it never
+locked.
