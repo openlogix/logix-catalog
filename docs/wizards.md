@@ -110,7 +110,11 @@ number's text in the module's values and summary (`WIDTH (8 bits)`,
 `WIDTH`). With a parameter, the code is SystemVerilog (a `.sv` file)
 and its module name doesn't say its size, since the instantiation sets
 it; the script gives the instantiation example values for a required
-parameter (and sets them), and its results are for that instantiation.
+parameter (and sets them). Those are only an example, so no result or
+warning comes from a required parameter's value: the script leaves out
+the results and warnings that depend on it (an optional parameter's
+results are for its default, "as instantiated"), and keeps those that
+don't. `tools/test_wizards.mjs` checks it for every mode.
 Use it where a module is often reused with other sizes, such as a FIFO;
 not for values that set how the module is built, such as a PLL's.
 
