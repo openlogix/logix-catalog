@@ -542,3 +542,32 @@ build them (icepll, ecppll, apycula, openXC7).
 Logix Engine's own tests then build the PLL Wizard's code with the real
 tools, on a board of each family it names (GW5A on a custom board, since
 the catalog has no GW5A board yet).
+
+### Hardware tests
+
+`tools/hardware_test.py` checks every Wizard's code on a real board, an
+iCESugar v1.5 (the tests use its pins). For each Wizard, it makes a module
+with `run_wizard`, wraps it in a small test design with a debug file, makes
+a debug build, programs the board, then drives and reads the module's nets
+with the debugger and checks what they do (`tools/hardware_tests.py` has
+the tests). Where the debugger is too slow, the test design measures the
+module itself, with small counters that the debugger then reads. It goes
+through Logix Engine, like any client, so it tests the engine and the
+catalog together.
+
+CI has no board, so it's run by hand, before a release that changes
+Wizards. It needs Python 3, the board plugged in, Logix Engine and its
+sample client, `logix_engine.py` (from Logix Engine's `docs/scripts`, next
+to the test or given with `--client`). To test a clone of this repo, point
+`LOGIX_DEV_CATALOG_FOLDER` at it:
+
+```
+LOGIX_DEV_CATALOG_FOLDER=/path/to/logix-catalog \
+  python3 tools/hardware_test.py --engine /path/to/logix-engine \
+  --engine-folder ~/.logix/scripts/engine-data --work /path/to/scratch \
+  [test ...]
+```
+
+It prints a line per Wizard, `PASS`, `FAIL` with what differed, or
+`ERROR`, and ends with the count. Name tests to run only those
+(`spi_flash pwm`). A new Wizard gets a test there too.
