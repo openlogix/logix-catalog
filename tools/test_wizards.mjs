@@ -141,11 +141,11 @@ function checkRequired(id, wizard, js) {
       [value.min, value.max, base * 2, base / 2, base + 1].filter((v) =>
         typeof v === "number" && v !== base && (value.min === undefined || v >= value.min) &&
         (value.max === undefined || v <= value.max)) : [];
-    const first = results({ [mode.id]: "fixed", [value.id]: base });
+    const first = results({ [mode.id]: "hard_coded", [value.id]: base });
     if (!first) continue;
     const from = new Set();
     for (const v of tries) {
-      const other = results({ [mode.id]: "fixed", [value.id]: v });
+      const other = results({ [mode.id]: "hard_coded", [value.id]: v });
       if (!other) continue;
       for (const r of first.results || []) {
         const o = (other.results || []).find((x) => x.id === r.id);
