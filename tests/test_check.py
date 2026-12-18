@@ -321,6 +321,16 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(with_unit)
             change(w)
             self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        # power_of_2 is only for a number whose default, min and max are powers of 2.
+        for change in [
+            lambda w: w["parameters"][index["depth"]].update(default=24),
+            lambda w: w["parameters"][index["depth"]].update(max=65535),
+            lambda w: w["parameters"][index["width"]].update(power_of_2=True, max=100),
+            lambda w: w["parameters"][index["width_mode"]].update(power_of_2=True),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
         # module_name comes first.
         w = copy.deepcopy(good)
         w["parameters"].insert(1, w["parameters"].pop(0))
