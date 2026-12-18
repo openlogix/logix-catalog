@@ -331,6 +331,23 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(fifo)
             change(w)
             self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        # Suggestions are numbers within min and max, powers of 2 for power_of_2,
+        # listed once; board_clocks is for MHz; only a number has them or arrows.
+        for change in [
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[24]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[2**20]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[16, 16]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions="board_clocks"),
+            lambda w: w["parameters"][index["width_mode"]].update(arrows=False),
+            lambda w: w["parameters"][index["width_mode"]].update(suggestions=[1]),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        w = copy.deepcopy(fifo)
+        w["parameters"][index["depth"]].update(suggestions=[16, {"value": 1024, "label": "1K"}])
+        w["parameters"][index["width"]].update(arrows=False)
+        self.assertEqual(check.wizard_problems(w, fifo_folder, memory), [])
         # module_name comes first.
         w = copy.deepcopy(good)
         w["parameters"].insert(1, w["parameters"].pop(0))

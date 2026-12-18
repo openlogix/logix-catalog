@@ -38,6 +38,8 @@
       "min": 1,
       "max": 1000,
       "default": 12,
+      "suggestions": "board_clocks",
+      "arrows": false,
       "help": "The frequency of the clock the UART runs on, such as the board's clock. As a parameter, CLOCK_HZ is in Hz.",
       "shown_when": {"clock_mode": ["hard_coded", "optional"]}
     },
@@ -62,6 +64,8 @@
       "min": 300,
       "max": 12000000,
       "default": 115200,
+      "suggestions": [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1000000],
+      "arrows": false,
       "help": "The bits per second, the same at both ends of the line. 115200 is the most common.",
       "shown_when": {"baud_mode": ["hard_coded", "optional"]}
     },
