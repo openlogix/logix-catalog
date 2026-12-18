@@ -52,7 +52,7 @@
       "parameters": {"parts": "tx", "tx_fifo": "depth16", "module_name": "uart_log"},
       "expect": {
         "file": "uart_log.v",
-        "module_name": "uart_tx_115200_fifo16",
+        "module_name": "uart_tx_115200",
         "contains": ["module uart_log_fifo (", "uart_log_fifo tx_fifo ("],
         "lacks": ["rx_data", "uart_rx"]
       }
@@ -81,7 +81,7 @@
       "parameters": {"tx_fifo": "depth512", "rx_fifo": "depth512"},
       "expect": {
         "results": {"cycles": 217},
-        "module_name": "uart_115200_fifo512",
+        "module_name": "uart_115200",
         "contains": [
           "mem[0:511]",
           "uart_fifo tx_fifo (",
@@ -92,17 +92,17 @@
       }
     },
     {
-      "name": "Both, with a receiver's FIFO only: the name has both directions",
+      "name": "FIFOs never change the name",
       "board": "icesugar-1-5",
       "parameters": {"baud": 9600, "rx_fifo": "depth32"},
-      "expect": {"module_name": "uart_9600_tx_rx32"}
+      "expect": {"module_name": "uart_9600"}
     },
     {
       "name": "Both, with FIFOs of two sizes",
       "board": "icesugar-1-5",
       "parameters": {"tx_fifo": "depth16", "rx_fifo": "depth64"},
       "expect": {
-        "module_name": "uart_115200_tx16_rx64",
+        "module_name": "uart_115200",
         "contains": [
           "uart_tx_fifo tx_fifo (",
           "uart_rx_fifo rx_fifo (",
@@ -122,7 +122,7 @@
       "board": "icesugar-1-5",
       "parameters": {"tx_fifo": "depth64"},
       "expect": {
-        "module_name": "uart_115200_tx64_rx",
+        "module_name": "uart_115200",
         "contains": [
           "uart_fifo tx_fifo (",
           "module uart_fifo (",
@@ -137,7 +137,7 @@
       "board": "icesugar-1-5",
       "parameters": {"tx_fifo": "depth4", "rx_fifo": "depth128"},
       "expect": {
-        "module_name": "uart_115200_tx4_rx128",
+        "module_name": "uart_115200",
         "contains": ["mem[0:3]", "mem[0:127]", "count > {2'd0, read_valid} && !reset;"]
       }
     },
@@ -202,7 +202,7 @@
       "parameters": {"clock_mode": "optional", "parts": "rx", "rx_fifo": "depth16"},
       "expect": {
         "file": "uart.sv",
-        "module_name": "uart_rx_115200_fifo16",
+        "module_name": "uart_rx_115200",
         "contains": [
           "    parameter integer CLOCK_HZ = 27000000  // clk's frequency in Hz",
           "localparam integer CYCLES = (CLOCK_HZ + 115200 / 2) / 115200;",
