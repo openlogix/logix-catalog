@@ -40,8 +40,8 @@ adapter to two free pins. The catalog saves them that.
     - `user_notes` saying, for people, which of the computer's serial ports
       it is when there are several.
 - **`ai_hints` when the bridge is slow.** The debugger runs at 115200 baud
-  by default. A bridge that can't, such as the Tang Nano 9K's BL702 on
-  macOS (9600 only), still works at its own rate, more slowly: the
+  by default. A bridge that can't still works at its own rate, more
+  slowly: the
   resource's `ai_hints` say which rate to use, so AI agents set it in the
   debug file.
 
