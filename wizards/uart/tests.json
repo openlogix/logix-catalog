@@ -92,6 +92,12 @@
       }
     },
     {
+      "name": "Both, with a receiver's FIFO only: the name has both directions",
+      "board": "icesugar-1-5",
+      "parameters": {"baud": 9600, "rx_fifo": "depth32"},
+      "expect": {"module_name": "uart_9600_tx_rx32"}
+    },
+    {
       "name": "Both, with FIFOs of two sizes",
       "board": "icesugar-1-5",
       "parameters": {"tx_fifo": "depth16", "rx_fifo": "depth64"},
@@ -116,7 +122,7 @@
       "board": "icesugar-1-5",
       "parameters": {"tx_fifo": "depth64"},
       "expect": {
-        "module_name": "uart_115200_tx64",
+        "module_name": "uart_115200_tx64_rx",
         "contains": [
           "uart_fifo tx_fifo (",
           "module uart_fifo (",
