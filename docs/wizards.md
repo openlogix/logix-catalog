@@ -399,7 +399,7 @@ defines three functions, and a fourth when it needs one:
 | `file` | Optional: the file name `text` is meant for, such as `pll.v`. |
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
 | `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
-| `warnings` | Optional: lines the user should read, such as a frequency outside the PLL's range. |
+| `warnings` | Optional: lines the user should read, such as a clock divided by an odd number. |
 | `module_name` | Optional: the module name the Wizard suggests for these values, such as `clock_divider_1khz` (Generic and specific modules, above). A host's Module name field follows it until people type a name of their own. |
 
 - `upgrade(parameters, version, context)`: optional. Reads values saved by
