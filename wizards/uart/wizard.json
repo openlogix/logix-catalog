@@ -97,13 +97,38 @@
           "help": "One byte at a time: the design waits for tx_ready before each byte."
         },
         {
+          "value": "depth4",
+          "label": "4 bytes",
+          "help": "The design can put several bytes in at once, and they're sent one after the other."
+        },
+        {
+          "value": "depth8",
+          "label": "8 bytes",
+          "help": "The design can put several bytes in at once, and they're sent one after the other."
+        },
+        {
           "value": "depth16",
           "label": "16 bytes",
           "help": "The design can put several bytes in at once, and they're sent one after the other."
         },
         {
+          "value": "depth32",
+          "label": "32 bytes",
+          "help": "The design can put several bytes in at once, and they're sent one after the other."
+        },
+        {
           "value": "depth64",
           "label": "64 bytes",
+          "help": "The design can put several bytes in at once, and they're sent one after the other."
+        },
+        {
+          "value": "depth128",
+          "label": "128 bytes",
+          "help": "The design can put several bytes in at once, and they're sent one after the other."
+        },
+        {
+          "value": "depth256",
+          "label": "256 bytes",
           "help": "The design can put several bytes in at once, and they're sent one after the other."
         },
         {
@@ -127,13 +152,38 @@
           "help": "Each byte received shows for one cycle: the design takes it at once."
         },
         {
+          "value": "depth4",
+          "label": "4 bytes",
+          "help": "Bytes received wait until the design takes them."
+        },
+        {
+          "value": "depth8",
+          "label": "8 bytes",
+          "help": "Bytes received wait until the design takes them."
+        },
+        {
           "value": "depth16",
           "label": "16 bytes",
           "help": "Bytes received wait until the design takes them."
         },
         {
+          "value": "depth32",
+          "label": "32 bytes",
+          "help": "Bytes received wait until the design takes them."
+        },
+        {
           "value": "depth64",
           "label": "64 bytes",
+          "help": "Bytes received wait until the design takes them."
+        },
+        {
+          "value": "depth128",
+          "label": "128 bytes",
+          "help": "Bytes received wait until the design takes them."
+        },
+        {
+          "value": "depth256",
+          "label": "256 bytes",
           "help": "Bytes received wait until the design takes them."
         },
         {

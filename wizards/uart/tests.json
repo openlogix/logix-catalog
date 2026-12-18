@@ -127,6 +127,15 @@
       }
     },
     {
+      "name": "The smallest and a middle size: 4 and 128 bytes",
+      "board": "icesugar-1-5",
+      "parameters": {"tx_fifo": "depth4", "rx_fifo": "depth128"},
+      "expect": {
+        "module_name": "uart_115200_tx4_rx128",
+        "contains": ["mem[0:3]", "mem[0:127]", "count > {2'd0, read_valid} && !reset;"]
+      }
+    },
+    {
       "name": "Gowin",
       "board": "sipeed-tang-nano-9k",
       "parameters": {},
