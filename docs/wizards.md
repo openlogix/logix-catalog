@@ -135,6 +135,26 @@ Hosts may step through powers of 2: Logix IDE's arrows go from 16 to 32
 or 8, and stop at `min` and `max`. The script still checks the value,
 since people can type any number (the user's request, 2026-12-17).
 
+A number with usual values has `suggestions`, which hosts offer in a
+menu next to its field, in their order; any value can still be typed
+(the user's decision, 2026-12-18). It's a list of numbers, or of
+objects with `value` and `label` (what to show next to it, such as
+`{"value": 1000000, "label": "1 MHz"}`), or `"board_clocks"`, the
+board's clocks in MHz, which Logix Engine fills in, each labeled with
+its resource's name. Each value is within `min` and `max`, and a power
+of 2 for a number with `power_of_2`. Every Wizard's clock (`clock_mhz`,
+and the PLL's input) suggests the board's clocks; the UART's baud rate,
+the I2C and SPI clocks and the PLL's output suggest their standard
+values; RAM and ROM depth suggest powers of 2.
+
+A number whose steps of 1 mean nothing, such as a frequency or a time,
+has `"arrows": false`: hosts show no arrows for it, and Up and Down don't
+change it (the user's decision, 2026-12-18). Every number with standard
+values has it too, so its field works like Logix IDE's debugger baud
+rate; RAM and ROM depth keep their arrows, with their suggestions.
+Elsewhere arrows step through valid values only, and stay at `min` or
+`max` once there (the user's rule, 2026-12-18).
+
 After `module_name`, always the first (the user's rule, 2026-12-15), a
 field that turns another on or off, or changes what it means, comes
 before it in `parameters`, so people fill in the form from the top down

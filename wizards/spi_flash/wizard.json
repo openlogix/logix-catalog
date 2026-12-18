@@ -38,6 +38,8 @@
       "min": 1,
       "max": 1000,
       "default": 12,
+      "suggestions": "board_clocks",
+      "arrows": false,
       "help": "The frequency of the clock the module runs on, such as the board's clock. As a parameter, CLOCK_HZ is in Hz.",
       "shown_when": {"clock_mode": ["hard_coded", "optional"]}
     },
@@ -62,6 +64,14 @@
       "min": 1,
       "max": 50000000,
       "default": 6000000,
+      "suggestions": [
+        {"value": 1000000, "label": "1 MHz"},
+        {"value": 6000000, "label": "6 MHz"},
+        {"value": 12000000, "label": "12 MHz"},
+        {"value": 25000000, "label": "25 MHz"},
+        {"value": 50000000, "label": "50 MHz"}
+      ],
+      "arrows": false,
       "help": "The flash's clock: up to 20 MHz suits every SPI flash. The frequency made is never higher.",
       "shown_when": {"sck_mode": ["hard_coded", "optional"]}
     },

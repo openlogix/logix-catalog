@@ -197,6 +197,19 @@ def wizard_problems(wizard, folder, groups):
                     v = p.get(key)
                     if v is not None and not (isinstance(v, int) and v > 0 and v & (v - 1) == 0):
                         out.append((where, f"power_of_2 needs a power of 2 as its {key}, not {v!r}."))
+        if ("suggestions" in p or "arrows" in p) and p["type"] != "number":
+            out.append((where, "Only a number has suggestions or arrows."))
+        elif isinstance(p.get("suggestions"), list):
+            values = [v["value"] if isinstance(v, dict) else v for v in p["suggestions"]]
+            if len(set(values)) != len(values):
+                out.append((where, "A suggestion is listed twice."))
+            for v in values:
+                if ("min" in p and v < p["min"]) or ("max" in p and v > p["max"]):
+                    out.append((where, f"The suggestion {v!r} is outside min and max."))
+                elif p.get("power_of_2") and not (v == int(v) and int(v) > 0 and int(v) & (int(v) - 1) == 0):
+                    out.append((where, f"The suggestion {v!r} isn't a power of 2, which power_of_2 needs."))
+        elif p.get("suggestions") == "board_clocks" and p.get("unit") != "MHz":
+            out.append((where, "board_clocks gives clocks in MHz: its unit must be MHz."))
         if "mode_for" in p:
             out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
         if p["type"] == "number":
