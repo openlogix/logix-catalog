@@ -130,6 +130,12 @@ whatever the width.)
 Hosts show the unit it gives, and Logix Engine uses it in the module's
 values and summary.
 
+A number that must be a power of 2, such as a FIFO's depth, has
+`"power_of_2": true`, with a power of 2 as its default, `min` and `max`.
+Hosts may step through powers of 2: Logix IDE's arrows go from 16 to 32
+or 8, and stop at `min` and `max`. The script still checks the value,
+since people can type any number (the user's request, 2026-12-17).
+
 After `module_name`, always the first (the user's rule, 2026-12-15), a
 field that turns another on or off, or changes what it means, comes
 before it in `parameters`, so people fill in the form from the top down

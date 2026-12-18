@@ -189,6 +189,14 @@ def wizard_problems(wizard, folder, groups):
                         out.append((where, f"unit_when/{j} gives {v!r}, which isn't one of {key}'s choices."))
                     elif q["type"] == "number" and not isinstance(v, (int, float)):
                         out.append((where, f"unit_when/{j} gives {v!r} for {key}, a number."))
+        if p.get("power_of_2"):
+            if p["type"] != "number":
+                out.append((where, "Only a number has power_of_2."))
+            else:
+                for key in ("default", "min", "max"):
+                    v = p.get(key)
+                    if v is not None and not (isinstance(v, int) and v > 0 and v & (v - 1) == 0):
+                        out.append((where, f"power_of_2 needs a power of 2 as its {key}, not {v!r}."))
         if "mode_for" in p:
             out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
         if p["type"] == "number":
