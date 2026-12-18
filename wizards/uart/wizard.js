@@ -355,16 +355,18 @@ function defaults(context) {
 // The module name for these values (docs/wizards.md, Generic and specific
 // modules): uart, its part (_tx, _rx), the baud rate unless it's a
 // parameter, then its FIFOs: _fifo16 for a transmitter's or receiver's
-// FIFO, or two of one size, else each with its direction, such as
-// uart_115200, uart_tx_9600_fifo16, uart_115200_tx16 or uart_115200_tx16_rx64.
+// FIFO, or two of one size, else both directions, each with its FIFO's
+// size, the one without a FIFO with none (the user's decision,
+// 2026-12-18), such as uart_115200, uart_tx_9600_fifo16, uart_115200_tx16_rx
+// or uart_115200_tx16_rx64.
 function suggestedName(params) {
   var name = "uart" + (params.parts === "tx" ? "_tx" : params.parts === "rx" ? "_rx" : "");
   if ((params.baud_mode || "hard_coded") === "hard_coded") name += "_" + String(params.baud).replace(".", "_");
   var f = fifoDepths(params);
   if (params.parts === "both" && f.tx !== f.rx) {
-    // Only the FIFOs it has, each with its direction.
-    if (f.tx) name += "_tx" + f.tx;
-    if (f.rx) name += "_rx" + f.rx;
+    // Both directions, so the name doesn't read as a receiver alone:
+    // each with its FIFO's size, the one without a FIFO with none.
+    name += "_tx" + (f.tx || "") + "_rx" + (f.rx || "");
   } else if (f.tx || f.rx) {
     name += "_fifo" + (f.tx || f.rx);
   }

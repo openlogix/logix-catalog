@@ -15,7 +15,7 @@
       "label": "Module name",
       "type": "net",
       "default": "uart",
-      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as uart_115200, uart_tx_9600_fifo16 or uart_115200_tx16_rx64 (uart.sv, without the baud rate, when it's a parameter)."
+      "help": "The module's name, and its file's. The Wizard suggests one that says its values, such as uart_115200, uart_tx_9600_fifo16, uart_9600_tx_rx32 or uart_115200_tx16_rx64 (uart.sv, without the baud rate, when it's a parameter)."
     },
     {
       "id": "clock_mode",
