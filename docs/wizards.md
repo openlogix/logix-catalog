@@ -123,10 +123,9 @@ A number whose unit depends on other values has `unit_when`, a list of
 holds gives the unit, and otherwise `unit` does. `when` is shaped like
 `shown_when`, but its keys may name any parameter listed before it,
 numbers too; a parameter that's hidden or has no value holds for none.
-Such as a count in bytes when another parameter makes each item 8
-bits, and in words otherwise. (The FIFOs' depth was so until
-2026-12-17, the user's decision: a depth is always in words, one unit
-whatever the width.)
+For example, a count can be in bytes when another parameter makes each
+item 8 bits, and in words otherwise. No Wizard uses it today: the FIFOs'
+depth is always in words, whatever their width.
 Hosts show the unit it gives, and Logix Engine uses it in the module's
 values and summary.
 

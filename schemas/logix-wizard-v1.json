@@ -264,7 +264,7 @@
             "required": ["when", "unit"],
             "additionalProperties": false
           },
-          "description": "A number's unit when other values say better than unit, such as a FIFO's depth in bytes when its width is 8: the first entry whose when holds gives the unit. Each key of when names a parameter listed before it, with the values it holds for; a parameter that's hidden or has no value holds for none. Otherwise, unit."
+          "description": "A number's unit when other values say better than unit, such as a count in bytes when another value makes each item 8 bits: the first entry whose when holds gives the unit. Each key of when names a parameter listed before it, with the values it holds for; a parameter that's hidden or has no value holds for none. Otherwise, unit."
         },
         "shown_when": {
           "type": "object",
