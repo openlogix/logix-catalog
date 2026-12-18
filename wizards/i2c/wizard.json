@@ -64,11 +64,7 @@
       "min": 1,
       "max": 5000000,
       "default": 100000,
-      "suggestions": [
-        {"value": 100000, "label": "100 kHz, standard"},
-        {"value": 400000, "label": "400 kHz, fast"},
-        {"value": 1000000, "label": "1 MHz, fast plus"}
-      ],
+      "suggestions": [100000, 400000, 1000000],
       "arrows": false,
       "shown_when": {"scl_mode": ["hard_coded", "optional"]},
       "help": "I2C's clock, at most what every chip on the bus allows: 100000 (standard), 400000 (fast) or 1000000 (fast plus). The frequency made is never higher."
