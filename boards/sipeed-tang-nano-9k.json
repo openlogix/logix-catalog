@@ -17,9 +17,9 @@
       "programmer": "openfpgaloader",
       "args": "--force-terminal-mode --verify -b tangnano9k --busdev-num ${BUS}:${DEV} ${BITSTREAM}",
       "usb": {"vid": "0403", "pid": "6010", "product_regex": "^JTAG Debugger$", "release": "0500"},
-      "tested": false,
+      "tested": true,
       "user_notes": "Other Sipeed boards with the same USB debugger chip may report the same name, JTAG Debugger.",
-      "maintainer_notes": "Added 2026-12-19: loads the FPGA's configuration RAM, lost at power-off, without writing flash. The flash variant's arguments without -f (openFPGALoader writes the RAM unless asked to write flash), as the Tang Nano's RAM variant. USB filter: the flash variant's, the same debugger; see its notes."
+      "maintainer_notes": "Added 2026-12-19: loads the FPGA's configuration RAM, lost at power-off, without writing flash. The flash variant's arguments without -f (openFPGALoader writes the RAM unless asked to write flash), as the Tang Nano's RAM variant. Tried on a real Tang Nano 9K (2026-12-19, macOS): Blinky loaded, openFPGALoader's CRC check passed, and the flash design came back after a power cycle. USB filter: the flash variant's, the same debugger; see its notes."
     }
   ],
   "resources": {
