@@ -118,5 +118,6 @@
         "ref": "The maker's pin diagram, https://soanpapdi.org/mini/hardware-overview/ (soan-papdi-mini-pin-diagram.png): the bottom row, left to right with the USB connector on the left: 5V, GND, pins 44 to 13, GND, GND, 3V3. The board has no position numbers: these are ours, in that order."
       }
     }
-  }
+  },
+  "ai_hints": ["Its DFU bootloader is warm-boot image 1 in its flash (iCE40 SB_WARMBOOT)."]
 }
