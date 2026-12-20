@@ -48,6 +48,22 @@
         "ref": "Reported in logix-ide#232: a user design read the whole 8 MB flash on these pins, the iCE40 UltraPlus SG48's SPI configuration pins."
       }
     },
+    "usb": {
+      "type": "usb_direct",
+      "dp": "42",
+      "dn": "38",
+      "pull_up": "43",
+      "pull_up_active": "high",
+      "source": {
+        "kind": "user",
+        "ref": "Reported in logix-ide#232, found with probe designs: a full-speed USB serial design on these pins enumerates and moves data both ways."
+      },
+      "user_notes": "The board's USB-C port, which its DFU bootloader also uses.",
+      "ai_hints": [
+        "A full-speed USB device only: a USB core in the design, with a 48 MHz clock (a PLL).",
+        "Drive pull_up high once the USB core is ready: the computer then sees the device."
+      ]
+    },
     "header_top": {
       "type": "header",
       "positions": {

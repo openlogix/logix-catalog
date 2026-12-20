@@ -108,6 +108,8 @@ def on_board(board):
         parts.append("UART")
     if by_type["spi_flash"]:
         parts.append("SPI flash")
+    if by_type["usb_direct"]:
+        parts.append("USB port")
     return " · ".join(parts)
 
 
