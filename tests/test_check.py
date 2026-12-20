@@ -279,16 +279,79 @@ class Catalog(unittest.TestCase):
         w["script"] = "other.js"
         index = {p["id"]: i for i, p in enumerate(w["parameters"])}
         w["parameters"][index["input_mhz"]].update(default=2000)
-        w["parameters"][index["input_net"]].update(default="2clk")
+        w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
+        w["parameters"][index["module_name"]].update(default="2clk")
         w["parameters"][index["simulation"]].update(default="later")
         w["families"] = ["ice40", "ecp5"]
+        w["summary"] = ["{input_mhz} to {nothing}", "plain words"]
         w["parameters"][index["pll_cell"]].update(families=["ice40", "gw1n"])
-        w["parameters"][index["output_net"]].update(shown_when={"simulation": ["bypass"]})
-        w["parameters"].append(dict(w["parameters"][index["output_mhz"]]))
-        bad = sorted([index["input_mhz"], index["input_net"], index["simulation"], index["pll_cell"], index["output_net"],
+        w["parameters"][index["output_mhz"]].update(shown_when={"simulation": ["bypass"]})
+        bad = sorted([index["input_mhz"], index["module_name"], index["simulation"], index["pll_cell"], index["output_mhz"],
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
-            "group", "script", *[f"parameters/{i}" for i in bad]])
+            "group", "script", "summary/0", "summary/1", *[f"parameters/{i}" for i in bad]])
+        # A mode_for choice, right before its number, which it hides when required.
+        fifo = json.loads((check.ROOT / "wizards/fifo/wizard.json").read_text())
+        fifo_folder = check.ROOT / "wizards/fifo"
+        memory = {"memory": {"name": "Memory", "description": "Memory."}}
+        self.assertEqual(check.schema_errors(wizard_schema, fifo), [])
+        self.assertEqual(check.wizard_problems(fifo, fifo_folder, memory), [])
+        index = {p["id"]: i for i, p in enumerate(fifo["parameters"])}
+        for change in [
+            lambda w: w["parameters"][index["width_mode"]].update(default="optional"),
+            lambda w: w["parameters"][index["width_mode"]]["choices"].pop(),
+            lambda w: w["parameters"][index["width_mode"]].update(mode_for="depth"),
+            lambda w: w["parameters"][index["width"]].pop("shown_when"),
+            lambda w: w["parameters"][index["width"]]["shown_when"].update(depth_mode=["fixed"]),
+            lambda w: w["parameters"].insert(index["width"], w["parameters"].pop(index["depth"])),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
+        # unit_when names parameters listed before it, with values that fit them.
+        with_unit = copy.deepcopy(fifo)
+        with_unit["parameters"][index["depth"]]["unit_when"] = [{"when": {"width": [8]}, "unit": "bytes"}]
+        self.assertEqual(check.wizard_problems(with_unit, fifo_folder, memory), [])
+        for change in [
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(nothing=[1]),
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(width=["8"]),
+            lambda w: w["parameters"][index["depth"]]["unit_when"][0]["when"].update(width_mode=["sometimes"]),
+            lambda w: w["parameters"][index["width"]].update(unit_when=[{"when": {"depth": [16]}, "unit": "x"}]),
+        ]:
+            w = copy.deepcopy(with_unit)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        # power_of_2 is only for a number whose default, min and max are powers of 2.
+        for change in [
+            lambda w: w["parameters"][index["depth"]].update(default=24),
+            lambda w: w["parameters"][index["depth"]].update(max=65535),
+            lambda w: w["parameters"][index["width"]].update(power_of_2=True, max=100),
+            lambda w: w["parameters"][index["width_mode"]].update(power_of_2=True),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        # Suggestions are numbers within min and max, powers of 2 for power_of_2,
+        # listed once; board_clocks is for MHz; only a number has them or arrows.
+        for change in [
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[24]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[2**20]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions=[16, 16]),
+            lambda w: w["parameters"][index["depth"]].update(suggestions="board_clocks"),
+            lambda w: w["parameters"][index["width_mode"]].update(arrows=False),
+            lambda w: w["parameters"][index["width_mode"]].update(suggestions=[1]),
+        ]:
+            w = copy.deepcopy(fifo)
+            change(w)
+            self.assertTrue(check.wizard_problems(w, fifo_folder, memory), w)
+        w = copy.deepcopy(fifo)
+        w["parameters"][index["depth"]].update(suggestions=[16, {"value": 1024, "label": "1K"}])
+        w["parameters"][index["width"]].update(arrows=False)
+        self.assertEqual(check.wizard_problems(w, fifo_folder, memory), [])
+        # module_name comes first.
+        w = copy.deepcopy(good)
+        w["parameters"].insert(1, w["parameters"].pop(0))
+        self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], ["parameters/0"])
         # The groups.
         self.assertEqual(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, **groups}), [])
         self.assertTrue(check.schema_errors(groups_schema, {"$schema": check.GROUPS_SCHEMA, "Clocks": groups["clocks"]}))

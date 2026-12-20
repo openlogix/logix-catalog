@@ -1,0 +1,116 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "Seven-Segment Display Wizard",
+  "description": "Shows hex digits on a multiplexed seven-segment display, lighting its digits one at a time fast enough not to flicker.",
+  "group": "io",
+  "api": 1,
+  "context": 1,
+  "version": 3,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
+  "requires": ["clock"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "seven_segment",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its digits, such as seven_segment_4digit."
+    },
+    {
+      "id": "digits",
+      "label": "Digits",
+      "type": "number",
+      "min": 1,
+      "max": 8,
+      "default": 4,
+      "help": "How many digits the display has."
+    },
+    {
+      "id": "clock_mhz_mode",
+      "label": "Clock as",
+      "type": "choice",
+      "mode_for": "clock_mhz",
+      "default": "hard_coded",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"}
+      ],
+      "help": "Hard-coded: built into the module. Optional param: CLOCK_HZ, a parameter with this default. Required param: CLOCK_HZ, which each instantiation sets."
+    },
+    {
+      "id": "clock_mhz",
+      "label": "Clock",
+      "type": "number",
+      "unit": "MHz",
+      "min": 1,
+      "max": 1000,
+      "default": 12,
+      "suggestions": "board_clocks",
+      "arrows": false,
+      "shown_when": {"clock_mhz_mode": ["hard_coded", "optional"]},
+      "help": "The frequency of the clock the module runs on, such as the board's clock."
+    },
+    {
+      "id": "refresh_hz_mode",
+      "label": "Refresh rate as",
+      "type": "choice",
+      "mode_for": "refresh_hz",
+      "default": "hard_coded",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"}
+      ],
+      "help": "Hard-coded: built into the module. Optional param: REFRESH_HZ, a parameter with this default. Required param: REFRESH_HZ, which each instantiation sets."
+    },
+    {
+      "id": "refresh_hz",
+      "label": "Refresh rate",
+      "type": "number",
+      "unit": "Hz",
+      "min": 30,
+      "max": 10000,
+      "default": 250,
+      "arrows": false,
+      "shown_when": {"refresh_hz_mode": ["hard_coded", "optional"]},
+      "help": "How many times a second the whole display is drawn: from 60 it doesn't flicker."
+    },
+    {
+      "id": "decimal_points",
+      "label": "Decimal points",
+      "type": "boolean",
+      "default": true,
+      "help": "Drive each digit's decimal point too, as an eighth segment."
+    },
+    {
+      "id": "segments_active",
+      "label": "Segments",
+      "type": "choice",
+      "default": "low",
+      "choices": [
+        {"value": "high", "label": "Active high", "help": "A segment lights when its pin is 1."},
+        {"value": "low", "label": "Active low", "help": "A segment lights when its pin is 0."}
+      ]
+    },
+    {
+      "id": "digits_active",
+      "label": "Digits",
+      "type": "choice",
+      "default": "low",
+      "choices": [
+        {"value": "high", "label": "Active high", "help": "A digit is on when its pin is 1."},
+        {"value": "low", "label": "Active low", "help": "A digit is on when its pin is 0."}
+      ]
+    }
+  ],
+  "summary": ["Digits {digits}", "{refresh_hz}"],
+  "ai_hints": [
+    "For displays wired with a pin per segment and per digit (common anode or cathode).",
+    "Check the board's schematic for the active levels: transistors often invert digits.",
+    "value holds a hex digit per display digit, digit 0 (the rightmost) in bits 3:0.",
+    "With CLOCK_HZ or REFRESH_HZ as a parameter, one module serves several clocks or rates.",
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
+  ]
+}

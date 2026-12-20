@@ -1,0 +1,122 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar v1.5, an SB_MAC16 placed by hand",
+      "board": "icesugar-1-5",
+      "parameters": {"numbers": "signed", "width_a": 12, "width_b": 10},
+      "expect": {
+        "file": "multiplier.v",
+        "module_name": "multiplier_12x10_signed",
+        "results": {"product_bits": 22, "latency": 2, "cell": "SB_MAC16"},
+        "contains": [
+          "SB_MAC16 #(",
+          ".A         ({{4{a[11]}}, a}),",
+          "assign p = o[21:0];",
+          "wire [21:0] multiplier_p;",
+          ".A_SIGNED            (1'b1),",
+          "output wire signed [21:0] p       // a * b, 2 cycles after them",
+          "    input  wire               reset,  // 1: stop, p back to 0",
+          ".IRSTTOP   (1'b0),",
+          ".OLOADTOP  (clear),",
+          "  wire clear = reset || reset_d;",
+          "  // So p is 0 for the cycle after reset too, as in the plain code.",
+          "  // Copies of their sign bit go in front ({n{x}} repeats x n times).",
+          "  // They're 0 at the start and while reset is 1.",
+          "wire multiplier_reset = 1'b0;  // 1 resets multiplier"
+        ],
+        "lacks": ["board", "adders and accumulators", "IRSTTOP and", "PIPELINE"],
+        "warnings": 0
+      }
+    },
+    {
+      "name": "iCESugar v1.5, 16 by 16 bits uses all of O",
+      "board": "icesugar-1-5",
+      "parameters": {"width_a": 16, "width_b": 16},
+      "expect": {
+        "module_name": "multiplier_16x16",
+        "contains": ["assign p = o;"],
+        "lacks": ["A_SIGNED", "B_SIGNED"]
+      }
+    },
+    {
+      "name": "iCESugar v1.5, more than 16 bits is an error",
+      "board": "icesugar-1-5",
+      "parameters": {"width_a": 18},
+      "expect": {"error": "up to 16 by 16 bits. Make A and B 16 bits or less."}
+    },
+    {
+      "name": "Alhambra II, no DSP blocks",
+      "board": "alhambra-ii",
+      "parameters": {},
+      "expect": {"results": {"cell": "logic"}, "lacks": ["SB_MAC16"], "warnings": 1}
+    },
+    {
+      "name": "iCESugar-Pro, MULT18X18D",
+      "board": "icesugar-pro",
+      "parameters": {"width_a": 18, "width_b": 18},
+      "expect": {
+        "results": {"product_bits": 36, "cell": "MULT18X18D"},
+        "contains": [
+          "rp <= ra * rb;",
+          "    if (reset) begin\n      ra <= 18'd0;\n      rb <= 18'd0;\n      rp <= 36'd0;\n    end else begin"
+        ],
+        "warnings": 0
+      }
+    },
+    {
+      "name": "Tang Nano 9K, MULT18X18",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {"numbers": "signed"},
+      "expect": {"results": {"cell": "MULT18X18"}, "contains": ["reg signed [15:0] ra = 16'sd0;"]}
+    },
+    {
+      "name": "Arty A7-35T, DSP48E1",
+      "board": "arty-a7-35t",
+      "parameters": {},
+      "expect": {"results": {"cell": "DSP48E1"}, "warnings": 0}
+    },
+    {
+      "name": "A bits as an optional parameter, on the iCESugar",
+      "board": "icesugar-1-5",
+      "parameters": {"width_a_mode": "optional", "width_a": 12},
+      "expect": {
+        "file": "multiplier.sv",
+        "module_name": "multiplier",
+        "results": {"product_bits": 28, "cell": "SB_MAC16"},
+        "contains": [
+          "module multiplier #(\n    parameter integer WIDTH_A = 12  // 2 to 16\n) (",
+          "  if (WIDTH_A < 2 || WIDTH_A > 16) begin : g_width_a_check",
+          "    output wire [WIDTH_A+16-1:0] p",
+          "  assign p = o[WIDTH_A+16-1:0];",
+          "      .A         (16'(a)),",
+          "      .B         (b),",
+          "wire [27:0] multiplier_p;",
+          "multiplier multiplier_i ("
+        ],
+        "lacks": [".WIDTH_A(", "WIDTH_B"]
+      }
+    },
+    {
+      "name": "Both sizes as required parameters, signed, on the iCESugar-Pro",
+      "board": "icesugar-pro",
+      "parameters": {"width_a_mode": "required", "width_b_mode": "required", "numbers": "signed"},
+      "expect": {
+        "file": "multiplier.sv",
+        "module_name": "multiplier_signed",
+        "contains": [
+          "    parameter integer WIDTH_A,  // required, 2 to 18",
+          "    parameter integer WIDTH_B  // required, 2 to 18",
+          "    $error(\"WIDTH_B must be 2 to 18.\");",
+          "  reg signed [WIDTH_A+WIDTH_B-1:0] rp = '0;",
+          "multiplier #(\n    .WIDTH_A(16),\n    .WIDTH_B(16)\n) multiplier_i ("
+        ]
+      }
+    },
+    {
+      "name": "An optional parameter's default is checked too",
+      "board": "icesugar-1-5",
+      "parameters": {"width_a_mode": "optional", "width_a": 17},
+      "expect": {"error": "up to 16 by 16 bits. Make A and B 16 bits or less."}
+    }
+  ]
+}

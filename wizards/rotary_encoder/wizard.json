@@ -1,0 +1,74 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "Rotary Encoder Wizard",
+  "description": "Reads a rotary encoder's two pins and gives a pulse for each step with its direction, and a count if wanted.",
+  "group": "io",
+  "api": 1,
+  "context": 1,
+  "version": 3,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
+  "requires": ["clock"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "rotary_encoder",
+      "help": "The module's name, and its file's (rotary_encoder.v, or rotary_encoder.sv with a parameter)."
+    },
+    {
+      "id": "steps_per_detent",
+      "label": "Changes per click",
+      "type": "choice",
+      "default": "four",
+      "choices": [
+        {
+          "value": "four",
+          "label": "4 (most encoders)",
+          "help": "A and B both go through a whole cycle between clicks."
+        },
+        {"value": "two", "label": "2", "help": "A and B each change once between clicks."},
+        {"value": "one", "label": "1, or no clicks", "help": "A step for every change of A or B."}
+      ],
+      "help": "How many times A or B changes from one click (detent) of the knob to the next."
+    },
+    {
+      "id": "count_bits_mode",
+      "label": "Count bits as",
+      "type": "choice",
+      "mode_for": "count_bits",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"}
+      ],
+      "default": "hard_coded",
+      "help": "Hard-coded: built into the module. Optional param: COUNT_BITS, a parameter with this default. Required param: COUNT_BITS, which each instantiation sets."
+    },
+    {
+      "id": "count_bits",
+      "label": "Count bits",
+      "type": "number",
+      "min": 0,
+      "max": 32,
+      "default": 8,
+      "help": "The width of a step counter, going up and down with the knob; 0 for none (hard-coded only).",
+      "shown_when": {"count_bits_mode": ["hard_coded", "optional"]}
+    },
+    {
+      "id": "reverse",
+      "label": "Reverse",
+      "type": "boolean",
+      "default": false,
+      "help": "Swap A and B, if turning clockwise counts down."
+    }
+  ],
+  "summary": ["Changes {steps_per_detent}", "Count {count_bits} bits"],
+  "ai_hints": [
+    "For mechanical or optical quadrature encoders; no debounce is needed on A and B.",
+    "Mechanical encoders need pull-ups on A and B: on the module, or the FPGA's own.",
+    "An encoder's push button is a plain button: use the Button Debounce Wizard for it.",
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: 6 MHz from 12 MHz, on its own pins",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "file": "spi_flash.v",
+        "results": {"sck_hz": 6000000, "half": 1, "free_from": "0x20000"},
+        "emphasized": [],
+        "contains": [
+          "if (reset) begin",
+          "wire spi_flash_reset = 1'b0;",
+          "assign sck    = level;",
+          "assign wp_n   = 1'b1;",
+          "tx     <= 8'd32;",
+          "reg [23:0] header = 24'd0;",
+          "// The stages, between transfers.",
+          "// The last assignment in a cycle wins.",
+          "{rx[6:0], miso} moves rx up a bit",
+          "// - To start an op, wait for ready, then set start to 1 for a cycle.",
+          "// - In a program, hold each byte on wr_data until wr_taken is 1 for it.",
+          "// - While reset is 1, it stops at once: cs_n goes high and SCK rests.",
+          "// - Reset also sets rd_data to 0.",
+          "// - A program or an erase stopped by reset may leave the flash half written.",
+          "      rd_data     <= 8'd0;",
+          "  reg level = 1'b0;  // SCK, which flips after each half period"
+        ],
+        "lacks": ["USRMCLK", "STARTUPE2", "board", "Warning", "pulse start"],
+        "module_name": "spi_flash_6mhz"
+      }
+    },
+    {
+      "name": "iCESugar-Pro: SCK through USRMCLK, 64 KB erases",
+      "board": "icesugar-pro",
+      "parameters": {"erase_size": "block_64k"},
+      "expect": {
+        "results": {"sck_hz": 12500000, "half": 1, "free_from": "0x90000"},
+        "emphasized": [],
+        "contains": [
+          "USRMCLK sck_pin (",
+          "tx     <= 8'd216;",
+          "wire sck = level;",
+          "output wire        hold_n"
+        ],
+        "lacks": ["STARTUPE2", "output wire sck"],
+        "module_name": "spi_flash_12_5mhz"
+      }
+    },
+    {
+      "name": "Arty A7-35T: SCK through STARTUPE2, at most 20 MHz",
+      "board": "arty-a7-35t",
+      "parameters": {},
+      "expect": {
+        "results": {"sck_hz": 16666666.7, "half": 3, "free_from": "0x220000"},
+        "emphasized": [],
+        "contains": ["STARTUPE2 sck_pin (", ".CFGCLK   (),"],
+        "lacks": ["USRMCLK"],
+        "module_name": "spi_flash_16_667mhz"
+      }
+    },
+    {
+      "name": "Never faster than asked",
+      "board": "icesugar-1-5",
+      "parameters": {"sck_hz": 5000000},
+      "expect": {
+        "results": {"sck_hz": 3000000, "half": 2},
+        "emphasized": ["sck_hz"],
+        "module_name": "spi_flash_5mhz"
+      }
+    },
+    {
+      "name": "Clock and SCK as required parameters, set by the instantiation",
+      "board": "icesugar-1-5",
+      "parameters": {"clock_mode": "required", "sck_mode": "required"},
+      "expect": {
+        "file": "spi_flash.sv",
+        "results": {"free_from": "0x20000"},
+        "emphasized": [],
+        "contains": [
+          "module spi_flash #(",
+          "parameter integer CLOCK_HZ,",
+          "parameter integer SCK_HZ  // required",
+          "localparam integer HALF = (CLOCK_HZ + 2 * SCK_HZ - 1) / (2 * SCK_HZ);",
+          "localparam integer WAKE = (CLOCK_HZ + 19999) / 20000;",
+          "localparam integer SETTLE = (CLOCK_HZ + 9) / 10;",
+          "timer != SETTLE[WW-1:0]",
+          "if (count != LAST[W-1:0]) begin",
+          "timer != WAKE[WW-1:0]",
+          "// - CLOCK_HZ, the clock in Hz, has no default: the instantiation sets it.",
+          "    .CLOCK_HZ(12000000),",
+          "    .SCK_HZ(6000000)"
+        ],
+        "lacks": ["Warning", "12 MHz"],
+        "module_name": "spi_flash"
+      }
+    },
+    {
+      "name": "SCK as an optional parameter, 2 MHz",
+      "board": "icesugar-1-5",
+      "parameters": {"sck_mode": "optional", "sck_hz": 2000000},
+      "expect": {
+        "file": "spi_flash.sv",
+        "results": {"sck_hz": 2000000, "half": 3},
+        "contains": [
+          "parameter integer SCK_HZ = 2000000  // SCK's top frequency in Hz",
+          "localparam integer HALF = (12000000 + 2 * SCK_HZ - 1) / (2 * SCK_HZ);",
+          "// - SCK_HZ, SCK's top frequency, is 2000000 unless the instantiation sets it.",
+          "spi_flash spi_flash_i ("
+        ],
+        "lacks": ["CLOCK_HZ"],
+        "module_name": "spi_flash"
+      }
+    },
+    {
+      "name": "The clock as an optional parameter, through STARTUPE2",
+      "board": "arty-a7-35t",
+      "parameters": {"clock_mode": "optional"},
+      "expect": {
+        "file": "spi_flash.sv",
+        "contains": [
+          "parameter integer CLOCK_HZ = 100000000  // clk's frequency in Hz",
+          "STARTUPE2",
+          "// - SCK's half period is HALF clk cycles: SCK is at most 16.666666 MHz.",
+          "localparam integer HALF = (CLOCK_HZ + 2 * 16666666 - 1) / (2 * 16666666);"
+        ],
+        "lacks": ["SCK_HZ"],
+        "module_name": "spi_flash_16_667mhz"
+      }
+    },
+    {
+      "name": "A clock parameter's default is whole Hz",
+      "board": "icesugar-1-5",
+      "parameters": {"clock_mode": "optional", "clock_mhz": 12.0000005},
+      "expect": {
+        "error": "CLOCK_HZ's default must be a whole number of Hz, and 12.0000005 MHz isn't."
+      }
+    },
+    {
+      "name": "An SCK parameter's default is whole Hz",
+      "board": "icesugar-1-5",
+      "parameters": {"sck_mode": "optional", "sck_hz": 2000000.5},
+      "expect": {"error": "SCK_HZ's default must be a whole number of Hz, and 2000000.5 isn't."}
+    },
+    {
+      "name": "Not on Gowin FPGAs",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {},
+      "expect": {"unavailable": "doesn't work on GW1N FPGAs. Their flash pins"}
+    }
+  ]
+}

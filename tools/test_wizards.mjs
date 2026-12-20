@@ -22,6 +22,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PRINT = process.argv.includes("--print");
+// Wizards whose modules need no reset input: memories, which a reset can't
+// clear, and the Reset Generator, the reset's source, whose input is a field.
+const NO_RESET = ["ram", "rom", "reset_gen"];
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
 
 // Every FPGA, by id, with its family (its file's name).
@@ -69,9 +72,99 @@ function load(id, wizard) {
 
 let failures = 0;
 let count = 0;
+let sweeps = 0;
+const BOARDS = fs.readdirSync(path.join(ROOT, "boards")).filter((n) => n.endsWith(".json")).map((n) => path.basename(n, ".json")).sort();
 function fail(where, what) {
   failures++;
   console.log(`${where}: ${what}`);
+}
+
+// The engine passes values in and out as JSON, so the test does too.
+const io = (v) => JSON.parse(JSON.stringify(v));
+
+// As the engine: a parameter for some families only is left out on the others.
+const forFamily = (wizard, ctx) => wizard.parameters.filter((p) => !p.families || p.families.includes(ctx.fpga.family));
+
+// The values a run gets, as the engine makes them: wizard.json's defaults,
+// the script's defaults(), then `given`, less what shown_when hides.
+function parameters(js, wizard, ctx, given) {
+  const params = {};
+  const mine = forFamily(wizard, ctx);
+  for (const p of mine) params[p.id] = p.default;
+  const better = io(js.defaults(io(ctx)));
+  for (const p of mine) if (p.id in better) params[p.id] = better[p.id];
+  Object.assign(params, given);
+  for (const p of mine) {
+    const shown = Object.entries(p.shown_when || {}).every(([k, vs]) => vs.includes(params[k]));
+    if (!shown) delete params[p.id];
+  }
+  return params;
+}
+
+// The layout every run's code must have (docs/wizards.md): lines of at most
+// 80 characters, and above the module its description in short lines, the
+// first saying what it is and each after it one point, led by "// - ", as
+// describe() writes it, never a wrapped paragraph.
+function checkLayout(where, out) {
+  for (const line of ((out.text || "") + (out.instantiation || "")).split("\n")) {
+    if (line.length > 80) fail(where, `a line is longer than 80 characters: ${line}`);
+  }
+  const lines = (out.text || "").split("\n");
+  const at = lines.findIndex((l) => l.startsWith("module "));
+  if (at < 0) return;
+  let start = at;
+  while (start > 0 && lines[start - 1].startsWith("//")) start--;
+  const desc = lines.slice(start, at);
+  if (!desc.length) fail(where, "no description above the module");
+  else if (desc[0].startsWith("// - ") || !desc.slice(1).every((l) => l.startsWith("// - "))) {
+    fail(where, `the description above the module isn't in short lines (describe()):\n${desc.join("\n")}`);
+  }
+}
+
+// A Required parameter has no value in the Wizard (the instantiation's is
+// only an example), so no result may come from it, and no warning may speak
+// of the code "as instantiated". For each mode parameter (mode_for), the
+// results whose values change with the parameter's value while it's fixed
+// come from it; with the mode Required, none of them may be there.
+function checkRequired(id, wizard, js) {
+  const ctx = context({ board: "icesugar-1-5" });
+  if (!wizard.families.includes(ctx.fpga.family) || js.available(io(ctx))) return;
+  const results = (given) => {
+    const out = io(js.run(parameters(js, wizard, ctx, given), io(ctx)));
+    return out.error ? null : out;
+  };
+  for (const mode of forFamily(wizard, ctx).filter((p) => p.mode_for)) {
+    const where = `wizards/${id}, ${mode.id} Required`;
+    const value = wizard.parameters.find((p) => p.id === mode.mode_for);
+    const base = parameters(js, wizard, ctx, {})[value.id] ?? value.default;
+    const tries = value.type === "number" ?
+      [value.min, value.max, base * 2, base / 2, base + 1].filter((v) =>
+        typeof v === "number" && v !== base && (value.min === undefined || v >= value.min) &&
+        (value.max === undefined || v <= value.max)) : [];
+    const first = results({ [mode.id]: "hard_coded", [value.id]: base });
+    if (!first) continue;
+    const from = new Set();
+    for (const v of tries) {
+      const other = results({ [mode.id]: "hard_coded", [value.id]: v });
+      if (!other) continue;
+      for (const r of first.results || []) {
+        const o = (other.results || []).find((x) => x.id === r.id);
+        if (!o || o.value !== r.value) from.add(r.id);
+      }
+    }
+    const out = results({ [mode.id]: "required" });
+    if (!out) {
+      fail(where, "error");
+      continue;
+    }
+    for (const r of out.results || []) {
+      if (from.has(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
+      if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
+    }
+    for (const w of out.warnings || []) {
+      if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
+    }
+  }
 }
 
 for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
@@ -89,8 +182,6 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     count++;
     const where = `${testsFile}: ${test.name}`;
     const ctx = context(test);
-    // The engine passes values in and out as JSON, so the test does too.
-    const io = (v) => JSON.parse(JSON.stringify(v));
     const why = js.available(io(ctx));
     if (test.expect.unavailable !== undefined) {
       if (!why || !why.includes(test.expect.unavailable)) fail(where, `expected unavailable (${test.expect.unavailable}), got ${why}`);
@@ -103,21 +194,10 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     if (!wizard.families.includes(ctx.fpga.family)) {
       fail(where, `the Wizard doesn't list the ${ctx.fpga.family} family`);
     }
-    // As the engine: a parameter for some families only is left out on the others.
-    const params = {};
-    const forFamily = wizard.parameters.filter((p) => !p.families || p.families.includes(ctx.fpga.family));
-    for (const p of forFamily) params[p.id] = p.default;
-    const better = io(js.defaults(io(ctx)));
-    for (const p of forFamily) if (p.id in better) params[p.id] = better[p.id];
     for (const id of Object.keys(test.parameters || {})) {
-      if (!forFamily.some((p) => p.id === id)) fail(where, `the parameter ${id} isn't for the ${ctx.fpga.family} family`);
+      if (!forFamily(wizard, ctx).some((p) => p.id === id)) fail(where, `the parameter ${id} isn't for the ${ctx.fpga.family} family`);
     }
-    Object.assign(params, test.parameters);
-    // As the engine: a parameter its shown_when hides is left out.
-    for (const p of forFamily) {
-      const shown = Object.entries(p.shown_when || {}).every(([k, vs]) => vs.includes(params[k]));
-      if (!shown) delete params[p.id];
-    }
+    const params = parameters(js, wizard, ctx, test.parameters);
     const out = io(js.run(params, io(ctx)));
     if (PRINT) console.log(`== ${where}\n${JSON.stringify({ ...out, text: undefined, instantiation: undefined })}\n${out.text || ""}${out.instantiation ? "\n-- instantiation\n" + out.instantiation : ""}`);
     if (test.expect.error !== undefined) {
@@ -138,10 +218,14 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       const got = (out.results || []).filter((r) => r.emphasize).map((r) => r.id).join(",");
       if (got !== test.expect.emphasized.join(",")) fail(where, `emphasized results are [${got}], expected [${test.expect.emphasized}]`);
     }
+    checkLayout(where, out);
     const all = (out.text || "") + (out.instantiation || "");
-    // Generated lines are at most 80 characters (docs/wizards.md).
-    for (const line of all.split("\n")) {
-      if (line.length > 80) fail(where, `a line is longer than 80 characters: ${line}`);
+    // A module with a clock and registers has a reset input (docs/wizards.md),
+    // but for those in NO_RESET.
+    const text = out.text || "";
+    if (!NO_RESET.includes(id) && /input\s+wire\s+(\w+_)?clk\b/.test(text) && /\breg\b/.test(text) &&
+        !/input\s+wire\s+(\w+_)?reset(_in)?\b/.test(text)) {
+      fail(where, "a module with a clock and registers needs a reset input");
     }
     for (const s of test.expect.contains || []) {
       if (!all.includes(s)) fail(where, `the output doesn't contain "${s}"`);
@@ -149,12 +233,26 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     for (const s of test.expect.lacks || []) {
       if (all.includes(s)) fail(where, `the output contains "${s}"`);
     }
+    if (test.expect.module_name !== undefined && out.module_name !== test.expect.module_name) {
+      fail(where, `module_name is ${out.module_name}, expected ${test.expect.module_name}`);
+    }
     if (test.expect.file !== undefined && out.file !== test.expect.file) fail(where, `file is ${out.file}, expected ${test.expect.file}`);
   }
+  // Every board the Wizard is available for, with its default values: the
+  // layout holds for the values each board gives (its clock, its FPGA and
+  // board names).
+  for (const board of BOARDS) {
+    const ctx = context({ board });
+    if (!wizard.families.includes(ctx.fpga.family) || js.available(io(ctx))) continue;
+    sweeps++;
+    const out = io(js.run(parameters(js, wizard, ctx, {}), io(ctx)));
+    if (!out.error) checkLayout(`wizards/${id} on ${board}, its defaults`, out);
+  }
+  checkRequired(id, wizard, js);
 }
 
 if (failures) {
-  console.log(`${failures} of ${count} Wizard tests failed.`);
+  console.log(`${failures} failures in ${count} Wizard tests and ${sweeps} runs on every board.`);
   process.exit(1);
 }
-console.log(`All ${count} Wizard tests passed.`);
+console.log(`All ${count} Wizard tests passed, and ${sweeps} runs on every board.`);

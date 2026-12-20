@@ -114,6 +114,13 @@ decisions behind it:
 - **Text only.** The engine returns the module's text, a suggested file
   name and what it worked out; it writes no files. The client decides
   where they go.
+- **One Wizards file per project** (decided 2026-12-14). A project keeps
+  its Wizard modules in one SystemVerilog file that builds as it is (Logix
+  IDE's `wizards.sv`, so a module can use SystemVerilog, such as a
+  parameter with no default), each module between its marks; a module can be off,
+  kept but not built, so several of a name (such as two PLLs) can be
+  tried, one on at a time. Logix Engine's `edit_wizards_file` edits it,
+  so every frontend keeps the same format.
 - **Families, not toolchains.** A Wizard names the FPGA families it works
   on, as boards and FPGAs do.
 - **Declared, then checked.** `families` and `requires` say where a Wizard

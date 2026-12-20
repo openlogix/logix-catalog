@@ -1,0 +1,237 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: 115200 baud from 12 MHz, the board's serial nets",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "results": {"cycles": 104, "baud": 115384.6, "error": 0.16},
+        "emphasized": [],
+        "file": "uart.v",
+        "module_name": "uart_115200",
+        "contains": [
+          "// - That makes 115384.6 baud, 0.16% fast.",
+          "// - tx_valid sends tx_data in a cycle when tx_ready is 1.",
+          "// - tx_ready is 0 while a byte is sent, and tx_valid is ignored then.",
+          "// - rx_valid is 1 for a cycle when rx_data gets a byte: take it then.",
+          "// - While reset is 1, it stops, and a byte being sent or received is lost.",
+          "// - Reset sets rx_data to 0.",
+          "reg [6:0] rx_wait = 7'd0;  // Cycles to the next bit's middle",
+          "if (reset) begin",
+          "wire uart_reset = 1'b0;",
+          "reg [6:0] tx_cycle = 7'd0;  // Cycles into the bit being sent",
+          "// {} joins bits: the stop bit, the byte, then the start bit at bit 0.",
+          ".tx      (uart_tx)",
+          ".rx      (uart_rx)",
+          "tx_bits  <= {1'b1, tx_data, 1'b0};"
+        ],
+        "lacks": ["uart_fifo"]
+      }
+    },
+    {
+      "name": "A large error is emphasized and warned about",
+      "board": "icesugar-1-5",
+      "parameters": {"baud": 1300000},
+      "expect": {
+        "results": {"cycles": 9, "error": 2.56},
+        "emphasized": ["baud", "error"],
+        "contains": ["// - Warning: it's 2.56% off, and more than 2% may lose bytes."]
+      }
+    },
+    {
+      "name": "Too few cycles per bit",
+      "board": "icesugar-1-5",
+      "parameters": {"baud": 3000000},
+      "expect": {
+        "error": "A 12 MHz clock can't make 3000000 baud. The clock must be at least 8 times the baud rate."
+      }
+    },
+    {
+      "name": "Transmitter only, with a FIFO",
+      "board": "icesugar-1-5",
+      "parameters": {"parts": "tx", "tx_fifo": "depth16", "module_name": "uart_log"},
+      "expect": {
+        "file": "uart_log.v",
+        "module_name": "uart_tx_115200",
+        "contains": ["module uart_log_fifo (", "uart_log_fifo tx_fifo ("],
+        "lacks": ["rx_data", "uart_rx"]
+      }
+    },
+    {
+      "name": "Receiver only, with a FIFO",
+      "board": "icesugar-1-5",
+      "parameters": {"parts": "rx", "rx_fifo": "depth64"},
+      "expect": {
+        "contains": [
+          "uart_fifo rx_fifo (",
+          "// - rx_read takes it, and the next byte shows right after.",
+          "// - A byte that comes with the RX FIFO full is lost: rx_lost is 1 for a cycle.",
+          "// - Reset empties the FIFO.",
+          "rx_lost  <= rx_got && rx_full;",
+          "mem[0:63]",
+          "count > {6'd0, read_valid} && !reset;",
+          "// The data bits read, each in at bit 7"
+        ],
+        "lacks": ["tx_data"]
+      }
+    },
+    {
+      "name": "Both with a 512-byte FIFO, on an ECP5 board's 25 MHz clock",
+      "board": "icesugar-pro",
+      "parameters": {"tx_fifo": "depth512", "rx_fifo": "depth512"},
+      "expect": {
+        "results": {"cycles": 217},
+        "module_name": "uart_115200",
+        "contains": [
+          "mem[0:511]",
+          "uart_fifo tx_fifo (",
+          "uart_fifo rx_fifo (",
+          "// - A 512-byte FIFO holds the bytes to send, and another those received."
+        ],
+        "lacks": ["uart_tx_fifo", "uart_rx_fifo"]
+      }
+    },
+    {
+      "name": "FIFOs never change the name",
+      "board": "icesugar-1-5",
+      "parameters": {"baud": 9600, "rx_fifo": "depth32"},
+      "expect": {"module_name": "uart_9600"}
+    },
+    {
+      "name": "Both, with FIFOs of two sizes",
+      "board": "icesugar-1-5",
+      "parameters": {"tx_fifo": "depth16", "rx_fifo": "depth64"},
+      "expect": {
+        "module_name": "uart_115200",
+        "contains": [
+          "uart_tx_fifo tx_fifo (",
+          "uart_rx_fifo rx_fifo (",
+          "module uart_tx_fifo (",
+          "module uart_rx_fifo (",
+          "mem[0:15]",
+          "mem[0:63]",
+          "// - A 16-byte FIFO holds the bytes to send.",
+          "// - A 64-byte FIFO holds the bytes received.",
+          "// - Reset empties the FIFOs."
+        ],
+        "lacks": ["module uart_fifo ("]
+      }
+    },
+    {
+      "name": "Both, with a TX FIFO only",
+      "board": "icesugar-1-5",
+      "parameters": {"tx_fifo": "depth64"},
+      "expect": {
+        "module_name": "uart_115200",
+        "contains": [
+          "uart_fifo tx_fifo (",
+          "module uart_fifo (",
+          "rx_valid = 1'b0",
+          "// - Reset sets rx_data to 0."
+        ],
+        "lacks": ["rx_fifo", "rx_lost"]
+      }
+    },
+    {
+      "name": "The smallest and a middle size: 4 and 128 bytes",
+      "board": "icesugar-1-5",
+      "parameters": {"tx_fifo": "depth4", "rx_fifo": "depth128"},
+      "expect": {
+        "module_name": "uart_115200",
+        "contains": ["mem[0:3]", "mem[0:127]", "count > {2'd0, read_valid} && !reset;"]
+      }
+    },
+    {
+      "name": "Gowin",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {},
+      "expect": {"results": {"cycles": 234}}
+    },
+    {
+      "name": "Artix-7 at 100 MHz",
+      "board": "arty-a7-35t",
+      "parameters": {"baud": 9600},
+      "expect": {
+        "results": {"cycles": 10417, "error": 0},
+        "module_name": "uart_9600",
+        "contains": ["// - That makes 9599.7 baud, less than 0.01% off."],
+        "lacks": ["-0%"]
+      }
+    },
+    {
+      "name": "Clock and baud rate as required parameters",
+      "board": "icesugar-1-5",
+      "parameters": {"clock_mode": "required", "baud_mode": "required"},
+      "expect": {
+        "file": "uart.sv",
+        "module_name": "uart",
+        "contains": [
+          "// UART: a transmitter and a receiver at BAUD baud, 8N1.",
+          "// - CLOCK_HZ, the clock in Hz, has no default: the instantiation sets it.",
+          "// - BAUD, the baud rate, has no default: the instantiation sets it.",
+          "    parameter integer CLOCK_HZ,  // required, clk's frequency in Hz",
+          "    parameter integer BAUD  // required, the baud rate",
+          "localparam integer CYCLES = (CLOCK_HZ + BAUD / 2) / BAUD;",
+          "if (CYCLES < 8) begin : g_cycles_check",
+          "    .CLOCK_HZ(12000000),",
+          "    .BAUD(115200)"
+        ],
+        "lacks": ["uart_115200", "clk,  // 12 MHz"]
+      }
+    },
+    {
+      "name": "Baud rate as an optional parameter",
+      "board": "icesugar-1-5",
+      "parameters": {"baud_mode": "optional", "baud": 9600},
+      "expect": {
+        "file": "uart.sv",
+        "module_name": "uart",
+        "contains": [
+          "// - BAUD, the baud rate, is 9600 unless the instantiation sets it.",
+          "    parameter integer BAUD = 9600  // the baud rate",
+          "localparam integer CYCLES = (12000000 + BAUD / 2) / BAUD;",
+          "uart uart_i ("
+        ],
+        "lacks": ["CLOCK_HZ"],
+        "results": {"cycles": 1250}
+      }
+    },
+    {
+      "name": "Clock as an optional parameter, receiver with a FIFO",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {"clock_mode": "optional", "parts": "rx", "rx_fifo": "depth16"},
+      "expect": {
+        "file": "uart.sv",
+        "module_name": "uart_rx_115200",
+        "contains": [
+          "    parameter integer CLOCK_HZ = 27000000  // clk's frequency in Hz",
+          "localparam integer CYCLES = (CLOCK_HZ + 115200 / 2) / 115200;",
+          "module uart_fifo ("
+        ],
+        "results": {"cycles": 234}
+      }
+    },
+    {
+      "name": "Baud rate as a required parameter, the transmitter",
+      "board": "icesugar-1-5",
+      "parameters": {"baud_mode": "required", "parts": "tx"},
+      "expect": {
+        "file": "uart.sv",
+        "module_name": "uart_tx",
+        "contains": ["    .BAUD(115200)", "// UART: a transmitter at BAUD baud, 8N1."]
+      }
+    },
+    {
+      "name": "An optional clock must be whole Hz",
+      "board": "icesugar-1-5",
+      "parameters": {"clock_mode": "optional", "clock_mhz": 12.0000005},
+      "expect": {"error": "CLOCK_HZ's default must be a whole number of Hz"}
+    },
+    {
+      "name": "An optional baud rate must be whole",
+      "board": "icesugar-1-5",
+      "parameters": {"baud_mode": "optional", "baud": 9600.5},
+      "expect": {"error": "BAUD's default must be a whole number"}
+    }
+  ]
+}

@@ -116,10 +116,28 @@ def wizard_schemas():
     return jsonschema.Draft202012Validator(w), jsonschema.Draft202012Validator(g)
 
 
+MODES = ["hard_coded", "optional", "required"]
+
+
+def mode_problems(p, number):
+    """What's wrong with a mode_for choice `p`, followed by `number`."""
+    out = []
+    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] != MODES or p["default"] != "hard_coded":
+        out.append("A mode_for parameter is a choice of hard_coded, optional and required, in that order, hard_coded by default.")
+    if not number or number["id"] != p["mode_for"] or number["type"] != "number":
+        out.append(f"mode_for names {p['mode_for']!r}, which must be the number parameter right after it.")
+    elif number.get("shown_when") != {**p.get("shown_when", {}), p["id"]: ["hard_coded", "optional"]}:
+        # The number shows with its mode (the mode's own shown_when), and
+        # not when it's required.
+        out.append(f"{number['id']} needs shown_when {{{p['id']!r}: ['hard_coded', 'optional']}}, plus its mode's shown_when.")
+    return out
+
+
 def wizard_problems(wizard, folder, groups):
     """The rules wizard.json's schema can't express, as (where, what): a
     known group, its files in its folder, its tests (a script's), and
-    parameters whose ids, defaults, choices, families and shown_when fit."""
+    summary parts that name its parameters, and parameters whose ids,
+    defaults, choices, families, shown_when and unit_when fit."""
     out = []
     if wizard["group"] not in groups:
         out.append(("group", f"Unknown group {wizard['group']!r}: wizards/groups.json lists the groups."))
@@ -128,8 +146,19 @@ def wizard_problems(wizard, folder, groups):
             out.append((field, f"No file {wizard[field]} in the Wizard's folder."))
     if "script" in wizard and not (folder / "tests.json").is_file():
         out.append(("(file)", "A Wizard with a script needs its tests, tests.json (tools/test_wizards.mjs runs them)."))
+    ids = {p["id"] for p in wizard.get("parameters", [])}
+    for i, part in enumerate(wizard.get("summary", [])):
+        names = re.findall(r"\{([^{}]*)\}", part)
+        if not names:
+            out.append((f"summary/{i}", "A summary part names no parameter, as {id}."))
+        for name in names:
+            if name not in ids:
+                out.append((f"summary/{i}", f"{{{name}}} isn't one of the Wizard's parameters."))
+    params = wizard.get("parameters", [])
+    if params and params[0]["id"] != "module_name":
+        out.append(("parameters/0", "The first parameter must be module_name, the module's name."))
     seen = set()
-    for i, p in enumerate(wizard.get("parameters", [])):
+    for i, p in enumerate(params):
         where = f"parameters/{i}"
         if p["id"] in seen:
             out.append((where, f"Two parameters named {p['id']!r}."))
@@ -146,6 +175,43 @@ def wizard_problems(wizard, folder, groups):
             for v in values:
                 if v not in [c["value"] for c in q["choices"]]:
                     out.append((where, f"shown_when gives {v!r}, which isn't one of {key}'s choices."))
+        for j, entry in enumerate(p.get("unit_when", [])):
+            if p["type"] != "number":
+                out.append((where, "Only a number has unit_when."))
+                break
+            for key, values in entry["when"].items():
+                q = earlier.get(key)
+                if not q:
+                    out.append((where, f"unit_when/{j} names {key!r}, which isn't a parameter listed before it."))
+                    continue
+                for v in values:
+                    if q["type"] == "choice" and v not in [c["value"] for c in q["choices"]]:
+                        out.append((where, f"unit_when/{j} gives {v!r}, which isn't one of {key}'s choices."))
+                    elif q["type"] == "number" and not isinstance(v, (int, float)):
+                        out.append((where, f"unit_when/{j} gives {v!r} for {key}, a number."))
+        if p.get("power_of_2"):
+            if p["type"] != "number":
+                out.append((where, "Only a number has power_of_2."))
+            else:
+                for key in ("default", "min", "max"):
+                    v = p.get(key)
+                    if v is not None and not (isinstance(v, int) and v > 0 and v & (v - 1) == 0):
+                        out.append((where, f"power_of_2 needs a power of 2 as its {key}, not {v!r}."))
+        if ("suggestions" in p or "arrows" in p) and p["type"] != "number":
+            out.append((where, "Only a number has suggestions or arrows."))
+        elif isinstance(p.get("suggestions"), list):
+            values = [v["value"] if isinstance(v, dict) else v for v in p["suggestions"]]
+            if len(set(values)) != len(values):
+                out.append((where, "A suggestion is listed twice."))
+            for v in values:
+                if ("min" in p and v < p["min"]) or ("max" in p and v > p["max"]):
+                    out.append((where, f"The suggestion {v!r} is outside min and max."))
+                elif p.get("power_of_2") and not (v == int(v) and int(v) > 0 and int(v) & (int(v) - 1) == 0):
+                    out.append((where, f"The suggestion {v!r} isn't a power of 2, which power_of_2 needs."))
+        elif p.get("suggestions") == "board_clocks" and p.get("unit") != "MHz":
+            out.append((where, "board_clocks gives clocks in MHz: its unit must be MHz."))
+        if "mode_for" in p:
+            out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
         if p["type"] == "number":
             if "min" in p and "max" in p and p["min"] > p["max"]:
                 out.append((where, "min is more than max."))
@@ -226,7 +292,7 @@ def schema_errors(validator, data):
 def resource_pins(r):
     """A resource's pins, as (field, pin) pairs, nulls left out."""
     out = []
-    for field in ("pin", "red", "green", "blue", "tx", "rx", "rts", "cts"):
+    for field in ("pin", "red", "green", "blue", "tx", "rx", "rts", "cts", "cs", "clk", "mosi", "miso", "wp", "hold"):
         if field in r:
             out.append((field, r[field]))
     for field in ("pins", "leds"):
@@ -299,6 +365,9 @@ def board_problems(board, fpgas):
         if std is not None and family is not None and std not in io_standards(family):
             allowed = ", ".join(sorted(io_standards(family))) or "none"
             out.append((f"resources/{name}/io_standard", f"{std} isn't an I/O standard for {family} (allowed: {allowed})."))
+        # ECP5 and Xilinx pin files name every pin's I/O standard.
+        if std is None and family is not None and FAMILIES[family][0] in ("ecp5", "openxc7"):
+            out.append((f"resources/{name}", f"An I/O standard is needed: {family} pin files name one for every pin."))
     return out
 
 
