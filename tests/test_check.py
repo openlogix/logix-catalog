@@ -196,6 +196,33 @@ class Catalog(unittest.TestCase):
         b["resources"]["pmod"] = {"type": "pmod", "pins": ["37", "2", "3", "4", "5", "6", "7", "8"]}
         self.assertEqual(problems(b), [])
 
+    def test_usb_direct(self):
+        b = copy.deepcopy(GOOD)
+        b["resources"]["usb"] = {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43", "pull_up_active": "high"}
+        self.assertEqual(problems(b), [])
+        # A fixed pull-up: no pull_up, and so no pull_up_active.
+        b["resources"]["usb"] = {"type": "usb_direct", "dp": "42", "dn": "38"}
+        self.assertEqual(problems(b), [])
+        # pull_up_active goes with pull_up, and only with it.
+        for usb in [
+            {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43"},
+            {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up_active": "high"},
+            {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43", "pull_up_active": "on"},
+            {"type": "usb_direct", "dp": "42"},
+        ]:
+            b["resources"]["usb"] = usb
+            self.assertTrue(problems(b), usb)
+        # Its pins count as listed, and are in it once.
+        b["resources"]["usb"] = {"type": "usb_direct", "dp": "42", "dn": "42", "pull_up": "43", "pull_up_active": "high"}
+        b["resources"]["other"] = {"type": "unclassified", "pins": ["43"]}
+        self.assertEqual(
+            problems(b),
+            [
+                ("resources/other", "Pin 43 is in another resource: an unclassified resource lists only the pins no other resource lists."),
+                ("resources/usb", "Pin 42 is in this resource twice."),
+            ],
+        )
+
     def test_unclassified_lists_only_unlisted_pins(self):
         b = copy.deepcopy(GOOD)
         b["resources"]["hdr"] = {"type": "header", "positions": {"1": {"pin": "5"}}}

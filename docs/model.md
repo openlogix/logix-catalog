@@ -66,6 +66,7 @@ When a board has a variant that writes flash, the first variant writes flash.
 | `switches` | `pins`, `active` | like buttons |
 | `uart` | `tx`, `rx`, optional `rts`, `cts` (`tx` is the FPGA's output), optional `usb_interface` (see below) | `"uart": {"type": "uart", "tx": "9", "rx": "6"}` |
 | `spi_flash` | `cs`, `mosi`, `miso` (`mosi` is the FPGA's output), optional `clk`, `wp`, `hold` (see below) | `"flash": {"type": "spi_flash", "cs": "16", "clk": "15", "mosi": "14", "miso": "17"}` |
+| `usb_direct` | `dp`, `dn`, optional `pull_up` with `pull_up_active` (see below) | `"usb": {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43", "pull_up_active": "high"}` |
 | `pmod` | `pins`: the 8 signal pins in header order, 1 to 4 then 7 to 10 | `"pmod1a": {"type": "pmod", "pins": ["4", "2", "47", "45", "3", "48", "46", "44"]}` |
 | `header` | `positions`: what each position is wired to, by its ID; optional `grid` (see Headers) | headers that aren't PMODs |
 | `unclassified` | `pins`: every FPGA I/O pin no other resource lists (the user's rule, 2026-12-07) | see Partial knowledge |
@@ -115,6 +116,8 @@ Every resource may also have:
 - `ai_hints`: hints for designs that use the resource (see AI hints); always its last field.
 
 A `uart` wired to the board's own USB chip, the serial port a computer sees over the board's USB cable, may have `usb_interface`: the USB interface that carries it on the board's USB device (the one its variants' `usb` filters match), such as `1` for an FTDI chip's second channel, whose first programs the board (decided 2026-11-19, for the Serial Monitor). For a CDC serial port (a USB serial port made by a microcontroller's firmware), it's the CDC function's first, control interface, such as `0` and `2` for a firmware's two ports: Logix Engine reports that number on every OS, though macOS's own list gives the data interface (2026-12-08). With it, Logix Engine finds the board's serial port by itself, even when the computer lists several for the board. Left out when the chip has a single serial port (the engine then takes the only one) or when it isn't known; a UART on a header, with no USB chip, has none. Its `user_notes` still say, for people, which port it is.
+
+**USB on FPGA pins.** A `usb_direct` is a USB port wired straight to FPGA pins, so the design itself speaks USB: a full-speed (12 Mbit/s) device made by a USB core in the design. `dp` and `dn` are the connector's D+ and D- lines. `pull_up` is the pin that switches the 1.5 kOhm pull-up on D+, which makes the computer see a device; it's left out when the pull-up is fixed (the board then always looks attached). `pull_up_active` is the level of `pull_up` that attaches the device: required with `pull_up`, and only with it, since the pin is of no use without it. It isn't the USB of a programmer or serial bridge chip on the board (FTDI, iCELink, BL702), which a variant's `usb` filter and a `uart` describe, nor a USB chip the FPGA drives over a bus. Its pins may be shared with other resources, such as a PMOD.
 
 **For the debugger.** Logix Engine's in-design debugger uses the board's first `uart` (Choosing resources, above) and its clock's `mhz`: see [Boards and the debugger](debugger.md) for what a board needs and how to try it.
 
