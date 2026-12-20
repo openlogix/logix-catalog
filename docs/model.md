@@ -69,7 +69,7 @@ When a board has a variant that writes flash, the first variant writes flash.
 | `usb_direct` | `dp`, `dn`, optional `pull_up` with `pull_up_active` (see below) | `"usb": {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43", "pull_up_active": "high"}` |
 | `pmod` | `pins`: the 8 signal pins in header order, 1 to 4 then 7 to 10 | `"pmod1a": {"type": "pmod", "pins": ["4", "2", "47", "45", "3", "48", "46", "44"]}` |
 | `header` | `positions`: what each position is wired to, by its ID; optional `grid` (see Headers) | headers that aren't PMODs |
-| `unclassified` | `pins`: every FPGA I/O pin no other resource lists (the user's rule, 2026-12-07) | see Partial knowledge |
+| `unclassified` | `pins`: every FPGA I/O pin no other resource lists (the user's rule, 2026-12-07), none when every pin is in another resource (the user's decision, 2026-12-20) | see Partial knowledge |
 
 **SPI flash.** A `spi_flash` is the flash that holds the board's configuration, which designs can read and write once the FPGA has started (Logix Catalog's SPI flash Wizard does). `wp` and `hold` are the flash's IO2 and IO3, listed when the FPGA reaches them. `clk` is left out when the flash's clock is the FPGA's configuration clock pin, which a design can drive only through a primitive (ECP5's `USRMCLK`, the Xilinx 7-series' `STARTUPE2`), not as a pin. Its pins may be shared with other resources, such as a UART on the same pins; designs that use one don't use the other.
 
@@ -164,7 +164,7 @@ Resources may share pins, except an `unclassified` resource (Partial knowledge):
 
 ## Partial knowledge
 
-A board's file lists what is known and leaves the rest unknown: a type with no resource listed is unknown, and so is a field left out, such as `active`. A board with an `unclassified` resource lists all its FPGA's I/O pins, so it's complete: a type it doesn't list, it doesn't have. Its unclassified resource has exactly the pins no other resource lists: the checker refuses one another resource lists, and Logix Engine's tests check, with the FPGA's own pin list, that none is missing. On other boards, FPGA pins wired to nothing are never listed.
+A board's file lists what is known and leaves the rest unknown: a type with no resource listed is unknown, and so is a field left out, such as `active`. A board with an `unclassified` resource lists all its FPGA's I/O pins, so it's complete: a type it doesn't list, it doesn't have. Its unclassified resource has exactly the pins no other resource lists: the checker refuses one another resource lists, and Logix Engine's tests check, with the FPGA's own pin list, that none is missing. When every pin is in another resource, it stays, with no pins, to say the board is complete (the user's decision, 2026-12-20): engines from before that decision refuse a catalog with one. On other boards, FPGA pins wired to nothing are never listed.
 
 ## Disagreements
 

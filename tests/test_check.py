@@ -236,6 +236,9 @@ class Catalog(unittest.TestCase):
         )
         b["resources"]["other"]["pins"] = ["4"]
         self.assertEqual(problems(b), [])
+        # With every pin in another resource, it stays, with no pins.
+        b["resources"]["other"]["pins"] = []
+        self.assertEqual(problems(b), [])
 
     def test_fpga_files(self):
         self.assertEqual(FPGA_PROBLEMS, [])

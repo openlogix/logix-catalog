@@ -616,7 +616,7 @@
     },
     "Unclassified": {
       "type": "object",
-      "description": "Every FPGA pin the board wires to something no other resource describes; FPGA pins wired to nothing are left out. A board with one lists all its wired pins.",
+      "description": "Every FPGA pin the board wires to something no other resource describes; FPGA pins wired to nothing are left out. A board with one lists all its wired pins: with no pins, every wired pin is in another resource.",
       "properties": {
         "type": {
           "const": "unclassified"
@@ -625,8 +625,7 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Pin"
-          },
-          "minItems": 1
+          }
         },
         "io_standard": {
           "$ref": "#/$defs/IoStandard"
