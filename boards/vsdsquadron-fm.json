@@ -21,17 +21,16 @@
     "rgb_led": {
       "type": "rgb_led",
       "red": "39",
-      "green": "41",
-      "blue": "40",
+      "green": "40",
+      "blue": "41",
       "active": "low",
       "source": {
-        "kind": "user",
-        "ref": "Tried on a board by a contributor (logix-ide#225): pad RGB0 alone (pin 39) lights red; in rgb-fade, pin 41 shows green and pin 40 blue. VSD's own pin files disagree with each other (github.com/VSDSquadron/VSDSquadron_FM @ b1bc899e910e: blink_led and uart_tx have green 39, blue 40, red 41; Real_Time_Sensor has red 39, green 40, blue 41), so boards may differ, as LED parts with other pinouts do."
+        "kind": "maker",
+        "ref": "VSD's datasheet (vlsisystemdesign.com/wp-content/uploads/2025/01/datasheet.pdf, Figures 3 and 19): R-39, G-40, B-41 printed on the board next to the LED. Confirmed on a board by a contributor (logix-ide#225), each pad blinking a different number of times. VSD's blink_led and uart_tx examples (github.com/VSDSquadron/VSDSquadron_FM @ b1bc899e910e) name the colors in another order."
       },
-      "user_notes": "Some boards may have an LED wired in another color order: VSD's own example pin files disagree with each other. If blinky lights another color than green, yours differs: tell us in Logix IDE's issues.",
       "ai_hints": [
-        "Wired to the FPGA's RGB LED driver pads: red RGB0, green RGB2, blue RGB1.",
-        "Some boards may differ: VSD's own example pin files disagree on the colors.",
+        "Wired to the FPGA's RGB LED driver pads: red RGB0, green RGB1, blue RGB2.",
+        "VSD's blink_led example names the colors in another order; the board's label has this one.",
         "Drive it through SB_RGBA_DRV, the iCE40 UltraPlus's RGB LED driver cell (sink only)."
       ]
     },
