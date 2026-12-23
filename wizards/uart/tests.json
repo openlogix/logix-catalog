@@ -16,7 +16,7 @@
           "// - rx_valid is 1 for a cycle when rx_data gets a byte: take it then.",
           "// - While reset is 1, it stops, and a byte being sent or received is lost.",
           "// - Reset sets rx_data to 0.",
-          "reg [6:0] rx_wait = 7'd0;  // Cycles to the next bit's middle",
+          "reg [6:0] rx_cycle = 7'd0;  // Cycles into the bit being read",
           "if (reset) begin",
           "wire uart_reset = 1'b0;",
           "reg [6:0] tx_cycle = 7'd0;  // Cycles into the bit being sent",
