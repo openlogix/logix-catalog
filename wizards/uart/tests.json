@@ -17,7 +17,8 @@
           "// - While reset is 1, it stops, and a byte being sent or received is lost.",
           "// - Reset sets rx_data to 0.",
           "reg [6:0] rx_cycle = 7'd0;  // Cycles into the bit being read",
-          "wire [6:0] rx_point = rx_left == 4'd1 ? 7'd25 : 7'd51;",
+          "wire rx_now = rx_cycle == 7'd51 ||",
+          "(rx_left == 4'd1 && rx_cycle == 7'd25 && !low);",
           "// - Half a stop bit is enough: some USB serial chips send no more.",
           "if (reset) begin",
           "wire uart_reset = 1'b0;",
@@ -193,7 +194,7 @@
           "    parameter integer BAUD = 9600  // the baud rate",
           "localparam integer CYCLES = (12000000 + BAUD / 2) / BAUD;",
           "localparam integer QUARTER = (CYCLES + 3) / 4 - 1;",
-          "rx_left == 4'd1 ? QUARTER[W-1:0] : HALF[W-1:0];",
+          "(rx_left == 4'd1 && rx_cycle == QUARTER[W-1:0] && !low);",
           "uart uart_i ("
         ],
         "lacks": ["CLOCK_HZ"],

@@ -646,8 +646,10 @@ function run(params, context) {
     L.push("");
     L = L.concat(comment("  ", [
       "Receiver: it finds a start bit by the line's fall.",
-      "Then it reads each bit in its middle, but the stop bit a quarter in.",
-      "So it's ready in time for a byte that follows half a stop bit.",
+      "Then it reads each bit in its middle.",
+      "It checks for the stop bit twice, as some USB serial chips send only half.",
+      "A quarter in, a high line is enough: the next byte may start at the half.",
+      "Else the middle decides, as the stop bit of a slow sender comes later.",
       "rx_low is rx, inverted, shifted in each cycle.",
       "Its bit 1 has gone through two flip-flops: it has settled in step with clk.",
       "Its bit 2 is bit 1's value a cycle before.",
@@ -660,11 +662,13 @@ function run(params, context) {
     L.push("  reg [7:0] rx_bits = 8'd0;  // The data bits read, each in at bit 7");
     // The USB chip of the BrisbaneSilicon 9k sends half a stop bit between
     // bytes sent back to back (measured in its FPGA, 2026-12-22). Reading the
-    // stop bit in its middle met the next start bit's fall and missed it, so
-    // most bytes were lost. A quarter in, the sender may be up to 2.7% slow
-    // (a quarter of a bit in 9 1/4), more than the 2% asked for.
-    L.push("  // The cycle to read this bit in");
-    L.push("  wire " + cwRange + "rx_point = rx_left == 4'd1 ? " + quarter + " : " + half + ";");
+    // stop bit only in its middle met the next start bit's fall and missed
+    // it, so most bytes were lost. Reading it only a quarter in halves how
+    // slow a sender may be (2.8%, not 5.4%): from a slow one, the line may
+    // not be high yet, so the middle still decides then.
+    L.push("  // 1 in the cycle to read this bit");
+    L.push("  wire rx_now = rx_cycle == " + half + " ||");
+    L.push("      (rx_left == 4'd1 && rx_cycle == " + quarter + " && !low);");
     var out = rxFifo ? "rx_byte" : "rx_data", got = rxFifo ? "rx_got" : "rx_valid";
     if (rxFifo) {
       L.push("  reg [7:0] rx_byte = 8'd0;  // The last byte received, for the FIFO");
@@ -693,7 +697,7 @@ function run(params, context) {
     L.push("    end else begin");
     L.push("      if (rx_cycle == " + last + ") rx_cycle <= " + zero + ";");
     L.push("      else rx_cycle <= rx_cycle + " + one + ";");
-    L.push("      if (rx_cycle == rx_point) begin");
+    L.push("      if (rx_now) begin");
     L.push("        // Read the bit.");
     L.push("        rx_left <= rx_left - 4'd1;");
     L.push("        if (rx_left == 4'd10) begin");
