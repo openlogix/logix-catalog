@@ -564,7 +564,7 @@ function run(params, context) {
       "CYCLES is the clk cycles per bit: the clock over the baud rate, rounded.",
       "W is the cycle counts' width in bits, enough for 0 to CYCLES - 1.",
       "LAST is a bit's last cycle."
-    ].concat(hasRx ? ["HALF is the wait from a start bit's fall to its middle."] : [],
+    ].concat(hasRx ? ["HALF is a bit's middle cycle."] : [],
       ["{W{1'b0}} is W bits of 0.",
         "[W-1:0] takes the low W bits of a number, the counts' width."])));
     L.push("  localparam integer CYCLES = (" + s.clock + " + " + s.rate + " / 2) / " + s.rate + ";");
@@ -648,7 +648,7 @@ function run(params, context) {
     L.push("  reg [2:0] rx_low = 3'd0;");
     L.push("  wire low = rx_low[1];  // 1 while the line is low");
     L.push("  reg [3:0] rx_left = 4'd0;  // The bits left to read: 10 at the start bit");
-    L.push("  reg " + cwRange + "rx_wait = " + zero + ";  // Cycles to the next bit's middle");
+    L.push("  reg " + cwRange + "rx_cycle = " + zero + ";  // Cycles into the bit being read");
     L.push("  reg [7:0] rx_bits = 8'd0;  // The data bits read, each in at bit 7");
     var out = rxFifo ? "rx_byte" : "rx_data", got = rxFifo ? "rx_got" : "rx_valid";
     if (rxFifo) {
@@ -666,28 +666,31 @@ function run(params, context) {
     L.push("      rx_low  <= 3'd0;");
     if (rxFifo) L.push("      rx_lost <= 1'b0;");
     L.push("      rx_left <= 4'd0;");
-    L.push("      rx_wait <= " + zero + ";");
+    L.push("      rx_cycle <= " + zero + ";");
     L.push("      rx_bits <= 8'd0;");
     L.push("      " + out + " <= 8'd0;");
     L.push("    end else if (rx_left == 4'd0) begin");
-    L.push("      if (low && !rx_low[2]) begin");
-    L.push("        rx_left <= 4'd10;");
-    L.push("        rx_wait <= " + half + ";");
-    L.push("      end");
-    L.push("    end else if (rx_wait != " + zero + ") begin");
-    L.push("      rx_wait <= rx_wait - " + one + ";");
+    // The count only goes up from 0: a count down from a bit's cycles would
+    // load its registers with 0s and 1s, whose set and reset can't share an
+    // iCE40 tile, which breaks its carry chain up (91 MHz on a 100 MHz board).
+    L.push("      rx_cycle <= " + zero + ";");
+    L.push("      if (low && !rx_low[2]) rx_left <= 4'd10;");
     L.push("    end else begin");
-    L.push("      rx_wait <= " + last + ";");
-    L.push("      rx_left <= rx_left - 4'd1;");
-    L.push("      if (rx_left == 4'd10) begin");
-    L.push("        if (!low) rx_left <= 4'd0;  // A glitch, not a start bit");
-    L.push("      end else if (rx_left != 4'd1) begin");
-    L.push("        rx_bits <= {!low, rx_bits[7:1]};");
-    L.push("      end else if (low) begin");
-    L.push("        rx_error <= 1'b1;  // No stop bit");
-    L.push("      end else begin");
-    L.push("        " + out + " <= rx_bits;");
-    L.push("        " + got + " <= 1'b1;");
+    L.push("      if (rx_cycle == " + last + ") rx_cycle <= " + zero + ";");
+    L.push("      else rx_cycle <= rx_cycle + " + one + ";");
+    L.push("      if (rx_cycle == " + half + ") begin");
+    L.push("        // The middle of a bit: read it.");
+    L.push("        rx_left <= rx_left - 4'd1;");
+    L.push("        if (rx_left == 4'd10) begin");
+    L.push("          if (!low) rx_left <= 4'd0;  // A glitch, not a start bit");
+    L.push("        end else if (rx_left != 4'd1) begin");
+    L.push("          rx_bits <= {!low, rx_bits[7:1]};");
+    L.push("        end else if (low) begin");
+    L.push("          rx_error <= 1'b1;  // No stop bit");
+    L.push("        end else begin");
+    L.push("          " + out + " <= rx_bits;");
+    L.push("          " + got + " <= 1'b1;");
+    L.push("        end");
     L.push("      end");
     L.push("    end");
     L.push("  end");
