@@ -458,13 +458,14 @@ function run(params, context) {
   }
 
   var cw = bitsFor(cycles - 1);
-  // The cycle counts: W bits, its zero, one, a bit's last cycle and half a
-  // bit, as numbers or from CYCLES.
+  // The cycle counts: W bits, its zero, one, a bit's last cycle, half a bit
+  // and a quarter (rounded up), as numbers or from CYCLES.
   var cwRange = byParam ? "[W-1:0] " : range(cw);
   var zero = byParam ? "{W{1'b0}}" : dec(0, cw);
   var one = byParam ? "1'b1" : dec(1, cw);
   var last = byParam ? "LAST[W-1:0]" : dec(cycles - 1, cw);
   var half = byParam ? "HALF[W-1:0]" : dec(Math.floor(cycles / 2) - 1, cw);
+  var quarter = byParam ? "QUARTER[W-1:0]" : dec(Math.ceil(cycles / 4) - 1, cw);
   // One FIFO module serves both directions when their sizes match: else
   // each has its own.
   var oneFifo = !(txFifo && rxFifo) || depths.tx === depths.rx;
@@ -520,7 +521,10 @@ function run(params, context) {
       "rx_data keeps the byte until the next one replaces it."
     ]);
   }
-  if (hasRx) points.push("A byte without its stop bit is dropped: rx_error is 1 for a cycle.");
+  if (hasRx) {
+    points.push("A byte without its stop bit is dropped: rx_error is 1 for a cycle.");
+    points.push("Half a stop bit is enough: some USB serial chips send no more.");
+  }
   points.push("It has no parity bit and no flow control (RTS and CTS).");
   points.push("While reset is 1, it stops, and a byte being sent or received is lost.");
   if (hasTx) points.push("tx is 1 during reset, as when the line rests.");
@@ -564,13 +568,16 @@ function run(params, context) {
       "CYCLES is the clk cycles per bit: the clock over the baud rate, rounded.",
       "W is the cycle counts' width in bits, enough for 0 to CYCLES - 1.",
       "LAST is a bit's last cycle."
-    ].concat(hasRx ? ["HALF is a bit's middle cycle."] : [],
+    ].concat(hasRx ? ["HALF is a bit's middle cycle.", "QUARTER is the cycle a quarter into a bit, rounded up."] : [],
       ["{W{1'b0}} is W bits of 0.",
         "[W-1:0] takes the low W bits of a number, the counts' width."])));
     L.push("  localparam integer CYCLES = (" + s.clock + " + " + s.rate + " / 2) / " + s.rate + ";");
     L.push("  localparam W = $clog2(CYCLES);");
     L.push("  localparam integer LAST = CYCLES - 1;");
-    if (hasRx) L.push("  localparam integer HALF = CYCLES / 2 - 1;");
+    if (hasRx) {
+      L.push("  localparam integer HALF = CYCLES / 2 - 1;");
+      L.push("  localparam integer QUARTER = (CYCLES + 3) / 4 - 1;");
+    }
     L.push("  // A clock less than 8 times the baud rate stops the build.");
     L.push("  if (CYCLES < 8) begin : g_cycles_check");
     L.push("    $error(\"The clock must be 8 or more times the baud rate.\");");
@@ -639,7 +646,8 @@ function run(params, context) {
     L.push("");
     L = L.concat(comment("  ", [
       "Receiver: it finds a start bit by the line's fall.",
-      "Then it reads each bit in its middle.",
+      "Then it reads each bit in its middle, but the stop bit a quarter in.",
+      "So it's ready in time for a byte that follows half a stop bit.",
       "rx_low is rx, inverted, shifted in each cycle.",
       "Its bit 1 has gone through two flip-flops: it has settled in step with clk.",
       "Its bit 2 is bit 1's value a cycle before.",
@@ -650,6 +658,13 @@ function run(params, context) {
     L.push("  reg [3:0] rx_left = 4'd0;  // The bits left to read: 10 at the start bit");
     L.push("  reg " + cwRange + "rx_cycle = " + zero + ";  // Cycles into the bit being read");
     L.push("  reg [7:0] rx_bits = 8'd0;  // The data bits read, each in at bit 7");
+    // The USB chip of the BrisbaneSilicon 9k sends half a stop bit between
+    // bytes sent back to back (measured in its FPGA, 2026-12-22). Reading the
+    // stop bit in its middle met the next start bit's fall and missed it, so
+    // most bytes were lost. A quarter in, the sender may be up to 2.7% slow
+    // (a quarter of a bit in 9 1/4), more than the 2% asked for.
+    L.push("  // The cycle to read this bit in");
+    L.push("  wire " + cwRange + "rx_point = rx_left == 4'd1 ? " + quarter + " : " + half + ";");
     var out = rxFifo ? "rx_byte" : "rx_data", got = rxFifo ? "rx_got" : "rx_valid";
     if (rxFifo) {
       L.push("  reg [7:0] rx_byte = 8'd0;  // The last byte received, for the FIFO");
@@ -678,8 +693,8 @@ function run(params, context) {
     L.push("    end else begin");
     L.push("      if (rx_cycle == " + last + ") rx_cycle <= " + zero + ";");
     L.push("      else rx_cycle <= rx_cycle + " + one + ";");
-    L.push("      if (rx_cycle == " + half + ") begin");
-    L.push("        // The middle of a bit: read it.");
+    L.push("      if (rx_cycle == rx_point) begin");
+    L.push("        // Read the bit.");
     L.push("        rx_left <= rx_left - 4'd1;");
     L.push("        if (rx_left == 4'd10) begin");
     L.push("          if (!low) rx_left <= 4'd0;  // A glitch, not a start bit");
