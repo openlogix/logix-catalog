@@ -63,7 +63,7 @@ jobs:
         uses: openlogix/.github/actions/start-pre-release@main
         with:
           package-name: logix-catalog
-          description: Logix Catalog's boards and FPGAs, as Logix Engine downloads them.
+          description: Logix Catalog's boards, FPGAs and Wizards, as Logix Engine downloads them.
 
       - name: Pack the catalog
         run: python3 tools/package.py --out _out --package-tag "$PACKAGE_TAG"
@@ -79,7 +79,7 @@ jobs:
       - name: Write the release content
         run: |
           cat > CONTENT.md <<EOF
-          Each release is one package, \`logix-catalog-${PACKAGE_TAG}.tgz\`: the board files, the FPGA files and their schemas, which Logix Engine downloads.
+          Each release is one package, \`logix-catalog-${PACKAGE_TAG}.tgz\`: the board files, the FPGA files, the Wizards and their schemas, which Logix Engine downloads.
           EOF
 
       - name: Publish the pre-release

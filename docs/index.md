@@ -13,8 +13,6 @@ clocks and LEDs to PMOD headers. It's one readable JSON file per board.
 [Logix Engine](https://www.openlogix.org/engine/) downloads it and serves
 it to every tool, yours included.
 
-**In development.** The format may still change before the first release.
-
 ## Documentation
 
 | Page | What it covers |
@@ -22,12 +20,16 @@ it to every tool, yours included.
 | [Supported boards](boards.md) | Every board in the catalog, by FPGA family: its FPGA, how it's programmed and what's on it |
 | [Supported FPGAs](fpgas.md) | Every FPGA Logix Engine builds for, by family, and the boards that use each |
 | [Board model](model.md) | How a board is described: its file, variants, resources, requirements and AI hints |
+| [Boards and the debugger](debugger.md) | What a board's file needs so Logix Engine's debugger works on the board |
+| [Wizards](wizards.md) | Code Wizards, which make modules for designs from what you choose: how one is written |
+| [Examples and boards](examples.md) | The examples each board has |
 | [Design](design.md) | Why the catalog is shaped this way, how it grows, and how Logix Engine uses it |
 
 ## What's in the catalog
 
 - [`boards/`](https://github.com/openlogix/logix-catalog/tree/main/boards): one file per board, `boards/<id>.json`.
 - [`fpgas/`](https://github.com/openlogix/logix-catalog/tree/main/fpgas): every FPGA the toolchain supports, by ID, one file per FPGA family.
+- [`wizards/`](https://github.com/openlogix/logix-catalog/tree/main/wizards): Code Wizards, one folder each.
 - [`schemas/`](https://github.com/openlogix/logix-catalog/tree/main/schemas): the JSON Schemas, also served at `www.openlogix.org/schemas/`.
 
 ## Using the data
