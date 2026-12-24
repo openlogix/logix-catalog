@@ -358,8 +358,9 @@ user's request); points marked (Claude's) were added to them.
   keeps the Wizard's plain name (`clock_divider`). The Wizard suggests
   the name from the values (`run`'s `module_name`, below), and a host's
   Module name field follows it until people type a name of their own. A
-  generic module's parameters have no default, so each instantiation
-  sets them (SystemVerilog, an `.sv` file), and its instantiation shows
+  generic module's required parameters have no default, so each
+  instantiation sets them (SystemVerilog, an `.sv` file), an optional
+  one's default is the form's number, and its instantiation shows
   example values. A value that changes the module's ports, such as how
   many channels it has or whether it has an enable input, stays a field.
   (Claude's.)
@@ -472,8 +473,7 @@ unavailable ("needs a newer Logix Engine").
 Logix Engine puts what a Wizard makes (`text`) between two marker lines,
 and writes the values it was made with between them, so the code can be
 opened in its Wizard again, filled in as it was, and made again in place
-(Logix IDE: its Wizards page, or right-click code in another file, Edit
-Wizard Code). A script doesn't write
+(Logix IDE: **Edit** on its Code Wizards page). A script doesn't write
 the markers or say which Wizard made the code: the engine does.
 
 ```verilog
@@ -481,8 +481,9 @@ the markers or say which Wizard made the code: the engine does.
 // To change this code, open it in its Wizard again, with the values below.
 // {
 //   "wizard": "pll",
-//   "version": 1,
+//   "version": 4,
 //   "parameters": {
+//     "module_name": "pll",
 //     "input_mhz": 12,
 //     "output_mhz": 48,
 //     ...

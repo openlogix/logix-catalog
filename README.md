@@ -17,8 +17,6 @@ Every FPGA board, described once.
 
 Logix Catalog is the open catalog of FPGA boards behind every Open Logix tool: each board's FPGA, how to program it, and what its pins are wired to, from clocks and LEDs to PMOD headers. It's one readable JSON file per board. [Logix Engine](https://www.openlogix.org/engine/) downloads it and serves it to every tool, yours included; the data is free to use and copy.
 
-**In development.** The format may still change before the first release.
-
 **Problems or ideas?** Report them in [Logix Engine's issues](https://github.com/openlogix/logix-engine/issues/new/choose): this repo takes no issues. Security problems: report them privately, as [SECURITY.md](https://github.com/openlogix/.github/blob/main/SECURITY.md) says.
 
 ## What's here
