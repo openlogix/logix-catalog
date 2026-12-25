@@ -26,6 +26,9 @@ var GOWIN_ODIV = [2, 4, 8, 16, 32, 48, 64, 80, 96, 112, 128];
 // Xilinx 7 series PLLE2 at the slowest speed grade (-1), DS181/DS187/DS189.
 var XC7 = { pfdMin: 19, pfdMax: 450, vcoMin: 800, vcoMax: 1600, inMin: 19, inMax: 800, outMin: 6.25, outMax: 464 };
 
+// The Output field's limits (output_mhz's min and max in wizard.json).
+var OUTPUT_MHZ = { min: 1, max: 1000 };
+
 var FAMILY_NAMES = {
   ice40: "iCE40", ecp5: "ECP5", gw1n: "GW1N", gw2a: "GW2A", gw5a: "GW5A",
   artix7: "Artix-7", spartan7: "Spartan-7", zynq7000: "Zynq-7000"
@@ -344,6 +347,97 @@ function searchXc7(fin, fout) {
     }
   }
   return best;
+}
+
+// ---------- Exact frequencies near the one wanted ----------
+
+// Calls visit(MHz) for the outputs between lo and hi that the family's PLL
+// makes, with the limits its search above keeps to. An output may come more
+// than once.
+function eachOutput(f, fin, lim, lo, hi, visit) {
+  var i, m, q, o, pfd, vco, out;
+  if (f === "ice40") {
+    for (i = 1; i <= 16; i++) {
+      pfd = fin / i;
+      if (pfd < lim.pfdMin || pfd > lim.pfdMax) continue;
+      for (m = 1; m <= 128; m++) {
+        vco = pfd * m;
+        if (vco < lim.vcoMin || vco > lim.vcoMax) continue;
+        for (q = 2; q <= 64; q *= 2) {
+          if (vco / q >= lo && vco / q <= hi) visit(vco / q);
+        }
+      }
+    }
+  } else if (f === "ecp5") {
+    for (i = 1; i <= 128; i++) {
+      pfd = fin / i;
+      if (pfd < lim.pfdMin || pfd > lim.pfdMax) continue;
+      for (m = 1; m <= 80; m++) {
+        out = pfd * m;
+        if (out < lo || out > hi) continue;
+        o = Math.ceil(lim.vcoMin / out);
+        // Single precision, as the search has it, must still show the
+        // output as it is (48.6 MHz would show as 48.599998).
+        if (o <= 128 && out * o <= lim.vcoMax && fmt(Math.fround(out), 6) === fmt(out, 6)) visit(out);
+      }
+    }
+  } else if (lim.cell === "rPLL" || lim.cell === "PLLVR") {
+    for (i = 1; i <= 64; i++) {
+      pfd = fin / i;
+      if (pfd < 3 || pfd > lim.pfdMax) continue;
+      for (m = 1; m <= 64; m++) {
+        out = fin * m / i;
+        if (out < lo || out > hi || out <= lim.outMin || out >= lim.outMax) continue;
+        for (q = 0; q < GOWIN_ODIV.length; q++) {
+          vco = out * GOWIN_ODIV[q];
+          if (vco > lim.vcoMin && vco < lim.vcoMax) {
+            visit(out);
+            break;
+          }
+        }
+      }
+    }
+  } else {
+    // PLLA and PLLE2: the VCO, then a divider of 1 to 128.
+    var plla = lim.cell === "PLLA";
+    for (i = 1; i <= (plla ? 64 : 56); i++) {
+      pfd = fin / i;
+      if (pfd < lim.pfdMin || pfd > lim.pfdMax) continue;
+      for (m = 2; m <= (plla ? 128 : 64); m++) {
+        vco = pfd * m;
+        if (vco < lim.vcoMin || vco > lim.vcoMax) continue;
+        var last = Math.min(128, Math.floor(vco / lo));
+        for (o = Math.max(1, Math.ceil(vco / hi)); o <= last; o++) visit(vco / o);
+      }
+    }
+  }
+}
+
+// Frequencies near fout the PLL makes with no error, at most four, for
+// people to pick from (the user's rules, 2026-12-24): whole MHz, tenths,
+// .25 and .75; within 10% of fout; in the PLL's output range and the
+// form's. The nearest whole MHz and the nearest of them all, on each side.
+function exactNearby(f, fin, fout, lim) {
+  var lo = Math.max(fout * 0.9, lim.outMin, OUTPUT_MHZ.min);
+  var hi = Math.min(fout * 1.1, lim.outMax, OUTPUT_MHZ.max);
+  // In kHz: [whole below, any below, any above, whole above].
+  var best = [null, null, null, null];
+  var want = fout * 1000;
+  eachOutput(f, fin, lim, lo, hi, function (out) {
+    var k = Math.round(out * 1000);
+    if (Math.abs(out * 1000 - k) > 1e-6 * k / 1000) return;
+    var rest = k % 1000;
+    if (rest % 100 !== 0 && rest !== 250 && rest !== 750) return;
+    if (k < want) {
+      if (best[1] === null || k > best[1]) best[1] = k;
+      if (rest === 0 && (best[0] === null || k > best[0])) best[0] = k;
+    } else {
+      if (best[2] === null || k < best[2]) best[2] = k;
+      if (rest === 0 && (best[3] === null || k < best[3])) best[3] = k;
+    }
+  });
+  return best.filter(function (k, i) { return k !== null && best.indexOf(k) === i; })
+    .map(function (k) { return k / 1000; });
 }
 
 // ---------- Each family's cell ----------
@@ -679,5 +773,9 @@ function run(parameters, context) {
     module_name: "pll_" + fmt(fout, 6).replace(".", "_") + "mhz"
   };
   if (warnings.length) result.warnings = warnings;
+  var near = exact ? [] : exactNearby(f, fin, fout, limits);
+  if (near.length) {
+    result.better_values = [{ parameter: "output_mhz", label: "Exact nearby", values: near, unit: "MHz" }];
+  }
   return result;
 }
