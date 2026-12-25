@@ -5,10 +5,10 @@
   "variants": [
     {
       "selector": {"connection": "usb", "memory": "flash"},
-      "programmer": "iceprog",
-      "args": "-d d:${BUS}/${DEV} ${BITSTREAM}",
+      "programmer": "openfpgaloader",
+      "args": "--force-terminal-mode --verify -b ice40_generic --vid ${VID} --pid ${PID} --busdev-num ${BUS}:${DEV} ${BITSTREAM}",
       "usb": {"vid": "0403", "pid": "6014", "product_regex": "^.*Single RS232.*"},
-      "tested": true
+      "tested": false
     }
   ],
   "resources": {
@@ -40,9 +40,9 @@
       "rx": "15",
       "source": {
         "kind": "maker",
-        "ref": "github.com/VSDSquadron/VSDSquadron_FM uart_tx pcf. Confirmed on a board by a contributor (logix-ide#355): an echo design at 115200 baud, and on Linux no serial port after an upload until the board was plugged in again."
+        "ref": "github.com/VSDSquadron/VSDSquadron_FM uart_tx pcf. Confirmed on a board by a contributor (logix-ide#355): an echo design at 115200 baud, and on Linux no serial port after an upload with iceprog until the board was plugged in again."
       },
-      "user_notes": "The USB serial port of the board's FT232H chip, which also programs the board. On Linux, the port is gone after an upload: unplug the board and plug it in again to get it back. On Windows, there's no serial port while the WinUSB driver, which programming needs, is installed: remove the driver and plug the board in again to use it."
+      "user_notes": "The USB serial port of the board's FT232H chip, which also programs the board. On Windows, there's no serial port while the WinUSB driver, which programming needs, is installed: remove the driver and plug the board in again to use it."
     }
   }
 }
