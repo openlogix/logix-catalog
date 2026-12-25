@@ -400,6 +400,7 @@ defines three functions, and a fourth when it needs one:
 | `file` | Optional: the file name `text` is meant for, such as `pll.v`. |
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
 | `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
+| `better_values` | Optional: other values for a parameter that would do better, for people to pick from, a list of `{parameter, label, values, unit}`, such as `{"parameter": "output_mhz", "label": "Exact nearby", "values": [48, 49.5, 50.25, 51], "unit": "MHz"}` when the PLL can't make 50 MHz. `parameter` is the parameter's ID. Each value must fit it and have no better values of its own. Leave it out when there's nothing better to offer. |
 | `warnings` | Optional: lines the user should read, such as a clock divided by an odd number. |
 | `module_name` | Optional: the module name the Wizard suggests for these values, such as `clock_divider_1khz` (Generic and specific modules, above). A host's Module name field follows it until people type a name of their own. |
 
@@ -553,7 +554,7 @@ CI run it). A test names a board, and may give the FPGA pins
 (`fpga_pins`, since the test doesn't read the FPGA's database), another
 FPGA (`fpga`, its ID) and other resources (`resources`) in place of the
 board's; then the parameters it sets, and what it expects: results (and which are
-emphasized), text the output contains or lacks, the file name, an error or the
+emphasized), better values (by parameter, `{}` for none), text the output contains or lacks, the file name, an error or the
 reason it's unavailable. The
 PLL Wizard's tests check every family's settings against the tools that
 build them (icepll, ecppll, apycula, openXC7).

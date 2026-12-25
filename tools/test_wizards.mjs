@@ -167,6 +167,29 @@ function checkRequired(id, wizard, js) {
   }
 }
 
+const pllsSwept = new Set();
+
+/**
+ * Each suggested value fits its parameter, and works: the Wizard makes the
+ * code with it, with nothing left to suggest.
+ */
+function checkBetterValues(where, js, wizard, ctx, given, out) {
+  for (const s of out.better_values || []) {
+    const p = wizard.parameters.find((p) => p.id === s.parameter);
+    if (!p) {
+      fail(where, `suggests values for ${s.parameter}, which isn't a parameter`);
+      continue;
+    }
+    if (!s.label || !s.values.length) fail(where, `the better values for ${p.id} need a label and values`);
+    for (const v of s.values) {
+      if (v < p.min || v > p.max) fail(where, `suggests ${v} for ${p.id}, out of its limits`);
+      const again = io(js.run(parameters(js, wizard, ctx, { ...given, [p.id]: v }), io(ctx)));
+      if (again.error) fail(where, `suggests ${v} for ${p.id}, which gives: ${again.error}`);
+      else if (again.better_values) fail(where, `suggests ${v} for ${p.id}, which has better values too`);
+    }
+  }
+}
+
 for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
   const dir = path.join(ROOT, "wizards", id);
   if (!fs.statSync(dir).isDirectory()) continue;
@@ -218,6 +241,14 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       const got = (out.results || []).filter((r) => r.emphasize).map((r) => r.id).join(",");
       if (got !== test.expect.emphasized.join(",")) fail(where, `emphasized results are [${got}], expected [${test.expect.emphasized}]`);
     }
+    if (test.expect.better_values !== undefined) {
+      const got = Object.fromEntries((out.better_values || []).map((s) => [s.parameter, s.values]));
+      const want = test.expect.better_values;
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        fail(where, `better_values are ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+      }
+    }
+    checkBetterValues(where, js, wizard, ctx, test.parameters, out);
     checkLayout(where, out);
     const all = (out.text || "") + (out.instantiation || "");
     // A module with a clock and registers has a reset input (docs/wizards.md),
@@ -247,6 +278,17 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     sweeps++;
     const out = io(js.run(parameters(js, wizard, ctx, {}), io(ctx)));
     if (!out.error) checkLayout(`wizards/${id} on ${board}, its defaults`, out);
+    // The PLL's better values, for outputs over its whole range: once for each
+    // FPGA and input clock.
+    const pll = id === "pll" && [ctx.fpga.family, ctx.fpga.packer_device, parameters(js, wizard, ctx, {}).input_mhz].join();
+    if (pll && !pllsSwept.has(pll)) {
+      pllsSwept.add(pll);
+      for (let mhz = 3; mhz <= 1000; mhz = Math.round(mhz * 1.13 * 1000) / 1000) {
+        const given = { output_mhz: mhz };
+        const near = io(js.run(parameters(js, wizard, ctx, given), io(ctx)));
+        if (!near.error) checkBetterValues(`wizards/pll on ${board}, ${mhz} MHz`, js, wizard, ctx, given, near);
+      }
+    }
   }
   checkRequired(id, wizard, js);
 }
