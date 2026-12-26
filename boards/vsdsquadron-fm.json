@@ -8,7 +8,7 @@
       "programmer": "openfpgaloader",
       "args": "--force-terminal-mode --verify -b ice40_generic --vid ${VID} --pid ${PID} --busdev-num ${BUS}:${DEV} ${BITSTREAM}",
       "usb": {"vid": "0403", "pid": "6014", "product_regex": "^.*Single RS232.*"},
-      "tested": false
+      "tested": true
     }
   ],
   "resources": {
