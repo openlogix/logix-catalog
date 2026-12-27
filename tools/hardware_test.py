@@ -261,10 +261,7 @@ def run_test(engine, test, board, work):
         # BL702 has the programmer and the UART on one chip, a UART port
         # held open while openFPGALoader programs the board stopped giving
         # data until the board was unplugged (macOS, 2026-12-16).
-        engine.call("program_board", build_folder=build_folder, device=device)
-        if board["toolchain"] == "openxc7":
-            # Booting from flash takes 6 to 7 s (open_debug, below).
-            time.sleep(8)
+        program(engine, build_folder, device, board)
         session = engine.call("open_serial", port=found["serial_port"],
                               device=device)["session"]
         try:
@@ -272,32 +269,22 @@ def run_test(engine, test, board, work):
         finally:
             engine.call("close_serial", session=session)
         return
-    engine.call("program_board", build_folder=build_folder, device=device)
-    session = open_debug(engine, build_folder, device, board)
+    program(engine, build_folder, device, board)
+    session = engine.call("open_debug", build_folder=build_folder,
+                          device=device)["session"]
     try:
         test.check(Debug(engine, session), made)
     finally:
         engine.call("close_debug", session=session)
 
 
-def open_debug(engine, build_folder, device, board):
-    """Opens the debugger on the board just programmed. An openXC7 board
-    programmed in its flash starts the design 6 to 7 s later (the Arty
-    A7-35T, openXC7 2026-12-14), since openXC7's bitstreams load at the
-    slowest configuration clock, 1 bit at a time; so on openXC7 boards it
-    tries again for up to 15 s (and a normal build's test waits 8 s before
-    reading the UART). Remove both once openXC7 can set the configuration
-    rate and SPI bus width."""
-    deadline = time.monotonic() + (15 if board["toolchain"] == "openxc7"
-                                   else 0)
-    while True:
-        try:
-            return engine.call("open_debug", build_folder=build_folder,
-                               device=device)["session"]
-        except Exception:
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(0.5)
+def program(engine, build_folder, device, board):
+    """Programs the board. An openXC7 board programmed in its flash starts
+    the design about 1 s later (the Arty A7-35T, with the compressed
+    bitstreams Logix Engine makes since 2026-12-27; it was 6 to 7 s)."""
+    engine.call("program_board", build_folder=build_folder, device=device)
+    if board["toolchain"] == "openxc7":
+        time.sleep(3)
 
 
 # ---- The tests -------------------------------------------------------------
