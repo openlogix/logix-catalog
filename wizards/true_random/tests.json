@@ -1,0 +1,70 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: 16 bits",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "summary": "16 bits",
+        "file": "true_random_16bit.v",
+        "module_name": "true_random_16bit",
+        "contains": [
+          "// True random numbers: 16 bits each, from noise in the FPGA.",
+          "number <= mix[15:0];",
+          "`ifdef SYNTHESIZE",
+          "wire true_random_16bit_reset = 1'b0;"
+        ],
+        "lacks": ["BITS", "SB_"]
+      }
+    },
+    {
+      "name": "One bit",
+      "board": "icesugar-pro",
+      "parameters": {"bits": 1},
+      "expect": {
+        "module_name": "true_random_1bit",
+        "contains": ["// True random numbers: 1 bit each", "number <= mix[0];"]
+      }
+    },
+    {
+      "name": "32 bits",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {"bits": 32},
+      "expect": {"module_name": "true_random_32bit", "contains": ["number <= mix[31:0];"]}
+    },
+    {
+      "name": "33 bits is out of range",
+      "board": "icesugar-1-5",
+      "parameters": {"bits": 33},
+      "expect": {"error": "The numbers have 1 to 32 bits."}
+    },
+    {
+      "name": "Bits as an optional parameter",
+      "board": "arty-a7-35t",
+      "parameters": {"bits_mode": "optional", "bits": 8},
+      "expect": {
+        "summary": "BITS (8) bits",
+        "file": "true_random_16bit.sv",
+        "module_name": "true_random",
+        "contains": [
+          "    parameter integer BITS = 8  // 1 to 32",
+          "number <= mix[BITS-1:0];",
+          "$error(\"BITS must be 1 to 32.\");",
+          "wire [7:0] true_random_16bit_number;"
+        ],
+        "lacks": [".BITS("]
+      }
+    },
+    {
+      "name": "Bits as a required parameter",
+      "board": "icesugar-1-5",
+      "parameters": {"bits_mode": "required"},
+      "expect": {
+        "summary": "BITS bits",
+        "file": "true_random_16bit.sv",
+        "module_name": "true_random",
+        "contains": ["    parameter integer BITS  // required, 1 to 32", ".BITS(16)"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "True Random Number Wizard",
+  "description": "Makes numbers that nobody can know in advance, from noise in the FPGA: another sequence each time, such as for games or as a seed.",
+  "group": "math",
+  "api": 2,
+  "context": 1,
+  "version": 1,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
+  "requires": ["clock"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "true_random_16bit",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its bits, such as true_random_16bit; with the bits as a parameter, true_random."
+    },
+    {
+      "id": "bits_mode",
+      "label": "Bits as",
+      "type": "choice",
+      "mode_for": "bits",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"}
+      ],
+      "default": "hard_coded",
+      "help": "Hard-coded: built into the module. Optional param: BITS, a parameter with this default. Required param: BITS, which each instantiation sets."
+    },
+    {
+      "id": "bits",
+      "label": "Bits",
+      "type": "number",
+      "min": 1,
+      "max": 32,
+      "default": 16,
+      "help": "Bits of each number. 16 fit the seed of the Random Number Wizard. Not for passwords or keys.",
+      "shown_when": {"bits_mode": ["hard_coded", "optional"]}
+    }
+  ],
+  "summary": ["{bits} bits"],
+  "ai_hints": [
+    "Slow: a number every 256 clock cycles. The Random Number Wizard makes one each cycle.",
+    "For many unpredictable numbers, give a Random Number Wizard a seed port.",
+    "Then connect number to its seed, and !ready to its reset, so it starts once it's there.",
+    "Use number only while ready is 1; pulse next for one cycle to ask for another.",
+    "Simulations use $random, so they repeat, and show nothing about the real noise.",
+    "Not for passwords, keys or other security: it isn't certified for that.",
+    "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
+  ]
+}

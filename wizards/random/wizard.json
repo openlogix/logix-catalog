@@ -68,7 +68,7 @@
   "summary": ["{bits} bits", "seed: {seed}"],
   "ai_hints": [
     "The same seed gives the same numbers, so tests repeat: hard-code it, the default.",
-    "For a new sequence each time, use a seed port: a counter's value when a person acts.",
+    "For a new sequence each time, use a seed port, set by the True Random Number Wizard.",
     "For 0 to N-1, take the top bits of number * N, with 10 bits more than N needs.",
     "Not for passwords, keys or other security: the numbers can be predicted.",
     "To test memories or links, the Test Pattern Wizard makes a pattern and checks it.",

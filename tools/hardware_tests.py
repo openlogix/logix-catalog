@@ -635,6 +635,77 @@ def more_tests(Test, Fail, Skip, expect, board):
                ("rn_run", "run"), ("rn_seed", "seed")],
         check=check_random))
 
+    # ---- true_random: new numbers after each reset, and how even they are ----
+    def check_true_random(d, made):
+        wait_for(d, "ready", 1)
+        firsts = []
+        for _ in range(12):
+            reset(d)
+            wait_for(d, "ready", 1)
+            firsts.append(d.get("number"))
+        # Two of 13 numbers of 32 bits are the same once in 50 million runs.
+        expect("different first numbers", len(set(firsts)), len(firsts))
+        held = d.get("number")
+        time.sleep(0.05)
+        expect("number while ready stays 1", d.get("number"), held)
+        # How often each roll of a dice comes, and each bit is 1, in 2^16
+        # numbers: within 5 standard deviations.
+        d.set("run", 1)
+        wait_for(d, "done", 1, timeout=5.0)
+        v = d.read()
+        rolls = [v[f"roll{i}"] for i in range(6)]
+        expect("rolls counted", sum(rolls), 1 << 16)
+        for i, n in enumerate(rolls):
+            near(f"rolls of {i + 1}", n, (1 << 16) / 6, 480)
+        for i in (0, 15, 31):
+            near(f"times that bit {i} is 1", v[f"ones{i}"], 1 << 15, 640)
+        near("times that the next number's bit 0 is the same", v["same"],
+             1 << 15, 640)
+        expect("error", v["error"], 0)
+        print(f"      rolls of 1 to 6: {rolls}")
+
+    tests.append(Test("true_random", "true_random",
+                      {"module_name": "true_random_32bit", "bits": 32}, """
+  wire tr_reset = 1'b0;
+  wire tr_run = 1'b0;
+  wire tr_ready;
+  wire tr_error;
+  wire [31:0] tr_number;
+  reg tr_done = 1'b0;
+  reg tr_last = 1'b0;
+  reg [16:0] tr_count = 17'd0;
+  wire tr_next = tr_run && !tr_done && tr_ready;
+  true_random_32bit true_random_32bit_i (
+      .clk   (clk),
+      .reset (tr_reset),
+      .next  (tr_next),
+      .ready (tr_ready),
+      .number(tr_number),
+      .error (tr_error)
+  );
+  wire [18:0] tr_product = tr_number[31:16] * 19'd6;
+  reg [16:0] tr_same = 17'd0;
+""" + "".join(f"  reg [16:0] tr_roll{i} = 17'd0;\n" for i in range(6)) +
+        "".join(f"  reg [16:0] tr_ones{i} = 17'd0;\n" for i in (0, 15, 31)) + """
+  always @(posedge clk) begin
+    if (tr_next) begin
+      tr_last  <= tr_number[0];
+      tr_count <= tr_count + 17'd1;
+      if (tr_count == 17'd65535) tr_done <= 1'b1;
+      if (tr_number[0] == tr_last) tr_same <= tr_same + 17'd1;
+""" + "".join(f"      if (tr_product[18:16] == 3'd{i}) "
+              f"tr_roll{i} <= tr_roll{i} + 17'd1;\n" for i in range(6)) +
+        "".join(f"      if (tr_number[{i}]) tr_ones{i} <= tr_ones{i} + 17'd1;\n"
+                for i in (0, 15, 31)) + """
+    end
+  end
+""", watch=[("tr_number", "number"), ("tr_ready", "ready"),
+            ("tr_error", "error"), ("tr_done", "done"), ("tr_same", "same")] +
+        [(f"tr_roll{i}", f"roll{i}") for i in range(6)] +
+        [(f"tr_ones{i}", f"ones{i}") for i in (0, 15, 31)],
+        drive=[("tr_reset", "reset"), ("tr_run", "run")],
+        check=check_true_random))
+
     # ---- pwm: duty * 47 cycles high in a period of 256 * 47 ----
     def check_pwm(d, made):
         step = result(made, "Step")
