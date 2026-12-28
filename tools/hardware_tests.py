@@ -554,6 +554,87 @@ def more_tests(Test, Fail, Skip, expect, board):
                ("tp_run", "run"), ("tp_bad", "bad")],
         check=check_test_pattern))
 
+    # ---- random: the numbers of some seeds, then how even a dice is ----
+    def random_step(x):
+        x ^= (x << 13) & 0xFFFFFFFF
+        x ^= x >> 17
+        return x ^ ((x << 5) & 0xFFFFFFFF)
+
+    def random_numbers(seed, count):
+        """The module's first numbers for a seed (16 bits each)."""
+        def rot(v, n):
+            return ((v << n) | (v >> (16 - n))) & 0xFFFF
+        x = 0b1001111000110111 << 16 | seed
+        for _ in range(5):
+            low = x & 0xFFFF
+            x = random_step(x ^ ((rot(low, 5) & rot(low, 11)) << 16))
+        numbers = []
+        for _ in range(count):
+            numbers.append(x >> 16)
+            x = random_step(x)
+        return numbers
+
+    def check_random(d, made):
+        first = random_numbers(0, 1)[0]
+        expect("the first number, from power-up", d.get("number"), first)
+        for seed in (0, 1, 2, 0xFFFF):
+            d.set("seed", seed)
+            reset(d)
+            for i, want in enumerate(random_numbers(seed, 12)):
+                expect(f"seed {seed}, number {i}", d.get("number"), want)
+                d.pulse("next")
+        # A new seed with no reset changes nothing.
+        d.set("seed", 0)
+        reset(d)
+        d.set("seed", 77)
+        expect("number after a new seed alone", d.get("number"), first)
+        # At full speed: how often each roll of a dice comes, in 2^20 numbers.
+        d.set("run", 1)
+        wait_for(d, "done", 1)
+        v = d.read()
+        rolls = [v[f"roll{i}"] for i in range(6)]
+        expect("rolls counted", sum(rolls), 1 << 20)
+        for i, n in enumerate(rolls):
+            near(f"rolls of {i + 1}", n, (1 << 20) / 6, 1700)
+        print(f"      rolls of 1 to 6: {rolls}")
+
+    tests.append(Test("random", "random",
+                      {"module_name": "random_16bit", "bits": 16}, """
+  wire rn_reset = 1'b0;
+  wire rn_next_pulse = 1'b0;
+  wire rn_run = 1'b0;
+  wire [15:0] rn_seed = 16'd0;
+  wire [15:0] rn_number;
+  reg rn_done = 1'b0;
+  reg [20:0] rn_count = 21'd0;
+  wire rn_counting = rn_run && !rn_done;
+  random_16bit random_16bit_i (
+      .clk   (clk),
+      .reset (rn_reset),
+      .seed  (rn_seed),
+      .next  (rn_next_pulse | rn_counting),
+      .number(rn_number)
+  );
+  wire [18:0] rn_product = rn_number * 19'd6;
+  reg [2:0] rn_roll = 3'd0;
+  reg rn_rolled = 1'b0;
+""" + "".join(f"  reg [20:0] rn_roll{i} = 21'd0;\n" for i in range(6)) + """
+  always @(posedge clk) begin
+    rn_roll   <= rn_product[18:16];
+    rn_rolled <= rn_counting;
+    if (rn_counting) begin
+      rn_count <= rn_count + 21'd1;
+      if (rn_count == 21'd1048575) rn_done <= 1'b1;
+    end
+""" + "".join(f"    if (rn_rolled && rn_roll == 3'd{i}) "
+              f"rn_roll{i} <= rn_roll{i} + 21'd1;\n" for i in range(6)) + """
+  end
+""", watch=[("rn_number", "number"), ("rn_done", "done")] +
+        [(f"rn_roll{i}", f"roll{i}") for i in range(6)],
+        drive=[("rn_reset", "reset"), ("rn_next_pulse", "next"),
+               ("rn_run", "run"), ("rn_seed", "seed")],
+        check=check_random))
+
     # ---- pwm: duty * 47 cycles high in a period of 256 * 47 ----
     def check_pwm(d, made):
         step = result(made, "Step")
