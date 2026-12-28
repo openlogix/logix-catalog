@@ -198,7 +198,7 @@ function noiseBody(zero, top) {
     "      // for each edge of its input: after a rising edge rise and fall differ,",
     "      // after a falling edge they're equal. So rise ^ fall follows the input.",
     "      // keep tells the build to leave the signals as they are, clkbuf_inhibit",
-    "      // to give them none of the FPGA's few clock networks, and",
+    "      // to give them none of the FPGA's few clock buffers, and",
     "      // logix_untimed_clock that they have no speed to reach.",
     "      (* keep, clkbuf_inhibit, logix_untimed_clock *)",
     "      wire [STAGES-1:0] in;",
