@@ -121,6 +121,34 @@ MODES = ["hard_coded", "optional", "required"]
 MODES_WITH_PORT = [*MODES, "port"]
 
 
+# Ports named otherwise than their number, for a really good reason: the
+# DDS's step is a phase step, not a frequency.
+PORT_NAMES = {("dds_frequency", "step")}
+UNITS = {"hz", "khz", "mhz", "ms", "us"}
+
+
+def name_problems(p, number, wizard_id):
+    """What's wrong with the names of `number`, which the choice `p` makes
+    a parameter or a port: its label, parameter and port have one name."""
+    def words(name):
+        return [w for w in name.lower().split("_") if w not in UNITS]
+
+    out = []
+    name = words(number["id"])
+    for param in re.findall(r"param: ([A-Z0-9_]+)", p.get("help", "")):
+        if words(param) != name:
+            out.append(f"The parameter {param} isn't named as its number, {number['id']}.")
+    for port in re.findall(r"Port: (\w+)", p.get("help", "")):
+        if words(port) != name and (f"{wizard_id}_{number['id']}", port) not in PORT_NAMES:
+            out.append(f"The port {port} isn't named as its number, {number['id']}.")
+    label = number["label"].lower().split()
+    if not all(w in label for w in name):
+        out.append(f"The label {number['label']!r} doesn't have the name of its number, {number['id']}.")
+    if p["label"] != f"{number['label']} as":
+        out.append(f"The label {p['label']!r} must be {number['label'] + ' as'!r}.")
+    return out
+
+
 def mode_problems(p, number):
     """What's wrong with a mode_for choice `p`, followed by `number`."""
     out = []
@@ -213,7 +241,9 @@ def wizard_problems(wizard, folder, groups):
         elif p.get("suggestions") == "board_clocks" and p.get("unit") != "MHz":
             out.append((where, "board_clocks gives clocks in MHz: its unit must be MHz."))
         if "mode_for" in p:
-            out.extend((where, what) for what in mode_problems(p, params[i + 1] if i + 1 < len(params) else None))
+            number = params[i + 1] if i + 1 < len(params) else None
+            problems = mode_problems(p, number)
+            out.extend((where, what) for what in problems or name_problems(p, number, folder.name))
         if p["type"] == "number":
             if "min" in p and "max" in p and p["min"] > p["max"]:
                 out.append((where, "min is more than max."))

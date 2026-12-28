@@ -246,6 +246,15 @@ user's request); points marked (Claude's) were added to them.
   input. The name of a Wizard says what it makes, and clients leave out
   the word Wizard where it goes without saying, such as in a menu of
   Wizards.
+- A number that may be a parameter or a port has one name everywhere (the
+  user's rule, 2026-12-27): its label (Modulus), its parameter (`MODULUS`)
+  and its port (`modulus`), so people find in the code what they saw in
+  the form. The label may say more (SCK frequency, `SCK_HZ`), and the
+  parameter ends with its unit where it has one. Another name needs a
+  really good reason, such as another meaning: the DDS's Frequency is a
+  phase step as a port, `step`, not a frequency. The checker enforces it,
+  with such exceptions listed there. Names already in people's code stay,
+  so it's the label that changes.
 - Every choice that changes the code is a field people see, with a
   sensible default: no hidden choice made for them, and never one made
   from a net's name. A default may come from the board (`defaults()`),

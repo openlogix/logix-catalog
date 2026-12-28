@@ -133,9 +133,9 @@ class ClockDividerWizard extends Wizard {
     if (byNumber) {
       divide = m.d === "required" ? EXAMPLE_DIVISOR : params.divisor;
       if (divide !== Math.floor(divide)) {
-        return { error: "The number must be a whole number, such as " + Math.round(divide) + "." };
+        return { error: "The divisor must be a whole number, such as " + Math.round(divide) + "." };
       }
-      if (divide < 2) return { error: "The number must be 2 or more." };
+      if (divide < 2) return { error: "The divisor must be 2 or more." };
       if (m.d !== "hard_coded" && divide > 2147483647) {
         return { error: "As a parameter, DIVISOR is 2147483647 at most. Use a smaller number." };
       }

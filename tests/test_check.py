@@ -335,6 +335,11 @@ class Catalog(unittest.TestCase):
             lambda w: w["parameters"][index["width"]].pop("shown_when"),
             lambda w: w["parameters"][index["width"]]["shown_when"].update(depth_mode=["fixed"]),
             lambda w: w["parameters"].insert(index["width"], w["parameters"].pop(index["depth"])),
+            # The label, the parameter and the port have the number's name.
+            lambda w: w["parameters"][index["width"]].update(label="Size"),
+            lambda w: w["parameters"][index["width_mode"]].update(label="Size as"),
+            lambda w: w["parameters"][index["width_mode"]].update(help="Optional param: SIZE, a parameter."),
+            lambda w: w["parameters"][index["width_mode"]].update(help="Port: size, an input."),
         ]:
             w = copy.deepcopy(fifo)
             change(w)

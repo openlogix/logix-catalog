@@ -90,7 +90,7 @@
     },
     {
       "id": "divisor_mode",
-      "label": "Number as",
+      "label": "Divisor as",
       "type": "choice",
       "mode_for": "divisor",
       "choices": [
@@ -105,7 +105,7 @@
     },
     {
       "id": "divisor",
-      "label": "Number",
+      "label": "Divisor",
       "type": "number",
       "min": 2,
       "max": 4294967296,

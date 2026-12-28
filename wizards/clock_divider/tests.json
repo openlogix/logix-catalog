@@ -70,7 +70,7 @@
       "name": "Divide by a number that isn't whole",
       "board": "icesugar-1-5",
       "parameters": {"divide_by": "number", "divisor": 2.5},
-      "expect": {"error": "The number must be a whole number, such as 3."}
+      "expect": {"error": "The divisor must be a whole number, such as 3."}
     },
     {
       "name": "A clock and a frequency given while dividing by a number are ignored",
