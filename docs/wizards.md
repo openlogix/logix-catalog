@@ -226,8 +226,9 @@ written as advice to weigh. The PLL Wizard's:
 `wizards/groups.json` lists the groups, one level, by what their Wizards
 do: Clocks, Memory, I/O, Communication, Registers (counters and shift
 registers, in Math before 2026-12-28, which was confusing: the user's
-decision), Math and Debug. Each has an ID, a `name` and a one-line `description`. Clients show only the groups that have a
-Wizard. A new group is a change to this file, rarely needed.
+decision), Math and Debug. Each has an ID, a `name` and a one-line
+`description`. Clients show only the groups that have a Wizard. A new
+group is a change to this file, rarely needed.
 
 ## Rules for a Wizard's form and code
 
