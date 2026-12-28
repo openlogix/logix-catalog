@@ -39,12 +39,36 @@
       "default": 8,
       "help": "Bits of each number. For a range such as 1 to 6, make 16 bits and scale them, as the module's comments show.",
       "shown_when": {"bits_mode": ["hard_coded", "optional"]}
+    },
+    {
+      "id": "seed_mode",
+      "label": "Seed as",
+      "type": "choice",
+      "mode_for": "seed",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "hard_coded",
+      "help": "Hard-coded: built into the module. Optional param: SEED, a parameter with this default. Required param: SEED, which each instantiation sets. Port: seed, an input that the design can change, read at the start and during a reset."
+    },
+    {
+      "id": "seed",
+      "label": "Seed",
+      "type": "number",
+      "min": 0,
+      "max": 65535,
+      "default": 1,
+      "help": "Chooses the sequence: the same seed gives the same numbers again, another seed gives others.",
+      "shown_when": {"seed_mode": ["hard_coded", "optional"]}
     }
   ],
-  "summary": ["{bits} bits"],
+  "summary": ["{bits} bits", "seed: {seed}"],
   "ai_hints": [
-    "The same seed gives the same numbers: tie seed to a constant for tests that repeat.",
-    "For a different sequence each time, take seed from a counter when a person acts.",
+    "The same seed gives the same numbers, so tests repeat: hard-code it, the default.",
+    "For a new sequence each time, use a seed port: a counter's value when a person acts.",
     "For 0 to N-1, take the top bits of number * N, with 10 bits more than N needs.",
     "Not for passwords, keys or other security: the numbers can be predicted.",
     "To test memories or links, the Test Pattern Wizard makes a pattern and checks it.",

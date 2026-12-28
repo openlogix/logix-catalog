@@ -96,18 +96,21 @@ and of the code's marks, so the script uses a value of its own.
 
 A number that may also be a parameter of the module it makes, such as a
 FIFO's width or depth, comes right after its *mode*: a `choice` with
-`mode_for`, naming the number, whose choices are exactly `hard_coded`
+`mode_for`, naming the number, whose choices are, in this order, `hard_coded`
 ("Hard-coded": the number is built into the module, the default; the user's name, 2026-12-16, replacing "Fixed"), `optional`
-("Optional param": a module parameter, with the number as its default)
-and `required` ("Required param": a module parameter with no default,
-which each instantiation sets). The number has `shown_when`
-`{"<mode's id>": ["hard_coded", "optional"]}`, so it's hidden when required,
+("Optional param": a module parameter, with the number as its default),
+`required` ("Required param": a module parameter with no default,
+which each instantiation sets) and, only in a Wizard that offers it, `port`
+("Port": an input of the module, which the design can change while it runs;
+below). The number has `shown_when`
+`{"<mode's id>": ["hard_coded", "optional"]}`, so it's hidden when required
+or a port,
 plus the mode's own `shown_when` when it has one (a mode shown only for
 some values of a choice, such as the Clock Divider's divisor, shown when
 it divides by a number); `tools/check.py` checks the pairing. Hosts may show the mode as a menu in
 the number's row (Logix IDE does), and Logix Engine folds it into the
 number's text in the module's values and summary (`WIDTH (8 bits)`,
-`WIDTH`). With a parameter, the code is SystemVerilog (a `.sv` file)
+`WIDTH`, `port`). With a parameter, the code is SystemVerilog (a `.sv` file)
 and its module name doesn't say its size, since the instantiation sets
 it; the script gives the instantiation example values for a required
 parameter (and sets them). Those are only an example, so no result or
@@ -117,6 +120,15 @@ results are for its default, "as instantiated"), and keeps those that
 don't. `tools/test_wizards.mjs` checks it for every mode.
 Use it where a module is often reused with other sizes, such as a FIFO;
 not for values that set how the module is built, such as a PLL's.
+
+Offer `port` only for a number that a design may want to change while it
+runs, such as the Random Number Wizard's seed (the first to have it; the
+user's idea, 2026-12-27), never for one that sets the hardware's size, such
+as a FIFO's depth. The port has the number's ID as its name (`seed`), next
+to the parameter's (`SEED`), and the module's description says when it's
+read. As with a required parameter, no result or warning comes from its
+value. A port takes logic that a constant doesn't, so with the other modes
+the script leaves that logic out.
 
 A number whose unit depends on other values has `unit_when`, a list of
 `{"when": ..., "unit": ...}` tried in order: the first whose `when`

@@ -320,7 +320,8 @@ class Catalog(unittest.TestCase):
                       len(w["parameters"]) - 1])
         self.assertEqual([p for p, _ in check.wizard_problems(w, folder, groups)], [
             "group", "script", "summary/0", "summary/1", *[f"parameters/{i}" for i in bad]])
-        # A mode_for choice, right before its number, which it hides when required.
+        # A mode_for choice, right before its number, which it hides when
+        # required or a port.
         fifo = json.loads((check.ROOT / "wizards/fifo/wizard.json").read_text())
         fifo_folder = check.ROOT / "wizards/fifo"
         memory = {"memory": {"name": "Memory", "description": "Memory."}}
@@ -338,6 +339,11 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(fifo)
             change(w)
             self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
+        # It may also offer the number as a port, after the other three.
+        for port, allowed in ((["port"], True), (["port", "pin"], False), (["pin"], False)):
+            w = copy.deepcopy(fifo)
+            w["parameters"][index["width_mode"]]["choices"] += [{"value": v, "label": v} for v in port]
+            self.assertEqual(check.wizard_problems(w, fifo_folder, memory) == [], allowed, port)
         # unit_when names parameters listed before it, with values that fit them.
         with_unit = copy.deepcopy(fifo)
         with_unit["parameters"][index["depth"]]["unit_when"] = [{"when": {"width": [8]}, "unit": "bytes"}]

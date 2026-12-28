@@ -117,18 +117,20 @@ def wizard_schemas():
 
 
 MODES = ["hard_coded", "optional", "required"]
+# A Wizard may also offer the number as an input port of its module.
+MODES_WITH_PORT = [*MODES, "port"]
 
 
 def mode_problems(p, number):
     """What's wrong with a mode_for choice `p`, followed by `number`."""
     out = []
-    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] != MODES or p["default"] != "hard_coded":
-        out.append("A mode_for parameter is a choice of hard_coded, optional and required, in that order, hard_coded by default.")
+    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] not in (MODES, MODES_WITH_PORT) or p["default"] != "hard_coded":
+        out.append("A mode_for parameter is a choice of hard_coded, optional, required and, where it helps, port, in that order, hard_coded by default.")
     if not number or number["id"] != p["mode_for"] or number["type"] != "number":
         out.append(f"mode_for names {p['mode_for']!r}, which must be the number parameter right after it.")
     elif number.get("shown_when") != {**p.get("shown_when", {}), p["id"]: ["hard_coded", "optional"]}:
         # The number shows with its mode (the mode's own shown_when), and
-        # not when it's required.
+        # not when it's required or a port.
         out.append(f"{number['id']} needs shown_when {{{p['id']!r}: ['hard_coded', 'optional']}}, plus its mode's shown_when.")
     return out
 

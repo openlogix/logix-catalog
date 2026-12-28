@@ -599,7 +599,7 @@ def more_tests(Test, Fail, Skip, expect, board):
         print(f"      rolls of 1 to 6: {rolls}")
 
     tests.append(Test("random", "random",
-                      {"module_name": "random_16bit", "bits": 16}, """
+                      {"module_name": "random_16bit", "bits": 16, "seed_mode": "port"}, """
   wire rn_reset = 1'b0;
   wire rn_next_pulse = 1'b0;
   wire rn_run = 1'b0;

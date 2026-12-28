@@ -125,7 +125,7 @@ function checkLayout(where, out) {
 // only an example), so no result may come from it, and no warning may speak
 // of the code "as instantiated". For each mode parameter (mode_for), the
 // results whose values change with the parameter's value while it's fixed
-// come from it; with the mode Required, none of them may be there.
+// come from it; with the mode Required, or Port, none of them may be there.
 function checkRequired(id, wizard, js) {
   const ctx = context({ board: "icesugar-1-5" });
   if (!wizard.families.includes(ctx.fpga.family) || js.available(io(ctx))) return;
@@ -134,7 +134,6 @@ function checkRequired(id, wizard, js) {
     return out.error ? null : out;
   };
   for (const mode of forFamily(wizard, ctx).filter((p) => p.mode_for)) {
-    const where = `wizards/${id}, ${mode.id} Required`;
     const value = wizard.parameters.find((p) => p.id === mode.mode_for);
     const base = parameters(js, wizard, ctx, {})[value.id] ?? value.default;
     const tries = value.type === "number" ?
@@ -152,17 +151,23 @@ function checkRequired(id, wizard, js) {
         if (!o || o.value !== r.value) from.add(r.id);
       }
     }
-    const out = results({ [mode.id]: "required" });
-    if (!out) {
-      fail(where, "error");
-      continue;
-    }
-    for (const r of out.results || []) {
-      if (from.has(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
-      if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
-    }
-    for (const w of out.warnings || []) {
-      if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
+    for (const choice of mode.choices.filter((c) => c.value === "required" || c.value === "port")) {
+      const where = `wizards/${id}, ${mode.id} ${choice.label}`;
+      const out = results({ [mode.id]: choice.value });
+      if (!out) {
+        fail(where, "error");
+        continue;
+      }
+      for (const r of out.results || []) {
+        if (from.has(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
+        if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
+      }
+      for (const w of out.warnings || []) {
+        if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
+      }
+      // The port is an input named as the number.
+      const port = new RegExp(`^\\s*input\\s.*\\b${value.id}\\b`, "m");
+      if (choice.value === "port" && !port.test(out.text)) fail(where, `no input ${value.id}`);
     }
   }
 }
