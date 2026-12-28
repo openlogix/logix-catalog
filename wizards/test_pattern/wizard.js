@@ -47,6 +47,8 @@ class TestPatternWizard extends Wizard {
       "Then it expects each value to follow the one before.",
       "A wrong value counts twice: itself, and the value after it.",
       "The checker then carries on from the wrong value."
+    ] : []).concat(chk && lfsr ? [
+      "All 1s is always wrong, so a line stuck at 1 gives an error for each value."
     ] : []).concat([
       "While reset is 1, it stops and goes back to its start, as at power-up."
     ]).concat(gen ? ["At its start, pattern is 0."] : []).concat(chk ? [
@@ -112,10 +114,14 @@ class TestPatternWizard extends Wizard {
         "It keeps check_data in last, as the value to follow.",
         "checking turns 1, until a reset.",
         "From the second value on, a value other than next(last) sets mismatch.",
-        "It also adds 1 to errors, which stops at 65535.",
+        "It also adds 1 to errors, which stops at 65535."
+      ].concat(lfsr ? [
+        "All 1s (&check_data) sets it too, even as the first value.",
+        "It isn't in the pattern, but next gives all 1s after all 1s."
+      ] : [], [
         "mismatch <= 1'b0 comes first: the last assignment in a cycle wins.",
         "So mismatch is 0 in every cycle where the lines after it don't set it."
-      ]));
+      ])));
       L.push("  always @(posedge clk) begin");
       L.push("    mismatch <= 1'b0;");
       L.push("    if (reset) begin");
@@ -126,7 +132,10 @@ class TestPatternWizard extends Wizard {
       L.push("    end else if (check_valid) begin");
       L.push("      checking <= 1'b1;");
       L.push("      last     <= check_data;");
-      L.push("      if (checking && check_data != next(last)) begin");
+      // All 1s is the one value an LFSR never has, and it follows itself:
+      // without its own check, a line stuck at 1 would look right.
+      L.push(lfsr ? "      if (&check_data || (checking && check_data != next(last))) begin" :
+        "      if (checking && check_data != next(last)) begin");
       L.push("        mismatch <= 1'b1;");
       L.push("        if (errors != 16'd65535) errors <= errors + 16'd1;");
       L.push("      end");

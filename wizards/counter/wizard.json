@@ -108,6 +108,7 @@
   ],
   "ai_hints": [
     "wrap is 1 in the cycle the count wraps: chain counters with it as the next enable.",
+    "wrap ignores load and reset: use wrap && !load && !reset where a load may come then.",
     "Up, then down (an LED fading in and out) has no wrap; its down output is 1 going down.",
     "A required MODULUS or LOWEST is set by each instantiation.",
     "A modulus port sets the values while it runs, such as a timer's period.",

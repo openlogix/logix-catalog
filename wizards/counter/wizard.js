@@ -121,6 +121,10 @@ function usage(params, dir, N, LASTV) {
   }
   u.push("wrap is 1 in the step that wraps around.");
   u.push("Wire wrap to another counter's enable to count " + N + " times slower.");
+  if (params.load) {
+    u.push("wrap ignores load and reset, so it may be 1 when they stop a step.");
+    u.push("Where that matters, use wrap && !load && !reset.");
+  }
   if (dir !== "down") u.push("count starts at 0.");
   u.push("While reset is 1, count goes back to 0 and stays there.");
   var others = params.enable && params.load ? "enable and load are" :
