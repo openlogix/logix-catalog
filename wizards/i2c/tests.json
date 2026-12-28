@@ -20,7 +20,8 @@
           "// - Reset also sets rx_data and acked to 0.",
           "// While it's 0, it lets the output go (z, no drive): an open-drain output.",
           "// Bit 1 is the value two cycles ago, settled in step with the clock.",
-          "      rx_data <= 8'd0;"
+          "      rx_data <= 8'd0;",
+          "wire twice = (op == 2'd0 || op == 2'd3) && step[1] && !again;"
         ],
         "module_name": "i2c_100khz"
       }

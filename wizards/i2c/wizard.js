@@ -173,6 +173,16 @@ class I2cWizard extends Wizard {
     L.push("  reg busy = 1'b0;  // 1 from go until the command ends");
     L.push("  reg [1:0] op = 2'd0;  // The command running");
     L.push("  reg [1:0] step = 2'd0;  // The quarter of SCL's period");
+    // The standard's times around a start and a stop (tSU;STA, tHD;STA and
+    // tSU;STO) are up to 4.7 us at 100 kHz, close to half of SCL's period:
+    // a quarter, 2.5 us, is too short.
+    L = L.concat(Wizard.comment("  ", [
+      "again is 1 in the second of two quarters in a row at the same step.",
+      "The bus standard asks for longer times around a start and a stop.",
+      "So their steps with SCL high last two quarters each."
+    ]));
+    L.push("  reg again = 1'b0;");
+    L.push("  wire twice = (op == 2'd0 || op == 2'd3) && step[1] && !again;");
     L.push("  reg [3:0] bit_n = 4'd0;  // The bit of a byte, 8 for its ACK");
     L.push("  reg [8:0] bits = 9'd0;  // The bits to send: the byte, then the ACK bit");
     L.push("  reg [7:0] got = 8'd0;  // The bits read so far, the newest at bit 0");
@@ -195,6 +205,7 @@ class I2cWizard extends Wizard {
     L.push("      sda_low <= 1'b0;");
     L.push("      op      <= 2'd0;");
     L.push("      step    <= 2'd0;");
+    L.push("      again   <= 1'b0;");
     L.push("      bit_n   <= 4'd0;");
     L.push("      bits    <= 9'd0;");
     L.push("      got     <= 8'd0;");
@@ -215,8 +226,12 @@ class I2cWizard extends Wizard {
     L.push("      end else if (count != " + last + ") begin");
     L.push("        // In the third quarter, SCL is let go: wait while a target holds it.");
     L.push("        if (step != 2'd2 || scl_in[1]) count <= count + " + one + ";");
+    L.push("      end else if (twice) begin");
+    L.push("        count <= " + zero + ";");
+    L.push("        again <= 1'b1;");
     L.push("      end else begin");
     L.push("        count <= " + zero + ";");
+    L.push("        again <= 1'b0;");
     L.push("        step  <= step + 2'd1;");
     L.push("        case (step)");
     L.push("          2'd0: begin");
