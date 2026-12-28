@@ -1,0 +1,167 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: 12 MHz",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 12, "tolerance": "± 20", "range": "9.6 MHz to 14.4 MHz"},
+        "file": "oscillator.v",
+        "module_name": "oscillator_12mhz",
+        "summary": "12 MHz",
+        "contains": [
+          "// Oscillator: clk is about 12 MHz, made inside the FPGA.",
+          "// - The real frequency is 9.6 MHz to 14.4 MHz.",
+          "output wire clk  // About 12 MHz",
+          ".CLKHF_DIV(\"0b10\")",
+          ".TRIM9  ()",
+          "  // In simulation, clk is exactly 12 MHz.",
+          "always #41.667ns sim_clk = !sim_clk;"
+        ],
+        "lacks": ["STARTUPE2", "BUFG"]
+      }
+    },
+    {
+      "name": "iCE40 UltraPlus, 48 MHz: the divider's default isn't set",
+      "board": "icesugar-1-5",
+      "parameters": {"frequency_mhz": 48},
+      "expect": {
+        "module_name": "oscillator_48mhz",
+        "contains": ["  SB_HFOSC osc_i ("],
+        "lacks": ["CLKHF_DIV"]
+      }
+    },
+    {
+      "name": "iCE40 UltraPlus, 10 kHz: the slow oscillator",
+      "board": "icesugar-1-5",
+      "parameters": {"frequency_mhz": 0.01},
+      "expect": {
+        "results": {"frequency_mhz": 0.01, "tolerance": "± 10", "range": "9 kHz to 11 kHz"},
+        "module_name": "oscillator_10khz",
+        "contains": ["  SB_LFOSC osc_i (", ".CLKLF  (clk)"],
+        "lacks": ["HFOSC"]
+      }
+    },
+    {
+      "name": "iCE40 UltraPlus, a frequency it can't make",
+      "board": "icesugar-1-5",
+      "parameters": {"frequency_mhz": 20},
+      "expect": {"results": {"frequency_mhz": 24}, "contains": ["\"0b01\""]}
+    },
+    {
+      "name": "iCE40 Ultra has the same oscillators",
+      "board": "odt-icyblue-feather",
+      "parameters": {},
+      "expect": {"results": {"frequency_mhz": 12}, "contains": ["SB_HFOSC"]}
+    },
+    {
+      "name": "iCE40 HX has none",
+      "board": "go-board",
+      "parameters": {},
+      "expect": {"unavailable": "The ICE40HX1K-VQ100 has no oscillator of its own."}
+    },
+    {
+      "name": "iCE40 LP has none",
+      "board": "icesugar-nano",
+      "parameters": {},
+      "expect": {"unavailable": "has no oscillator of its own."}
+    },
+    {
+      "name": "ECP5, the default: 10 MHz",
+      "board": "icesugar-pro",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 10, "tolerance": "± 20", "range": "8 MHz to 12 MHz"},
+        "contains": [".DIV(31)", ".OSC(clk)"],
+        "lacks": ["TRIM"]
+      }
+    },
+    {
+      "name": "ECP5, the closest to 50 MHz",
+      "board": "icesugar-pro",
+      "parameters": {"frequency_mhz": 50},
+      "expect": {
+        "results": {"frequency_mhz": 51.667},
+        "module_name": "oscillator_51_667mhz",
+        "contains": [".DIV(6)"]
+      }
+    },
+    {
+      "name": "Tang Nano 9K: OSC, with its device",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 12.5, "tolerance": "± 10", "range": "11.3 MHz to 13.8 MHz"},
+        "contains": ["  OSC #(", ".FREQ_DIV(20)", ".DEVICE  (\"GW1N-9C\")", "  BUFG osc_bufg ("]
+      }
+    },
+    {
+      "name": "Tang Nano 9K, an even divider",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {"frequency_mhz": 27},
+      "expect": {"results": {"frequency_mhz": 25}, "contains": [".FREQ_DIV(10)"]}
+    },
+    {
+      "name": "Tang Nano: OSCH",
+      "board": "sipeed-tang-nano",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 12, "tolerance": "± 10"},
+        "contains": ["  OSCH #(", ".FREQ_DIV(20)"],
+        "lacks": ["OSCEN", "DEVICE"]
+      }
+    },
+    {
+      "name": "Tang Nano 1K: OSCZ, with its enable",
+      "board": "sipeed-tang-nano-1k",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 12.5, "tolerance": "± 20"},
+        "contains": ["  OSCZ #(", ".OSCEN (1'b1)"],
+        "lacks": ["DEVICE"]
+      }
+    },
+    {
+      "name": "Tang Nano 4K: OSCZ",
+      "board": "sipeed-tang-nano-4k",
+      "parameters": {},
+      "expect": {"results": {"frequency_mhz": 12.5, "tolerance": "± 15"}, "contains": ["  OSCZ #("]}
+    },
+    {
+      "name": "Tang Nano 20K: OSC",
+      "board": "sipeed-tang-nano-20k",
+      "parameters": {},
+      "expect": {
+        "results": {"frequency_mhz": 12.5, "tolerance": "± 20"},
+        "contains": ["\"GW2A-18C\""]
+      }
+    },
+    {
+      "name": "Arty A7: the configuration clock, its only frequency",
+      "board": "arty-a7-35t",
+      "parameters": {"frequency_mhz": 10},
+      "expect": {
+        "results": {"frequency_mhz": 65, "tolerance": "± 50", "range": "32.5 MHz to 97.5 MHz"},
+        "module_name": "oscillator_65mhz",
+        "contains": [
+          "  STARTUPE2 osc_i (",
+          ".CFGMCLK  (cfgmclk)",
+          "  BUFG osc_bufg (",
+          "// - create_clock -period 10.256 [get_nets oscillator_clk]"
+        ]
+      }
+    },
+    {
+      "name": "Zynq-7000",
+      "board": "zybo-z7-10",
+      "parameters": {},
+      "expect": {"results": {"frequency_mhz": 65}, "contains": ["STARTUPE2"]}
+    },
+    {
+      "name": "Not a module name",
+      "board": "icesugar-1-5",
+      "parameters": {"module_name": "12mhz"},
+      "expect": {"error": "module name"}
+    }
+  ]
+}

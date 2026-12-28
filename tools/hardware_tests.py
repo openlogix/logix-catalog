@@ -121,6 +121,39 @@ def more_tests(Test, Fail, Skip, expect, board):
 """, watch=[("cycles", "cycles"), ("reset_gen_reset", "reset")], drive=[],
         check=check_reset_gen))
 
+    # ---- oscillator: measured by the board's clock, which counts how many
+    # times the oscillator, divided by 32, goes up in 2^22 of its cycles ----
+    def check_oscillator(d, made):
+        mhz = result(made, "Frequency")
+        time.sleep(3 * (1 << 22) / hz)
+        got = d.get("ups") * 32 * hz / (1 << 22) / 1_000_000
+        tolerance = float(result(made, "Accuracy").strip("± "))
+        print(f"      clk {got:.3f} MHz, {(got / mhz - 1) * 100:+.1f}% "
+              f"from {mhz} MHz (± {tolerance:g}%)")
+        if abs(got - mhz) > mhz * tolerance / 100:
+            raise Fail(f"clk: {got:.3f} MHz, expected {mhz} ± {tolerance:g}%")
+
+    osc_body = """
+  wire oscillator_clk;
+  oscillator oscillator_i (.clk(oscillator_clk));
+  reg [4:0] osc_div = 5'd0;
+  always @(posedge oscillator_clk) osc_div <= osc_div + 5'd1;
+  reg [2:0] osc_sync = 3'd0;
+  reg [21:0] window = 22'd0;
+  reg [23:0] count = 24'd0, ups = 24'd0;
+  always @(posedge clk) begin
+    osc_sync <= {osc_sync[1:0], osc_div[4]};
+    window <= window + 22'd1;
+    if (window == 22'd0) begin
+      ups <= count;
+      count <= 24'd0;
+    end else if (osc_sync[2:1] == 2'b01) count <= count + 24'd1;
+  end
+"""
+    tests.append(Test("oscillator", "oscillator", {}, osc_body,
+                      watch=[("ups", "ups")], drive=[],
+                      check=check_oscillator))
+
     # ---- pll: about 48 MHz from the board's clock. On iCE40, with
     # SB_PLL40_PAD, the board's clock drives only the PLL, so the debugger
     # runs on clk_out too (its UART works only if clk_out is within about

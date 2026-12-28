@@ -1,0 +1,40 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "Internal Oscillator Wizard",
+  "description": "Makes a clock with the FPGA's own oscillator: no external clock and no pin, but only an approximate frequency.",
+  "group": "clocks",
+  "api": 2,
+  "context": 1,
+  "version": 1,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "artix7", "spartan7", "zynq7000"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "oscillator",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its frequency, such as oscillator_12mhz."
+    },
+    {
+      "id": "frequency_mhz",
+      "label": "Frequency",
+      "type": "number",
+      "unit": "MHz",
+      "min": 0.01,
+      "max": 200,
+      "default": 12,
+      "arrows": false,
+      "help": "The frequency you want. The Wizard uses the closest one the FPGA's oscillator can make. The real one is only approximate."
+    }
+  ],
+  "summary": ["{frequency_mhz}"],
+  "ai_hints": [
+    "Use it when the design needs no exact clock, or the board's clock can't be used.",
+    "Not for a UART, video or USB: the real frequency can be 10% to 50% off, by FPGA.",
+    "Prefer the board's clock when there is one: it's exact, and the PLL Wizard starts from it.",
+    "Signals between this clock and the board's need a synchronizer or a dual-clock FIFO.",
+    "On Xilinx, add the create_clock line of the module's comment to the .xdc file.",
+    "On Xilinx, a design can't have this module and the SPI Flash Wizard's."
+  ]
+}
