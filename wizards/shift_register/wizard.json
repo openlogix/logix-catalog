@@ -2,7 +2,7 @@
   "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
   "name": "Shift Register Wizard",
   "description": "Shifts bits in one at a time and shows them all, or loads them all and shifts them out.",
-  "group": "math",
+  "group": "registers",
   "api": 2,
   "context": 1,
   "version": 3,
