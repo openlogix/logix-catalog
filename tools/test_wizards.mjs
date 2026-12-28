@@ -141,12 +141,15 @@ function checkLayout(where, out) {
 function checkRequired(id, wizard, js) {
   const ctx = context({ board: "icesugar-1-5" });
   if (!wizard.families.includes(ctx.fpga.family) || js.available(io(ctx))) return;
-  const results = (given) => {
-    const out = io(js.run(parameters(js, wizard, ctx, given), io(ctx)));
-    return out.error ? null : out;
-  };
+  const inputs = (out) => [...out.text.matchAll(/^\s*input\s+wire\s+(?:\[[^\]]*\]\s*)?(\w+)/gm)].map((m) => m[1]);
   for (const mode of forFamily(wizard, ctx).filter((p) => p.mode_for)) {
     const value = wizard.parameters.find((p) => p.id === mode.mode_for);
+    // The values that show the mode in the form, such as dividing by a number.
+    const shown = Object.fromEntries(Object.entries(mode.shown_when || {}).map(([k, v]) => [k, v[0]]));
+    const results = (given) => {
+      const out = io(js.run(parameters(js, wizard, ctx, { ...shown, ...given }), io(ctx)));
+      return out.error ? null : out;
+    };
     const base = parameters(js, wizard, ctx, {})[value.id] ?? value.default;
     const tries = value.type === "number" ?
       [value.min, value.max, base * 2, base / 2, base + 1].filter((v) =>
@@ -177,9 +180,10 @@ function checkRequired(id, wizard, js) {
       for (const w of out.warnings || []) {
         if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
       }
-      // The port is an input named as the number.
-      const port = new RegExp(`^\\s*input\\s.*\\b${value.id}\\b`, "m");
-      if (choice.value === "port" && !port.test(out.text)) fail(where, `no input ${value.id}`);
+      // The port is one more input, named as the number unless its unit is
+      // another one (the DDS's step).
+      const more = inputs(out).filter((n) => !inputs(first).includes(n));
+      if (choice.value === "port" && more.length !== 1) fail(where, `one more input expected, for ${value.id}, not ${more.length}`);
     }
   }
 }

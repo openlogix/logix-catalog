@@ -124,10 +124,14 @@ not for values that set how the module is built, such as a PLL's.
 
 Offer `port` only for a number that a design may want to change while it
 runs, such as the Random Number Wizard's seed (the first to have it; the
-user's idea, 2026-12-27), never for one that sets the hardware's size, such
+user's idea, 2026-12-27), the Counter's modulus, the Clock Divider's divisor
+or the DDS's frequency, never for one that sets the hardware's size, such
 as a FIFO's depth. The port has the number's ID as its name (`seed`), next
-to the parameter's (`SEED`), and the module's description says when it's
-read. As with a required parameter, no result or warning comes from its
+to the parameter's (`SEED`), unless it's in another unit: the DDS's `step`,
+since a frequency in Hz would need a multiplier. The module's description
+says when it's read, what the values out of its range do, and any formula it
+needs. A port as wide as the largest number wanted has a field for its bits,
+shown for `port` only (`divisor_bits`). As with a required parameter, no result or warning comes from its
 value. A port takes logic that a constant doesn't, so with the other modes
 the script leaves that logic out.
 

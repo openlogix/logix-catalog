@@ -178,6 +178,39 @@
       "board": "icesugar-1-5",
       "parameters": {"modulus_mode": "optional", "modulus": 4294967296},
       "expect": {"error": "As a parameter, the number of values must be at most 2147483647."}
+    },
+    {
+      "name": "The modulus as a port",
+      "board": "icesugar-1-5",
+      "parameters": {"modulus_mode": "port"},
+      "expect": {
+        "file": "counter.v",
+        "contains": [
+          "input  wire [7:0] modulus,",
+          "wire at_last = {1'b0, count} + 9'd1 >= {1'b0, modulus};"
+        ],
+        "lacks": ["parameter", "MODULUS"]
+      }
+    },
+    {
+      "name": "The modulus as a port, up then down from a LOWEST parameter",
+      "board": "icesugar-1-5",
+      "parameters": {
+        "modulus_mode": "port",
+        "modulus_bits": 10,
+        "direction": "bounce",
+        "lowest_mode": "required"
+      },
+      "expect": {
+        "file": "counter.sv",
+        "contains": ["input  wire [9:0] modulus,", "LOWEST > 1021", "counter #("]
+      }
+    },
+    {
+      "name": "Too high a Lowest for the modulus port's bits",
+      "board": "icesugar-1-5",
+      "parameters": {"modulus_mode": "port", "modulus_bits": 4, "direction": "bounce", "lowest": 14},
+      "expect": {"error": "Lowest must be below the top value"}
     }
   ]
 }

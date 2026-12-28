@@ -727,6 +727,67 @@ def more_tests(Test, Fail, Skip, expect, board):
         drive=[("dds_reset", "reset"), ("clear", "clear")],
         check=check_dds))
 
+    # ---- the numbers that are ports: changed while the module runs ----
+    # The counter's wrap, the clock divider's tick and the DDS's top bit are
+    # measured; each has a period that follows its port.
+    def check_period(values):
+        def check(d, made):
+            for value, period, tolerance in values:
+                d.set("value", value)
+                time.sleep(0.03)
+                near(f"period with {value}", d.get("period"), period, tolerance)
+        return check
+
+    tests.append(Test("counter_port", "counter",
+                      {"modulus_mode": "port", "modulus_bits": 12}, """
+  wire [11:0] value = 12'd1000;
+  wire [11:0] count;
+  wire wrap;
+  counter counter_i (
+      .clk    (clk),
+      .reset  (1'b0),
+      .modulus(value),
+      .count  (count),
+      .wrap   (wrap)
+  );
+""" + measure("wrap", "m"),
+        watch=[("m_period", "period")], drive=[("value", "value")],
+        check=check_period([(1000, 1000, 0), (3000, 3000, 0), (7, 7, 0),
+                            (4095, 4095, 0), (2, 2, 0)])))
+
+    tests.append(Test("clock_divider_port", "clock_divider",
+                      {"divide_by": "number", "divisor_mode": "port"}, """
+  wire [15:0] value = 16'd1000;
+  wire tick;
+  clock_divider clock_divider_i (
+      .clk    (clk),
+      .reset  (1'b0),
+      .divisor(value),
+      .tick   (tick)
+  );
+""" + measure("tick", "m"),
+        watch=[("m_period", "period")], drive=[("value", "value")],
+        check=check_period([(1000, 1000, 0), (60000, 60000, 0), (3, 3, 0),
+                            (2, 2, 0), (0, 2, 0)])))
+
+    def dds_step(frequency):
+        return round(frequency * 2**32 / hz)
+
+    tests.append(Test("dds_port", "dds", {"frequency_mode": "port"}, f"""
+  wire [31:0] value = 32'd{dds_step(1000)};
+""" + """  wire [7:0] sample;
+  dds dds_i (
+      .clk   (clk),
+      .reset (1'b0),
+      .step  (value),
+      .sample(sample)
+  );
+  wire above = sample[7];
+""" + measure("above", "m"),
+        watch=[("m_period", "period")], drive=[("value", "value")],
+        check=check_period([(dds_step(f), hz // f, 1)
+                            for f in (1000, 440, 5000)])))
+
     # ---- rotary_encoder: quadrature steps both ways ----
     seq = [(0, 0), (0, 1), (1, 1), (1, 0)]
 
