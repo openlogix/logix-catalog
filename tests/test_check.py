@@ -345,7 +345,7 @@ class Catalog(unittest.TestCase):
             change(w)
             self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
         # It may also offer the number as a port, after the other three.
-        for port, allowed in ((["port"], True), (["port", "pin"], False), (["pin"], False)):
+        for port, allowed in ((["port"], True), (["port", "pin"], False), (["pin"], False), (["port", "random"], True), (["random"], False)):
             w = copy.deepcopy(fifo)
             w["parameters"][index["width_mode"]]["choices"] += [{"value": v, "label": v} for v in port]
             self.assertEqual(check.wizard_problems(w, fifo_folder, memory) == [], allowed, port)

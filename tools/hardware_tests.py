@@ -635,6 +635,42 @@ def more_tests(Test, Fail, Skip, expect, board):
                ("rn_run", "run"), ("rn_seed", "seed")],
         check=check_random))
 
+    # ---- random, a random seed: another sequence after each reset ----
+    def check_random_seed(d, made):
+        wait_for(d, "seeded", 1)
+        firsts = [d.get("number")]
+        for _ in range(12):
+            reset(d)
+            wait_for(d, "seeded", 1)
+            firsts.append(d.get("number"))
+        # Two of 13 numbers of 32 bits are the same once in 50 million runs.
+        expect("different first numbers", len(set(firsts)), len(firsts))
+        # From a number to the ones after it, as the generator gives them.
+        want = firsts[-1]
+        expect("number until next", d.get("number"), want)
+        for i in range(8):
+            want = random_step(want)
+            d.pulse("next")
+            expect(f"number {i + 1}", d.get("number"), want)
+        expect("seeded, still", d.get("seeded"), 1)
+
+    tests.append(Test("random_seed", "random",
+                      {"module_name": "random_32bit", "bits": 32, "seed_mode": "random"}, """
+  wire rs_reset = 1'b0;
+  wire rs_next_pulse = 1'b0;
+  wire rs_seeded;
+  wire [31:0] rs_number;
+  random_32bit random_32bit_i (
+      .clk   (clk),
+      .reset (rs_reset),
+      .next  (rs_next_pulse),
+      .seeded(rs_seeded),
+      .number(rs_number)
+  );
+""", watch=[("rs_number", "number"), ("rs_seeded", "seeded")],
+        drive=[("rs_reset", "reset"), ("rs_next_pulse", "next")],
+        check=check_random_seed))
+
     # ---- pwm: duty * 47 cycles high in a period of 256 * 47 ----
     def check_pwm(d, made):
         step = result(made, "Step")

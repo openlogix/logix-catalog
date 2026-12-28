@@ -103,9 +103,11 @@ FIFO's width or depth, comes right after its *mode*: a `choice` with
 `required` ("Required param": a module parameter with no default,
 which each instantiation sets) and, only in a Wizard that offers it, `port`
 ("Port": an input of the module, which the design can change while it runs;
-below). The number has `shown_when`
-`{"<mode's id>": ["hard_coded", "optional"]}`, so it's hidden when required
-or a port,
+below) and, after it, `random` ("Random": the module makes the number
+itself, from noise in the FPGA; the Random Number Wizard's seed, the
+user's decision, 2026-12-27). The number has `shown_when`
+`{"<mode's id>": ["hard_coded", "optional"]}`, so it's hidden when required,
+a port or random,
 plus the mode's own `shown_when` when it has one (a mode shown only for
 some values of a choice, such as the Clock Divider's divisor, shown when
 it divides by a number); `tools/check.py` checks the pairing. Hosts may show the mode as a menu in
