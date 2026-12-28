@@ -290,7 +290,7 @@ class Catalog(unittest.TestCase):
             lambda w: w.update(extra=1),
             lambda w: w.update(families=["ice41"]),
             lambda w: w.update(requires=["lamp"]),
-            lambda w: w.update(api=2),
+            lambda w: w.update(api=1),
             lambda w: w.update(file="pll.v"),
             lambda w: w.pop("script"),
             lambda w: w["parameters"].append({"id": "x", "label": "X", "type": "choice", "default": "a"}),

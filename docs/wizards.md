@@ -8,8 +8,8 @@ boards, in `wizards/`, and Logix Engine runs them for every client
 only a pull request here and a catalog release: no engine release.
 
 This page is for contributors adding or changing a Wizard. The format and
-the script API are public: once released, they only grow, so Wizards
-written for them keep working.
+the script API are public: within a version of the API (`api`, below) they
+only grow, so Wizards written for them keep working.
 
 ## A Wizard's folder
 
@@ -20,7 +20,8 @@ never changes once released; clients remember Wizards by it.
 - `wizard.json`: what it is and what the user chooses
   ([schema](https://www.openlogix.org/schemas/logix-wizard-v1.json)).
 - A Wizard that computes its module has a script, `wizard.js`, and its
-  tests, `tests.json`.
+  tests, `tests.json`. The script extends the class `Wizard` of
+  `wizards/base.js`, which every Wizard shares.
 - A fixed module (a Wizard with no parameters) has a Verilog file instead
   of a script, such as `uart_tx.v`, which the engine gives as it is.
 
@@ -34,7 +35,7 @@ The PLL Wizard's, shortened:
   "name": "PLL Wizard",
   "description": "Makes a clock of the frequency you want from the board's clock, with the FPGA's PLL (phase-locked loop).",
   "group": "clocks",
-  "api": 1,
+  "api": 2,
   "context": 1,
   "version": 4,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
@@ -62,7 +63,7 @@ The PLL Wizard's, shortened:
 | `name` | Its name for people, such as "PLL Wizard". |
 | `description` | One plain sentence saying what it makes: hover text, and the first line of its form. |
 | `group` | Its group, one of `wizards/groups.json`'s. |
-| `api` | The script API it's written for: `1`. |
+| `api` | The script API it's written for: `2`. |
 | `context` | The Wizard context version its script needs (below): `1`, the default. |
 | `version` | The version of its parameters, `1` at first (below). |
 | `families` | The FPGA families it works on (`fpgas/<family>.json`'s names). |
@@ -108,9 +109,9 @@ or a port,
 plus the mode's own `shown_when` when it has one (a mode shown only for
 some values of a choice, such as the Clock Divider's divisor, shown when
 it divides by a number); `tools/check.py` checks the pairing. Hosts may show the mode as a menu in
-the number's row (Logix IDE does), and Logix Engine folds it into the
+the number's row (Logix IDE does), and the base class folds it into the
 number's text in the module's values and summary (`WIDTH (8 bits)`,
-`WIDTH`, `port`). With a parameter, the code is SystemVerilog (a `.sv` file)
+`WIDTH`, `port`). The engine knows none of the modes. With a parameter, the code is SystemVerilog (a `.sv` file)
 and its module name doesn't say its size, since the instantiation sets
 it; the script gives the instantiation example values for a required
 parameter (and sets them). Those are only an example, so no result or
@@ -138,7 +139,7 @@ numbers too; a parameter that's hidden or has no value holds for none.
 For example, a count can be in bytes when another parameter makes each
 item 8 bits, and in words otherwise. No Wizard uses it today: the FIFOs'
 depth is always in words, whatever their width.
-Hosts show the unit it gives, and Logix Engine uses it in the module's
+Hosts show the unit it gives, and the base class uses it in the module's
 values and summary.
 
 A number that must be a power of 2, such as a FIFO's depth, has
@@ -184,7 +185,8 @@ has no value, such as the iCE40's PLL cell on another family, is left
 out. The PLL Wizard's, `["{input_mhz} → {output_mhz}", "{pll_cell}",
 "{simulation}"]`, gives "12 MHz → 48 MHz, SB_PLL40_PAD, Pass through".
 Without it, the line has every value but the module's name, each with
-its label.
+its label. A Wizard that needs more than parts has a `summary()` of its own
+(The script API, below).
 
 The engine offers a Wizard as unavailable, with a reason the client
 shows, when the board's FPGA isn't in `families` or the board lacks a
@@ -389,12 +391,43 @@ user's request); points marked (Claude's) were added to them.
 - Its tests check the key lines and comments of the code (`contains`),
   not the whole text. (Claude's.)
 
-## The script API (api 1)
+## The script API (api 2)
 
-Logix Engine runs a Wizard's script in a sandbox (QuickJS): plain
-JavaScript (ES2020), with no files or network, and a time limit. Its
-output depends only on its inputs: no time or random numbers. The script
-defines three functions, and a fourth when it needs one:
+Logix Engine runs a Wizard in a sandbox (QuickJS): `wizards/base.js`, then
+the Wizard's script, both plain JavaScript (ES2020), with no files or
+network, and a time limit. The output depends only on the inputs: no time
+or random numbers. The script defines `wizard`, an object of a class of its
+own that extends `Wizard`, the class in `base.js`:
+
+```js
+class RandomWizard extends Wizard {
+  run(parameters, context) {
+    ...
+    return { text: Wizard.verible(lines), file: "random.sv" };
+  }
+}
+
+var wizard = new RandomWizard();
+```
+
+- **The interface is Logix Engine's**: the five methods below, which it
+  calls on `wizard`. Every one must be there, or the Wizard fails with the
+  reason; the engine doesn't look at the class.
+- **The base class is Logix Catalog's**: it has all five, so a Wizard writes
+  `run()` and only the others it needs differently. Its static methods are
+  helpers, such as `Wizard.ports()` and `Wizard.describe()` (which writes the
+  module's comment), and below the class are functions that a few Wizards
+  share, such as the memories'.
+- **One level only**: Wizards extend `Wizard`, never one another, so a change
+  to one never changes another. What a few share is a function in `base.js`.
+- **The form stays data**, in `wizard.json`, so hosts and tests read it
+  without running a script.
+- A script defines no name that `base.js` has: it would replace it for
+  `base.js` too (`tools/test_wizards.mjs` checks it).
+- A change to `base.js` can change every Wizard's code: compare what they all
+  make before and after it. (Claude's.)
+
+The methods:
 
 - `available(context)`: `null`, or a short reason the Wizard can't be used
   for this board, such as "The iCE40 LP384 has no PLL." The engine calls it
@@ -416,11 +449,21 @@ defines three functions, and a fourth when it needs one:
 | `warnings` | Optional: lines the user should read, such as a clock divided by an odd number. |
 | `module_name` | Optional: the module name the Wizard suggests for these values, such as `clock_divider_1khz` (Generic and specific modules, above). A host's Module name field follows it until people type a name of their own. |
 
-- `upgrade(parameters, version, context)`: optional. Reads values saved by
+- `describe(parameters, definition)`: a module's values as people read them,
+  from the values its code was made with (its marks), and all of them in one
+  short line, such as for Logix IDE's Code Wizards page:
+  `{ "values": [{id, label, text}], "summary": "<line>" }`. `definition` is
+  the Wizard's `wizard.json`. There's no `context`, since a module is listed
+  without a board. The base class makes the values with `values(parameters,
+  definition)` (labels, units and modes) and the line with `summary(values,
+  definition)` (`wizard.json`'s `summary` parts), so a Wizard usually changes
+  one of those, if any.
+- `upgrade(parameters, version, context)`: reads values saved by
   an older `version` of the Wizard's parameters (Updating a Wizard's code,
   below) and returns them for the current version, by parameter ID, or
   `{ "error": "<reason>" }` when it can't. Logix Engine calls it only for
-  a version older than the Wizard's.
+  a version older than the Wizard's. The base class's returns them as they
+  are.
 
 The engine writes no files: it returns them, and the client decides where
 they go. A project can keep all its Wizard modules in one SystemVerilog
@@ -543,19 +586,19 @@ a reason worth an update, and keep everything else the same: spacing and
 comments don't count, but a reordered port or a renamed wire does.
 
 When the code was made by an older `version` of the parameters, the
-script reads the old values in `upgrade()` (above). Without one, the
-values are kept as they are. Either way, values of parameters the Wizard no
+script reads the old values in an `upgrade()` of its own (above). Without
+one, the values are kept as they are. Either way, values of parameters the Wizard no
 longer has are left out, and parameters without a value get their defaults
 for the board. For example, a Wizard whose `clock_khz` became `clock_mhz` in
 version 2:
 
 ```js
-function upgrade(p, version, context) {
-  if (version < 2) {
-    p.clock_mhz = p.clock_khz / 1000;
+  upgrade(p, version, context) {
+    if (version < 2) {
+      p.clock_mhz = p.clock_khz / 1000;
+    }
+    return p;
   }
-  return p;
-}
 ```
 
 ## Tests
@@ -566,7 +609,7 @@ CI run it). A test names a board, and may give the FPGA pins
 (`fpga_pins`, since the test doesn't read the FPGA's database), another
 FPGA (`fpga`, its ID) and other resources (`resources`) in place of the
 board's; then the parameters it sets, and what it expects: results (and which are
-emphasized), better values (by parameter, `{}` for none), text the output contains or lacks, the file name, an error or the
+emphasized), better values (by parameter, `{}` for none), text the output contains or lacks, the file name, the summary, an error or the
 reason it's unavailable. The
 PLL Wizard's tests check every family's settings against the tools that
 build them (icepll, ecppll, apycula, openXC7).

@@ -3,7 +3,7 @@
   "name": "Random Number Wizard",
   "description": "Makes random-looking numbers, such as for games and test data: a new one each clock cycle if wanted, in a sequence that a seed chooses.",
   "group": "math",
-  "api": 1,
+  "api": 2,
   "context": 1,
   "version": 1,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],

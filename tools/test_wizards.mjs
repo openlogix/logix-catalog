@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs every Wizard's tests (wizards/<id>/tests.json) in Node, the way
-// Logix Engine runs Wizards (docs/wizards.md): the script alone in a
-// fresh sandbox, with the Wizard context the engine gives it, built here
+// Logix Engine runs Wizards (docs/wizards.md): wizards/base.js, then the
+// script, in a fresh sandbox, with the Wizard context the engine gives it, built here
 // from the catalog's files (the fields that come from them; Logix Engine's
 // own test runs these tests again with the context it builds itself).
 //
@@ -13,7 +13,8 @@
 // (fpga) and other resources (resources); then the parameters it sets
 // (the rest come from wizard.json and the script's defaults(), as in the
 // engine), and what it expects: results, text the output contains or
-// lacks, an error, or the Wizard unavailable.
+// lacks, its summary as describe() gives it, an error, or the Wizard
+// unavailable.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -57,17 +58,28 @@ function context(test) {
   };
 }
 
+// The base of every Wizard, run before its script.
+const BASE = fs.readFileSync(path.join(ROOT, "wizards/base.js"), "utf8");
+// The names a script defines at its top level.
+const names = (code) => [...code.matchAll(/^(?:function|var|let|const|class)\s+(\w+)/gm)].map((m) => m[1]);
+
 function load(id, wizard) {
   const sandbox = Object.create(null);
   vm.createContext(sandbox);
+  vm.runInContext(BASE, sandbox, { filename: "wizards/base.js", timeout: 5000 });
+  const shared = names(BASE);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "wizards", id, wizard.script), "utf8"), sandbox, {
     filename: `wizards/${id}/${wizard.script}`,
     timeout: 5000,
   });
-  for (const fn of ["available", "defaults", "run"]) {
-    if (typeof sandbox[fn] !== "function") throw new Error(`${wizard.script} has no ${fn}()`);
+  // A name of base.js's would change it for base.js's own functions too.
+  const code = fs.readFileSync(path.join(ROOT, "wizards", id, wizard.script), "utf8");
+  for (const n of names(code)) if (shared.includes(n)) fail(`wizards/${id}`, `${wizard.script} defines ${n}, which wizards/base.js has`);
+  const js = sandbox.wizard;
+  for (const fn of ["available", "defaults", "run", "upgrade", "describe"]) {
+    if (typeof js?.[fn] !== "function") throw new Error(`wizards/${id}/${wizard.script}: wizard has no ${fn}()`);
   }
-  return sandbox;
+  return js;
 }
 
 let failures = 0;
@@ -236,6 +248,11 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
       fail(where, `error: ${out.error}`);
       continue;
     }
+    const about = io(js.describe(io(params), io(wizard)));
+    if (test.expect.summary !== undefined && about.summary !== test.expect.summary) {
+      fail(where, `summary is "${about.summary}", expected "${test.expect.summary}"`);
+    }
+    if (!about.summary || about.values.some((v) => !v.label || typeof v.text !== "string")) fail(where, `describe() gave ${JSON.stringify(about)}`);
     if (typeof out.text !== "string" || !out.text.endsWith("\n")) fail(where, "text must be a string ending with a new line");
     for (const [rid, value] of Object.entries(test.expect.results || {})) {
       const r = (out.results || []).find((x) => x.id === rid);

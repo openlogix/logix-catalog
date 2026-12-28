@@ -132,4 +132,12 @@ decisions behind it:
   Logix Engine's tests build their outputs with the real tools.
 - **Public and stable.** The format and the script API are public; once
   released they only grow, with `api` naming the version a script is
-  written for.
+  written for. A breaking change is a new version, shipped with a new
+  config version of Logix Engine, so installed engines keep a catalog they
+  can run (`api` 2, 2026-12-27: classes, below; `api` 1 was plain functions).
+- **Classes, one level deep** (the user's idea and decision, 2026-12-27).
+  Logix Engine defines the interface, the methods it calls; the class
+  `Wizard` in `wizards/base.js` has the usual versions and the helpers, once
+  for every Wizard; each Wizard extends it, never another Wizard. How a
+  module's values read is the Wizard's too, so a new idea, such as a number
+  that may be a port, needs no engine change.

@@ -24,8 +24,8 @@
       "description": "Its group's id in wizards/groups.json, such as clocks."
     },
     "api": {
-      "const": 1,
-      "description": "The version of the Wizard script API it's written for."
+      "const": 2,
+      "description": "The version of the Wizard script API it's written for: 2, a script that defines wizard, an object with the API's methods."
     },
     "context": {
       "type": "integer",
