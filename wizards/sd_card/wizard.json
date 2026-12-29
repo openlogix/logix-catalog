@@ -55,32 +55,13 @@
         }
       ],
       "help": "It works with the card's blocks, not with its files."
-    },
-    {
-      "id": "cards",
-      "label": "Cards",
-      "type": "choice",
-      "default": "all",
-      "choices": [
-        {
-          "value": "all",
-          "label": "All sizes",
-          "help": "SD, SDHC and SDXC cards, old ones included."
-        },
-        {
-          "value": "large",
-          "label": "4 GB and up",
-          "help": "SDHC and SDXC cards only, with a little less logic. A smaller card shows as an error, as no card does."
-        }
-      ],
-      "help": "The cards it can use. Cards of 2 GB or less number their contents another way."
     }
   ],
   "summary": ["{clock_mhz}", "{access}"],
   "ai_hints": [
     "It has no file system: a block is 512 bytes, by its number from the card's start.",
     "Writing replaces whole blocks: write only to a card whose contents can be lost.",
-    "Cards of 2 GB or less work only with cards at all; a card it can't use shows as error.",
+    "SD, SDHC and SDXC cards of every size work; no card, or a failing one, shows as error.",
     "Wait for ready, pulse read with block, then take 512 bytes with rd_valid.",
     "Check error once busy goes back to 0: a failed read may have given some bytes.",
     "Bytes come at least 16 clocks apart and can't be paused: use a FIFO if needed.",

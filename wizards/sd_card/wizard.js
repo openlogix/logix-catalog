@@ -28,13 +28,6 @@ class SdCardWizard extends Wizard {
     // that doesn't.
     var w = function (line) { return writes ? line : null; };
     var r = function (line) { return writes ? null : line; };
-    // `a` keeps a line only in the module that takes every card, `b` only in
-    // the one that takes just those of 4 GB and up.
-    var all = params.cards !== "large";
-    var a = function (line) { return all ? line : null; };
-    var b = function (line) { return all ? null : line; };
-    // The last stage of starting the card.
-    var last = all ? "SIZE" : "KIND";
     var hz = mhz * 1e6;
     var fast = Math.max(1, Math.ceil(hz / (2 * asked) - 1e-9));
     var slow = Math.max(fast, Math.ceil(hz / (2 * START_HZ) - 1e-9));
@@ -43,7 +36,7 @@ class SdCardWizard extends Wizard {
     var cw = Wizard.bitsFor(slow - 1), tw = Wizard.bitsFor(limit);
 
     var L = Wizard.describe("SD card: reads " + (writes ? "and writes " : "") + "an SD or microSD card's 512-byte blocks.", kept([
-      all ? "It takes SD, SDHC and SDXC cards, of any size." : "It takes SDHC and SDXC cards: 4 GB and up.",
+      "It takes SD, SDHC and SDXC cards, of any size.",
       "It works with blocks by number, not with files.",
       "SCK is up to " + fmtHz(hz / (2 * slow)) + " while the card starts, then " + fmtHz(real) + ".",
       "It starts the card by itself, then sets ready to 1.",
@@ -96,15 +89,14 @@ class SdCardWizard extends Wizard {
       "WAKE puts the card in SPI mode, and VERSION asks if it's a newer one.",
       "CHECKS turns on its checks of what it gets.",
       "PREFIX and START, again and again, start it.",
-      "KIND asks if it's SDHC or SDXC" + (all ? ", or a small card." : "."),
-      a("SIZE sets a small card's blocks to 512 bytes. Others always have that."),
+      "KIND asks if it's SDHC or SDXC, or a small card.",
+      "SIZE sets a small card's blocks to 512 bytes. Others always have that.",
       w("STATUS, after a write, asks if it went well."),
       "At READY, there's nothing to do until " + (writes ? "read or write" : "read") + " is 1."
     ]);
     add([
       "  localparam [3:0] WAKE = 4'd0, VERSION = 4'd1, CHECKS = 4'd2, PREFIX = 4'd3,",
-      a("    START = 4'd4, KIND = 4'd5, SIZE = 4'd6,"),
-      b("    START = 4'd4, KIND = 4'd5,"),
+      "    START = 4'd4, KIND = 4'd5, SIZE = 4'd6,",
       r("    READY = 4'd8, READ = 4'd9;"),
       w("    STATUS = 4'd7, READY = 4'd8, READ = 4'd9, WRITE = 4'd10;")
     ]);
@@ -146,18 +138,16 @@ class SdCardWizard extends Wizard {
       "  reg [31:0] argument = 32'd0;",
       "  reg [9:0] left = 10'd0;  // Bytes left in the phase"
     ]);
-    if (all) {
-      c([
-        "A small card, of 2 GB or less, numbers its bytes and not its blocks.",
-        "So its number for a block is block * 512.",
-        "It has no byte for a block of 2^23 or more: all 1s, which it refuses."
-      ]);
-      add([
-        "  reg small_card = 1'b0;  // 1: the card is a small one",
-        "  wire past = |block[31:23];",
-        "  wire [31:0] first_byte = past ? 32'hFFFF_FFFF : {block[22:0], 9'd0};"
-      ]);
-    }
+    c([
+      "A small card, of 2 GB or less, numbers its bytes and not its blocks.",
+      "So its number for a block is block * 512.",
+      "It has no byte for a block of 2^23 or more: all 1s, which it refuses."
+    ]);
+    add([
+      "  reg small_card = 1'b0;  // 1: the card is a small one",
+      "  wire past = |block[31:23];",
+      "  wire [31:0] first_byte = past ? 32'hFFFF_FFFF : {block[22:0], 9'd0};"
+    ]);
     c([
       "The checksums (CRC) of the command going out and of the data.",
       "They change with every bit, and show a bit that changed on the way."
@@ -206,7 +196,7 @@ class SdCardWizard extends Wizard {
       "      rx <= 8'd0;",
       "      argument <= 32'd0;",
       "      left <= 10'd0;",
-      a("      small_card <= 1'b0;"),
+      "      small_card <= 1'b0;",
       "      crc7 <= 7'd0;",
       "      crc16 <= 16'd0;",
       "      timer <= " + Wizard.dec(0, tw) + ";",
@@ -239,8 +229,7 @@ class SdCardWizard extends Wizard {
       "          error <= 1'b0;",
       "          keep_error <= 1'b0;",
       "          timer <= " + Wizard.dec(0, tw) + ";",
-      a("          argument <= small_card ? first_byte : block;"),
-      b("          argument <= block;"),
+      "          argument <= small_card ? first_byte : block;",
       r("          stage <= READ;"),
       w("          stage <= read ? READ : WRITE;"),
       "          phase <= GAP;",
@@ -280,10 +269,10 @@ class SdCardWizard extends Wizard {
       "                  argument <= 32'h4000_0000;",
       "                end",
       "                KIND:    tx_n <= ~8'h7A;",
-      a("                SIZE: begin"),
-      a("                  tx_n <= ~8'h50;"),
-      a("                  argument <= 32'd512;"),
-      a("                end"),
+      "                SIZE: begin",
+      "                  tx_n <= ~8'h50;",
+      "                  argument <= 32'd512;",
+      "                end",
       w("                STATUS:  tx_n <= ~8'h4D;"),
       w("                WRITE:   tx_n <= ~8'h58;"),
       "                default: tx_n <= ~8'h51;  // READ",
@@ -307,8 +296,8 @@ class SdCardWizard extends Wizard {
       "            end else if (stage == START && rx == 8'd1 && !late) begin",
       "              stage <= CHECKS;  // Still starting: NEXT goes on to PREFIX",
       "              phase <= NEXT;",
-      a("            end else if (stage == VERSION && rx == 8'd5) begin"),
-      a("              phase <= NEXT;  // An old card doesn't know this command"),
+      "            end else if (stage == VERSION && rx == 8'd5) begin",
+      "              phase <= NEXT;  // An old card doesn't know this command",
       "            end else if (!answer_ok) begin",
       "              phase <= FAILED;",
       "            end else if (stage == VERSION || stage == KIND) begin",
@@ -328,13 +317,10 @@ class SdCardWizard extends Wizard {
       "              phase <= FAILED;",
       "            end",
       "            // The first byte's top bits: started, and SDHC or SDXC.",
-      a("            if (stage == KIND && left == 10'd3) begin"),
-      a("              small_card <= !rx[6];"),
-      a("              if (!rx[7]) phase <= FAILED;"),
-      a("            end"),
-      b("            if (stage == KIND && left == 10'd3 && rx[7:6] != 2'b11) begin"),
-      b("              phase <= FAILED;"),
-      b("            end"),
+      "            if (stage == KIND && left == 10'd3) begin",
+      "              small_card <= !rx[6];",
+      "              if (!rx[7]) phase <= FAILED;",
+      "            end",
       w("            // STATUS's second byte has a bit for each kind of failure."),
       w("            if (stage == STATUS && rx != 8'd0) phase <= FAILED;"),
       "          end",
@@ -404,10 +390,10 @@ class SdCardWizard extends Wizard {
       "            selected <= 1'b0;",
       "            left <= 10'd0;",
       "            phase <= GAP;",
-      "            if (stage < " + last + ") stage <= stage + 4'd1;",
+      "            if (stage < SIZE) stage <= stage + 4'd1;",
       w("            else if (stage == WRITE) stage <= STATUS;"),
       "            else stage <= READY;",
-      "            if (stage == " + last + ") fast <= 1'b1;",
+      "            if (stage == SIZE) fast <= 1'b1;",
       "          end",
       "          default: begin  // FAILED, and the first phase after a reset",
       "            // 64 bytes with cs_n high: over 1 ms, for a card just put in.",

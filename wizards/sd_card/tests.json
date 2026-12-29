@@ -37,15 +37,6 @@
       }
     },
     {
-      "name": "iCESugar, cards of 4 GB and up only",
-      "board": "icesugar-1-5",
-      "parameters": {"cards": "large"},
-      "expect": {
-        "contains": ["// - It takes SDHC and SDXC cards: 4 GB and up."],
-        "lacks": ["small", "SIZE", "first_byte"]
-      }
-    },
-    {
       "name": "100 MHz: SCK at 25 MHz, and up to 400 kHz at first",
       "board": "arty-a7-35t",
       "parameters": {"clock_mhz": 100},
