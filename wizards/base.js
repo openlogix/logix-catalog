@@ -194,8 +194,11 @@ class Wizard {
   // name in columns, and the comments lined up after the longest line.
   // `list` is a list of [direction, kind, width, name, comment], where name
   // may carry a starting value ("rx_valid = 1'b0"), and width may be a
-  // parameter's text, such as "WIDTH" for [WIDTH-1:0].
-  static ports(list) {
+  // parameter's text, such as "WIDTH" for [WIDTH-1:0]. A text in the list,
+  // such as "SD card", starts a group of ports: a comment line of its own,
+  // which clients may show in the module's symbol (docs/wizards.md).
+  static ports(items) {
+    var list = Wizard.portsOnly(items);
     // Verible pads the ranges' left sides to one width: [ 2:0] by [29:0],
     // [   AW-1:0] by [WIDTH-1:0].
     function leftOf(p) { return typeof p[2] === "number" ? String(p[2] - 1) : p[2] + "-1"; }
@@ -206,8 +209,13 @@ class Wizard {
       while (left.length < msb) left = " " + left;
       return [p[0], p[1], typeof p[2] !== "number" || p[2] > 1 ? "[" + left + ":0]" : "", p[3] + (i < list.length - 1 ? "," : "")];
     }), "    ");
-    return Wizard.withComments(rows, list.map(function (p) { return p[4]; }));
+    var lines = Wizard.withComments(rows, list.map(function (p) { return p[4]; }));
+    var next = 0;
+    return items.map(function (p) { return typeof p === "string" ? "    // " + p : lines[next++]; });
   }
+
+  // A port list without the names of its groups.
+  static portsOnly(items) { return items.filter(function (p) { return typeof p !== "string"; }); }
 
   // Lines with their comments lined up, two spaces after the longest line.
   static withComments(lines, notes) {
@@ -247,7 +255,7 @@ class Wizard {
   // the module's parameters, as instantiation() takes them.
   static wiring(name, list, clock, fixed, overrides) {
     var decls = [], conns = [];
-    list.forEach(function (p) {
+    Wizard.portsOnly(list).forEach(function (p) {
       var port = p[3].split(" ")[0];
       if (port === (clock || "clk")) { conns.push([port, "clk"]); return; }
       if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
@@ -645,7 +653,7 @@ function memorySizeChecks(s) {
 function memoryCode(name, s, L, p, context, params, clock) {
   // The nets of the instantiation have the example sizes.
   var exAw = Wizard.bitsFor(s.exD - 1);
-  var shown = p.map(function (q) {
+  var shown = Wizard.portsOnly(p).map(function (q) {
     var width = q[2] === "WIDTH" ? s.exW : q[2] === "AW" ? exAw : q[2];
     return [q[0], q[1], width, q[3], q[4]];
   });

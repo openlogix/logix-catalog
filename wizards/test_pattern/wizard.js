@@ -60,10 +60,12 @@ class TestPatternWizard extends Wizard {
       ["input", "wire", 1, "reset", "1: stop, back to its start"]
     ];
     if (gen) {
+      if (chk) p.push("Make");
       p.push(["input", "wire", 1, "step", "1: move to the next value"]);
       p.push(["output", "reg", w, "pattern = " + Wizard.dec(0, w), "The pattern's value"]);
     }
     if (chk) {
+      if (gen) p.push("Check");
       p.push(["input", "wire", 1, "check_valid", "1: check check_data"]);
       p.push(["input", "wire", w, "check_data", "The value to check"]);
       p.push(["output", "reg", 1, "checking = 1'b0", "1 once it has a value to follow"]);

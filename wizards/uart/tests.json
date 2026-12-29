@@ -10,6 +10,8 @@
         "file": "uart.v",
         "module_name": "uart_115200",
         "contains": [
+          "    // Send\n",
+          "    // Receive\n",
           "// - That makes 115384.6 baud, 0.16% fast.",
           "// - tx_valid sends tx_data in a cycle when tx_ready is 1.",
           "// - tx_ready is 0 while a byte is sent, and tx_valid is ignored then.",

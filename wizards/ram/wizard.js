@@ -83,11 +83,12 @@ class RamWizard extends Wizard {
         ["output", "reg", w, "read_data = " + s.zero, "The word at addr, a cycle later"]
       ];
     } else {
-      if (two) p = [["input", "wire", 1, "write_clk", "The write port's clock"]];
-      else p = [["input", "wire", 1, "clk", "Acts on its rising edges"]];
+      if (two) p = ["Write port", ["input", "wire", 1, "write_clk", "The write port's clock"]];
+      else p = [["input", "wire", 1, "clk", "Acts on its rising edges"], "Write port"];
       p.push(["input", "wire", 1, "write", "1: write write_data"]);
       p.push(["input", "wire", aw, "write_addr", "The word written"]);
       p.push(["input", "wire", w, "write_data", "The word to write"]);
+      p.push("Read port");
       if (two) p.push(["input", "wire", 1, "read_clk", "The read port's clock"]);
       p.push(["input", "wire", aw, "read_addr", "The word read"]);
       p.push(["output", "reg", w, "read_data = " + s.zero, "read_addr's word, a cycle later"]);

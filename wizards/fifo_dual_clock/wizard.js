@@ -60,11 +60,13 @@ class FifoDualClockWizard extends Wizard {
       ["PW = AW + 1", "a position's width"]
     ]));
     var portList = function (w) { return [
+      "Write side",
       ["input", "wire", 1, "write_clk", "The write side's clock"],
       ["input", "wire", 1, "write_reset", "1: empty it, with read_reset"],
       ["input", "wire", w, "write_data", "The word to store"],
       ["input", "wire", 1, "write", "1: store write_data"],
       ["output", "reg", 1, "full = 1'b0", "1: no room, write is ignored"],
+      "Read side",
       ["input", "wire", 1, "read_clk", "The read side's clock"],
       ["input", "wire", 1, "read_reset", "1: empty it, with write_reset"],
       ["output", "reg", w, "read_data = " + zeroOf(w), "The oldest word, unless empty"],

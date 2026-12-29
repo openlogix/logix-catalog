@@ -11,6 +11,8 @@
         "emphasized": [],
         "summary": "12 MHz, Read only",
         "contains": [
+          "    // Your design\n    input  wire        read,",
+          "    // SD card\n    output wire        cs_n,",
           "if (reset) begin",
           "wire sd_card_reset = 1'b0;",
           "reg [8:0] left = 9'd0;",

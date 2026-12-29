@@ -63,6 +63,7 @@ class SdCardWizard extends Wizard {
     var p = kept([
       ["input", "wire", 1, "clk", Wizard.fmt(mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, start again"],
+      "Your design",
       ["input", "wire", 1, "read", "1: read block, if ready"],
       w(["input", "wire", 1, "write", "1: write block, if ready"]),
       ["input", "wire", 32, "block", "The block's number, from 0"],
@@ -73,6 +74,7 @@ class SdCardWizard extends Wizard {
       ["output", "reg", 1, "ready = 1'b0", "1: the card has started"],
       ["output", "reg", 1, "busy = 1'b0", "1: reading" + (writes ? " or writing" : "")],
       ["output", "reg", 1, "error = 1'b0", "1: no card, or it failed"],
+      "SD card",
       ["output", "wire", 1, "cs_n", "The card's CS (DAT3)"],
       ["output", "wire", 1, "sck", "The card's CLK"],
       ["output", "wire", 1, "mosi", "The card's DI (CMD)"],

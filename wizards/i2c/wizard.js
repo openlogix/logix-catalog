@@ -125,6 +125,7 @@ class I2cWizard extends Wizard {
     var p = [
       ["input", "wire", 1, "clk", s.cMode !== "hard_coded" ? "CLOCK_HZ Hz" : Wizard.fmt(s.mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, back to its start"],
+      "Your design",
       ["input", "wire", 1, "go", "1: start command, if ready"],
       ["input", "wire", 2, "command", "0 start, 1 write, 2 read, 3 stop"],
       ["input", "wire", 8, "tx_data", "The byte to write"],
@@ -133,6 +134,7 @@ class I2cWizard extends Wizard {
       ["output", "reg", 1, "done = 1'b0", "1 for a cycle when a command ends"],
       ["output", "reg", 8, "rx_data = 8'd0", "The byte read last"],
       ["output", "reg", 1, "acked = 1'b0", "1: the target ACKed the last write"],
+      "I2C bus",
       ["inout", "wire", 1, "scl", "I2C clock"],
       ["inout", "wire", 1, "sda", "I2C data"]
     ];

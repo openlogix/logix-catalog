@@ -302,12 +302,14 @@ class UartWizard extends Wizard {
     var p = [["input", "wire", 1, "clk", s.cMode !== "hard_coded" ? "CLOCK_HZ Hz" : Wizard.fmt(s.mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, drop what it holds"]];
     if (hasTx) {
+      if (hasRx) p.push("Send");
       p.push(["input", "wire", 8, "tx_data", "The byte to send"]);
       p.push(["input", "wire", 1, "tx_valid", "1: send tx_data, if tx_ready"]);
       p.push(["output", "wire", 1, "tx_ready", "1: it can take a byte"]);
       p.push(["output", "wire", 1, "tx", "The serial line out"]);
     }
     if (hasRx) {
+      if (hasTx) p.push("Receive");
       p.push(["input", "wire", 1, "rx", "The serial line in"]);
       if (rxFifo) {
         p.push(["output", "wire", 8, "rx_data", "The oldest byte received"]);

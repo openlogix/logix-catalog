@@ -157,6 +157,7 @@ class SpiWizard extends Wizard {
       return [
       ["input", "wire", 1, "clk", s.cMode !== "hard_coded" ? "CLOCK_HZ Hz" : Wizard.fmt(s.mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, back to its start"],
+      "Your design",
       ["input", "wire", 1, "start", "1: start a transfer, if ready"],
       ["input", "wire", w, "tx_data", "The bits to send"],
       // With BITS, two comments are shorter, for 80 columns.
@@ -164,6 +165,7 @@ class SpiWizard extends Wizard {
       ["output", "wire", 1, "ready", "1: it can start a transfer"],
       ["output", "reg", w, "rx_data = " + zeroOf(w), "The bits received last"],
       ["output", "reg", 1, "rx_valid = 1'b0", byBits ? "1 for a cycle: rx_data is new" : "1 for a cycle when rx_data is new"],
+      "SPI device",
       ["output", "wire", 1, "sck", "SPI clock"],
       ["output", "wire", 1, "mosi", "Data to the device"],
       ["input", "wire", 1, "miso", "Data from the device"],

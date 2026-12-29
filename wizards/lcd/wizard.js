@@ -68,8 +68,10 @@ class LcdWizard extends Wizard {
     var p = [
       ["input", "wire", 1, "clk", byClock ? "CLOCK_HZ Hz" : Wizard.fmt(mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, back to its start"],
+      "Your design",
       ["input", "wire", 8, "character", "At position, such as 8'd65 for A"],
       ["output", "reg", pw, "position = " + Wizard.dec(0, pw), "The character it wants"],
+      "LCD",
       ["output", "reg", 1, "rs = 1'b0", "LCD RS: 0 for a command"],
       ["output", "reg", 1, "e = 1'b0", "LCD E: it reads d as E falls"],
       ["output", "reg", 4, "d = 4'd0", "LCD D4 to D7"]

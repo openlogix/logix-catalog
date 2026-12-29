@@ -119,6 +119,10 @@ class SevenSegmentWizard extends Wizard {
       ["input", "wire", 4 * n, "value", n > 1 ? "A hex digit each, digit 0's lowest" : "The hex digit"]
     ];
     if (dots) ports_.push(["input", "wire", n, "dots", n > 1 ? "Each digit's decimal point, lit when 1" : "The decimal point, lit when 1"]);
+    if (dots) {  // Without dots, a group would have one port.
+      ports_.splice(2, 0, "Your design");
+      ports_.push("Display");
+    }
     ports_.push(["output", "wire", sw, "segments", "To the segments' pins"]);
     ports_.push(["output", "wire", n, "digits", "To the digits' pins"]);
     L = L.concat(Wizard.ports(ports_));

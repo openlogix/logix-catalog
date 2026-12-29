@@ -212,6 +212,7 @@ class SpiFlashWizard extends Wizard {
     var p = [
       ["input", "wire", 1, "clk", s.cMode !== "hard_coded" ? "CLOCK_HZ Hz" : Wizard.fmt(s.mhz, 6) + " MHz"],
       ["input", "wire", 1, "reset", "1: stop, start again"],
+      "Your design",
       ["input", "wire", 1, "start", "1: start op, if ready"],
       ["input", "wire", 2, "op", "0: read, 1: program, 2: erase"],
       ["input", "wire", 24, "address", "The first byte's address"],
@@ -221,6 +222,7 @@ class SpiFlashWizard extends Wizard {
       ["output", "reg", 1, "ready = 1'b0", "1: it can start an op"],
       ["output", "reg", 8, "rd_data = 8'd0", "The byte read last"],
       ["output", "reg", 1, "rd_valid = 1'b0", "1 for a cycle when rd_data is new"],
+      "Flash",
       ["output", "wire", 1, "cs_n", "Flash chip select"]
     ];
     if (!cell) p.push(["output", "wire", 1, "sck", "Flash clock"]);

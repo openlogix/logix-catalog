@@ -133,6 +133,22 @@ function checkLayout(where, out) {
   }
 }
 
+// The groups of a module's ports (docs/wizards.md): comment lines of their own
+// in its port list, each with a name of its own and at least two ports.
+function checkPortGroups(where, out) {
+  const header = /^module [\s\S]*?^(?:\) )?\($([\s\S]*?)^\);$|^module \w+ \($([\s\S]*?)^\);$/m.exec(out.text || "");
+  if (!header) return;
+  const groups = [];
+  for (const line of (header[1] ?? header[2]).split("\n")) {
+    const name = /^\s*\/\/ (.*)$/.exec(line)?.[1];
+    if (name) groups.push({ name, ports: 0 });
+    else if (/^\s*(input|output|inout)\b/.test(line) && groups.length) groups[groups.length - 1].ports++;
+  }
+  if (groups.length === 1) fail(where, `its only port group, ${groups[0].name}, needs no name`);
+  if (new Set(groups.map((g) => g.name)).size < groups.length) fail(where, "two port groups have the same name");
+  for (const g of groups) if (g.ports < 2) fail(where, `the port group ${g.name} has ${g.ports} ports, fewer than 2`);
+}
+
 // A Required parameter has no value in the Wizard (the instantiation's is
 // only an example), so no result may come from it, and no warning may speak
 // of the code "as instantiated". For each mode parameter (mode_for), the
@@ -276,6 +292,7 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     }
     checkBetterValues(where, js, wizard, ctx, test.parameters, out);
     checkLayout(where, out);
+    checkPortGroups(where, out);
     const all = (out.text || "") + (out.instantiation || "");
     // A module with a clock and registers has a reset input (docs/wizards.md),
     // but for those in NO_RESET.

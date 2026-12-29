@@ -378,6 +378,29 @@ user's request); points marked (Claude's) were added to them.
   wire named `<module>_<port>`, declared above it; a reset's wire is tied
   to 0, with a comment. The form asks for no net names: people rename the
   wires where they paste the instantiation. (Claude's.)
+- A module's ports are in groups when it has two clear sides, such as the
+  user's design and an SD card, or a write side and a read side: clients
+  draw the groups as sections of the module's symbol, with a line and the
+  group's name at its top (the user's decision, 2026-12-28). A group starts
+  with a comment line of its own in the port list, holding only its name,
+  which `Wizard.ports()` writes for a text in its list:
+  ```verilog
+      input  wire        clk,     // 27 MHz
+      input  wire        reset,   // 1: stop, start again
+      // Your design
+      input  wire        read,    // 1: read block, if ready
+      ...
+      // SD card
+      output wire        cs_n,    // The card's CS (DAT3)
+  ```
+  The clock and reset come first, with no name, unless each side has its
+  own. A name is a word or two: the side by the name of what it connects
+  to (SD card, I2C bus), and "Your design" for the user's. A group has at
+  least two ports, a module at least two groups, and a small module, such
+  as a counter, has none (the tests check the counts). A port keeps its
+  place when groups are added: moving one changes the code, and so marks
+  the modules people have as outdated, while a comment doesn't. (The
+  details are Claude's.)
 - Generic and specific modules: where it makes sense, a Wizard offers
   both, a generic module whose values are set where it's instantiated
   (Verilog parameters, such as the Clock Divider's DIVISOR), so one
