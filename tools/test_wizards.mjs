@@ -134,19 +134,31 @@ function checkLayout(where, out) {
 }
 
 // The groups of a module's ports (docs/wizards.md): comment lines of their own
-// in its port list, each with a name of its own and at least two ports.
+// in its port list, each with a name of its own and at least two ports, and the
+// same groups, with the same ports, in its instantiation's connections.
 function checkPortGroups(where, out) {
   const header = /^module [\s\S]*?^(?:\) )?\($([\s\S]*?)^\);$|^module \w+ \($([\s\S]*?)^\);$/m.exec(out.text || "");
   if (!header) return;
   const groups = [];
   for (const line of (header[1] ?? header[2]).split("\n")) {
     const name = /^\s*\/\/ (.*)$/.exec(line)?.[1];
-    if (name) groups.push({ name, ports: 0 });
-    else if (/^\s*(input|output|inout)\b/.test(line) && groups.length) groups[groups.length - 1].ports++;
+    const port = /^\s*(?:input|output|inout)\b[^/=,]*?(\w+)\s*(?:[=,/]|$)/.exec(line)?.[1];
+    if (name) groups.push({ name, ports: [] });
+    else if (port && groups.length) groups[groups.length - 1].ports.push(port);
+  }
+  const connected = [];
+  for (const line of (out.instantiation || "").split("\n")) {
+    const name = /^    \/\/ (.*)$/.exec(line)?.[1];
+    const port = /^    \.(\w+) *\(.*\),?$/.exec(line)?.[1];
+    if (name) connected.push({ name, ports: [] });
+    else if (port && connected.length) connected[connected.length - 1].ports.push(port);
+  }
+  if (out.instantiation && JSON.stringify(connected) !== JSON.stringify(groups)) {
+    fail(where, `the instantiation's groups are ${JSON.stringify(connected)}, the module's ${JSON.stringify(groups)}`);
   }
   if (groups.length === 1) fail(where, `its only port group, ${groups[0].name}, needs no name`);
   if (new Set(groups.map((g) => g.name)).size < groups.length) fail(where, "two port groups have the same name");
-  for (const g of groups) if (g.ports < 2) fail(where, `the port group ${g.name} has ${g.ports} ports, fewer than 2`);
+  for (const g of groups) if (g.ports.length < 2) fail(where, `the port group ${g.name} has ${g.ports.length} ports, fewer than 2`);
 }
 
 // A Required parameter has no value in the Wizard (the instantiation's is

@@ -214,7 +214,7 @@ class Wizard {
     return items.map(function (p) { return typeof p === "string" ? "    // " + p : lines[next++]; });
   }
 
-  // A port list without the names of its groups.
+  // A list of ports, or of connections, without the names of its groups.
   static portsOnly(items) { return items.filter(function (p) { return typeof p !== "string"; }); }
 
   // Lines with their comments lined up, two spaces after the longest line.
@@ -225,11 +225,12 @@ class Wizard {
   }
 
   // The instantiation of a module, as Verible formats it: its ports' names
-  // aligned. `conns` is a list of [port, net], `overrides` an optional list of
-  // [parameter, value].
+  // aligned. `conns` is a list of [port, net], or a text, the name of the group
+  // the ports after it are in, as in ports(); `overrides` is an optional list
+  // of [parameter, value].
   static instantiation(decls, name, conns, overrides) {
     var width = 0;
-    conns.forEach(function (c) { if (c[0].length > width) width = c[0].length; });
+    Wizard.portsOnly(conns).forEach(function (c) { if (c[0].length > width) width = c[0].length; });
     var lines = decls.slice();
     if (overrides && overrides.length) {
       lines.push(name + " #(");
@@ -241,6 +242,7 @@ class Wizard {
       lines.push(name + " " + name + "_i (");
     }
     conns.forEach(function (c, i) {
+      if (typeof c === "string") { lines.push("    // " + c); return; }
       lines.push("    ." + Wizard.pad(c[0], width) + "(" + c[1] + ")" + (i < conns.length - 1 ? "," : ""));
     });
     lines.push(");");
@@ -251,11 +253,13 @@ class Wizard {
   // its clock port (clk, or the one given) on the net clk, a port in fixed
   // on the board net it names, and every other port on a wire named
   // <module>_<port>, declared above it, which you rename or connect. A reset
-  // input starts tied to 0, so the module runs as it is. `overrides` sets
-  // the module's parameters, as instantiation() takes them.
+  // input starts tied to 0, so the module runs as it is. The ports' groups are
+  // named among the connections too, not among the wires. `overrides` sets the
+  // module's parameters, as instantiation() takes them.
   static wiring(name, list, clock, fixed, overrides) {
     var decls = [], conns = [];
-    Wizard.portsOnly(list).forEach(function (p) {
+    list.forEach(function (p) {
+      if (typeof p === "string") { conns.push(p); return; }
       var port = p[3].split(" ")[0];
       if (port === (clock || "clk")) { conns.push([port, "clk"]); return; }
       if (fixed && fixed[port]) { conns.push([port, fixed[port]]); return; }
@@ -653,7 +657,8 @@ function memorySizeChecks(s) {
 function memoryCode(name, s, L, p, context, params, clock) {
   // The nets of the instantiation have the example sizes.
   var exAw = Wizard.bitsFor(s.exD - 1);
-  var shown = Wizard.portsOnly(p).map(function (q) {
+  var shown = p.map(function (q) {
+    if (typeof q === "string") return q;
     var width = q[2] === "WIDTH" ? s.exW : q[2] === "AW" ? exAw : q[2];
     return [q[0], q[1], width, q[3], q[4]];
   });

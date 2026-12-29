@@ -167,7 +167,7 @@ class RotaryEncoderWizard extends Wizard {
     return {
       text: Wizard.verible(L), file: name + (byParam ? ".sv" : ".v"),
       // The instantiation's count has the example's width.
-      instantiation: Wizard.wiring(name, Wizard.portsOnly(list).map(function (q) {
+      instantiation: Wizard.wiring(name, list.map(function (q) {
         return q[2] === "COUNT_BITS" ? [q[0], q[1], exCb, q[3], q[4]] : q;
       }), null, null, mode === "required" ? [["COUNT_BITS", exCb]] : null),
       results: [{ id: "per_step", label: "Pin changes per step", value: per }]

@@ -393,6 +393,9 @@ user's request); points marked (Claude's) were added to them.
       // SD card
       output wire        cs_n,    // The card's CS (DAT3)
   ```
+  The instantiation has the same names among its connections, which
+  `Wizard.wiring()` writes, but not among the wires above them (the user's
+  decision, 2026-12-28).
   The clock and reset come first, with no name, unless each side has its
   own. A name is a word or two: the side by the name of what it connects
   to (SD card, I2C bus), and "Your design" for the user's. A group has at
