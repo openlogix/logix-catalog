@@ -43,7 +43,7 @@
       "board": "icesugar-pro",
       "parameters": {"module_name": "ddr_output_32", "pins": 32},
       "expect": {
-        "results": {"bits": 64},
+        "results": {"bits": 64, "delay": 3},
         "module_name": "ddr_output_32",
         "contains": ["    ODDRX1F ddr_i (", "        .D1  (fall_q[i]),"]
       }

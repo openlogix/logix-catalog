@@ -6,9 +6,9 @@
 // after the clk edge it takes them on, and `inDelay` is how many clk edges
 // after the one that read rise_data the input cell gives the pair. Measured
 // on boards (tools/hardware_tests.py), since the vendors' documents aren't
-// clear on them.
+// clear on them; the iCE40's come from yosys's model of SB_IO.
 var ICE40 = { out: "SB_IO", in: "SB_IO", outDelay: 0, inDelay: 0 };
-var ECP5 = { out: "ODDRX1F", in: "IDDRX1F", outDelay: 0, inDelay: 1 };
+var ECP5 = { out: "ODDRX1F", in: "IDDRX1F", outDelay: 2, inDelay: 1 };
 var GOWIN = { out: "ODDR", in: "IDDR", outDelay: 2, inDelay: 1 };
 var XC7 = { out: "ODDR", in: "IDDR", outDelay: 0, inDelay: 1 };
 var CELLS = {
