@@ -678,8 +678,8 @@ It prints a line per Wizard, `PASS`, `FAIL` with what differed, `ERROR`,
 or `SKIP` for a Wizard the board can't use (`get_wizards`) or a test whose
 pins the board doesn't list (such as an RGB LED), and ends with the count.
 Name tests to run only those (`spi_flash pwm`). `sd_card`
-needs a card of 4 GB or more in the board's slot: it writes one block, 1 GB
-into the card, and puts back what was in it, so use a card you can lose. `--memory` picks the
+needs a card in the board's slot: it writes one block, 100 MB into the card,
+and puts back what was in it, so use a card you can lose. `--memory` picks the
 board's variant by its memory (`ram` or `flash`), as `board_variant` does;
 without it, the board's first variant is used. A new Wizard gets a test
 there too. On ECP5, the PLL's test needs Logix Engine 2026.12.17 or later:

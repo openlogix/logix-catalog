@@ -15,7 +15,7 @@
           "wire sd_card_reset = 1'b0;",
           "reg [8:0] left = 9'd0;",
           "wire sd_card_cs_n;",
-          "// - It takes SDHC and SDXC cards: 4 GB and up."
+          "// - It takes SD, SDHC and SDXC cards, of any size."
         ],
         "lacks": ["wr_data", "writing", "10'd", "WRITE", "keyword"]
       }
@@ -33,7 +33,16 @@
           "1 for a cycle: wr_data taken",
           "// - With both at 1, it reads."
         ],
-        "lacks": ["9'd"]
+        "lacks": ["[8:0] left"]
+      }
+    },
+    {
+      "name": "iCESugar, cards of 4 GB and up only",
+      "board": "icesugar-1-5",
+      "parameters": {"cards": "large"},
+      "expect": {
+        "contains": ["// - It takes SDHC and SDXC cards: 4 GB and up."],
+        "lacks": ["small", "SIZE", "first_byte"]
       }
     },
     {

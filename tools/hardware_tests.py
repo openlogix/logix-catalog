@@ -1477,8 +1477,8 @@ SCK      .mosi    (flash_mosi),
             v = run(f"reading block 0 again, {i}", "read_card", 0)
             expect("the same bytes", v["sum"], crc)
 
-        # Block 2,000,000 is 1 GB into the card.
-        block = 2_000_000
+        # Block 200,000 is 100 MB into the card.
+        block = 200_000
         d.set("save", 1)
         old = run("reading the block to write", "read_card", block)["sum"]
         d.set("save", 0)
