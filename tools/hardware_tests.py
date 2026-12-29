@@ -156,7 +156,7 @@ def more_tests(Test, Fail, Skip, expect, board):
 
     # ---- ddr_output, ddr_input, ddr_loop: a pin that the FPGA drives and
     # reads itself, so no wire is needed. On iCE40, whose DDR registers are in
-    # the pin's own cell, it takes two pins and a wire: PMOD2's pins 1 and 2
+    # the pin's own cell, it takes two pins and a wire: PMOD2's pins 1 and 7
     # on the iCESugar v1.5. They run on slow_clk, clk / 32 (ddr_loop's is
     # clk / 4 above 50 MHz), so the way out and back in is short next to half
     # a cycle. ----
@@ -166,7 +166,7 @@ def more_tests(Test, Fail, Skip, expect, board):
     ddr_skip = None
     if toolchain == "ice40":
         ddr_ports = [("output pin_out", [("pin_out", pmod["pins"][0])]),
-                     ("inout pin_in", [("pin_in", pmod["pins"][1])])] if pmod else []
+                     ("inout pin_in", [("pin_in", pmod["pins"][4])])] if pmod else []
         ddr_skip = None if pmod else "no pmod2 for its wire"
         ddr_pad = "  assign pin_out = to_pin;"
         ddr_back = "pin_in"
