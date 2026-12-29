@@ -1446,6 +1446,145 @@ SCK      .mosi    (flash_mosi),
                ("sf_address", "address"), ("sf_length", "length")],
         check=check_spi_flash))
 
+    # ---- sd_card: read, write and read back a block of a real card ----
+    # A card must be in the slot. It writes one block and then puts back what
+    # was in it, but a test that stops halfway may leave it changed.
+    def check_sd_card(d, made):
+        end = time.time() + 5
+        while not d.get("ready"):
+            if time.time() > end:
+                raise Fail("no card, or it doesn't start")
+            time.sleep(0.1)
+
+        def run(what, op, block):
+            """Reads (op read_card) or writes a block; returns its values."""
+            d.set("block", block)
+            d.pulse(op)
+            time.sleep(0.3)
+            v = d.read()
+            expect(f"{what}: busy", v["busy"], 0)
+            expect(f"{what}: error", v["error"], 0)
+            expect(f"{what}: bytes", v["count"], 512)
+            return v
+
+        us = 1e6 / hz
+        v = run("reading block 0", "read_card", 0)
+        print(f"      block 0 ends with {v['last2']:04X}; started in "
+              f"{v['start_cycles'] * us / 1000:.1f} ms; read in "
+              f"{v['cycles'] * us:.0f} us")
+        crc = v["sum"]
+        for i in range(20):
+            v = run(f"reading block 0 again, {i}", "read_card", 0)
+            expect("the same bytes", v["sum"], crc)
+
+        # Block 2,000,000 is 1 GB into the card.
+        block = 2_000_000
+        d.set("save", 1)
+        old = run("reading the block to write", "read_card", block)["sum"]
+        d.set("save", 0)
+        slowest = 0
+        try:
+            for seed in (0x00, 0xFF, 0x5A):
+                d.set("seed", seed)
+                v = run(f"writing pattern {seed:02X}", "write_card", block)
+                slowest = max(slowest, v["cycles"])
+                v = run(f"reading pattern {seed:02X}", "read_card", block)
+                expect(f"wrong bytes of pattern {seed:02X}", v["wrong"], 0)
+        finally:
+            d.set("restore", 1)
+            run("putting the block back", "write_card", block)
+        v = run("reading it", "read_card", block)
+        expect("the block as it was", v["sum"], old)
+        print(f"      slowest write {slowest * us / 1000:.1f} ms")
+
+        # A block past the card's end is an error, and the card starts again.
+        d.set("block", 0xFFFFFFFF)
+        d.pulse("read_card")
+        time.sleep(2)
+        v = d.read()
+        expect("past the end: error", v["error"], 1)
+        expect("past the end: ready again", v["ready"], 1)
+        v = run("reading after an error", "read_card", 0)
+        expect("the same bytes after an error", v["sum"], crc)
+
+    card = resource(board, "sd_card") or {}
+    tests.append(Test("sd_card", "sd_card",
+                      {"access": "read_write", "clock_mhz": board["mhz"]}, """
+  wire sd_read = 1'b0;
+  wire sd_write = 1'b0;
+  wire sd_save = 1'b0;     // 1: a read keeps its bytes in mem.
+  wire sd_restore = 1'b0;  // 1: a write takes its bytes from mem.
+  wire [31:0] sd_block = 32'd0;
+  wire [7:0] sd_seed = 8'd0;
+  wire [7:0] rd_data;
+  wire rd_valid, wr_taken, sd_ready, sd_busy, sd_error;
+  reg [9:0] count = 10'd0;
+  reg [9:0] wrong = 10'd0;
+  reg [15:0] last2 = 16'd0;
+  reg [31:0] sum = 32'd0;
+  reg [31:0] cycles = 32'd0;
+  reg [31:0] start_cycles = 32'd0;
+  reg started = 1'b0;
+  reg [7:0] mem[0:511];
+  reg [7:0] kept = 8'd0;
+  wire [7:0] pattern = count[7:0] ^ {7'd0, count[8]} ^ sd_seed;
+  always @(posedge clk) begin
+    if (rd_valid && sd_save) mem[count[8:0]] <= rd_data;
+    kept <= mem[count[8:0]];
+  end
+  sd_card sd_card_i (
+      .clk     (clk),
+      .reset   (1'b0),
+      .read    (sd_read),
+      .write   (sd_write),
+      .block   (sd_block),
+      .rd_data (rd_data),
+      .rd_valid(rd_valid),
+      .wr_data (sd_restore ? kept : pattern),
+      .wr_taken(wr_taken),
+      .ready   (sd_ready),
+      .busy    (sd_busy),
+      .error   (sd_error),
+      .cs_n    (sd_dat3),
+      .sck     (sd_clk),
+      .mosi    (sd_cmd),
+      .miso    (sd_dat0)
+  );
+  always @(posedge clk) begin
+    if (sd_ready) started <= 1'b1;
+    if (!started && !sd_ready) start_cycles <= start_cycles + 32'd1;
+    if (sd_busy) cycles <= cycles + 32'd1;
+    if ((sd_read || sd_write) && sd_ready) begin
+      count <= 10'd0;
+      wrong <= 10'd0;
+      sum <= 32'd0;
+      cycles <= 32'd0;
+    end else if (rd_valid || wr_taken) begin
+      count <= count + 10'd1;
+      if (rd_valid) begin
+        last2 <= {last2[7:0], rd_data};
+        sum <= {sum[30:0], sum[31]} + {24'd0, rd_data};
+        if (rd_data != pattern) wrong <= wrong + 10'd1;
+      end
+    end
+  end
+""" + "".join(f"  assign {r['name']} = 1'b{int(r['level'] == 'high')};\n"
+              for r in card.get("requires", []) if r["type"] == "drive"),
+        ports=[(f"{d} sd_{n}", [(f"sd_{n}", card.get(n, "0"))])
+               for d, n in (("output", "clk"), ("output", "cmd"),
+                            ("input", "dat0"), ("output", "dat3"))]
+        + [(f"output {r['name']}", [(r["name"], r["pins"][0])])
+           for r in card.get("requires", []) if r["type"] == "drive"],
+        skip=None if card else "no SD card slot",
+        watch=[("sd_ready", "ready"), ("sd_busy", "busy"),
+               ("sd_error", "error"), ("count", "count"), ("wrong", "wrong"),
+               ("last2", "last2"), ("sum", "sum"), ("cycles", "cycles"),
+               ("start_cycles", "start_cycles")],
+        drive=[("sd_read", "read_card"), ("sd_write", "write_card"),
+               ("sd_save", "save"), ("sd_restore", "restore"),
+               ("sd_block", "block"), ("sd_seed", "seed")],
+        check=check_sd_card))
+
     # ---- rgb_led: builds with SB_RGBA_DRV; colors set, nothing to read ----
     def check_rgb(d, made):
         for r, g, b in ((255, 0, 0), (0, 255, 0), (0, 0, 255), (0, 0, 0)):

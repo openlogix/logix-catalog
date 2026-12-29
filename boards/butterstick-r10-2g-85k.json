@@ -73,6 +73,22 @@
         "kind": "amaranth",
         "ref": "github.com/amaranth-lang/amaranth-boards amaranth_boards/butterstick.py @ f270d210e36b"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "B13",
+      "cmd": "A13",
+      "dat0": "C12",
+      "dat1": "A12",
+      "dat2": "D14",
+      "dat3": "A14",
+      "detect": "B15",
+      "detect_active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/gregdavill/butterstick hardware/ButterStick_r1.0/fileIO.kicad_sch"
+      }
     }
   }
 }

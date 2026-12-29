@@ -1,0 +1,79 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: read only",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "file": "sd_card.v",
+        "module_name": "sd_card",
+        "results": {"sck_hz": 6000000},
+        "emphasized": [],
+        "summary": "12 MHz, Read only",
+        "contains": [
+          "if (reset) begin",
+          "wire sd_card_reset = 1'b0;",
+          "reg [8:0] left = 9'd0;",
+          "wire sd_card_cs_n;",
+          "// - It takes SDHC and SDXC cards: 4 GB and up."
+        ],
+        "lacks": ["wr_data", "writing", "10'd", "WRITE", "keyword"]
+      }
+    },
+    {
+      "name": "iCESugar, reads and writes",
+      "board": "icesugar-1-5",
+      "parameters": {"access": "read_write"},
+      "expect": {
+        "results": {"sck_hz": 6000000},
+        "summary": "12 MHz, Read and write",
+        "contains": [
+          "reg [9:0] left = 10'd0;",
+          "tx_n <= ~8'h58;",
+          "1 for a cycle: wr_data taken",
+          "// - With both at 1, it reads."
+        ],
+        "lacks": ["9'd"]
+      }
+    },
+    {
+      "name": "100 MHz: SCK at 25 MHz, and up to 400 kHz at first",
+      "board": "arty-a7-35t",
+      "parameters": {"clock_mhz": 100},
+      "expect": {
+        "results": {"sck_hz": 25000000},
+        "contains": [
+          "fast ? 7'd1 : 7'd124",
+          "SCK is up to 400 kHz while the card starts, then 25 MHz."
+        ]
+      }
+    },
+    {
+      "name": "SCK is never faster than asked",
+      "board": "icesugar-1-5",
+      "parameters": {"clock_mhz": 27, "sck_hz": 10000000},
+      "expect": {"results": {"sck_hz": 6750000}}
+    },
+    {
+      "name": "A module name that isn't Verilog",
+      "board": "icesugar-1-5",
+      "parameters": {"module_name": "sd card"},
+      "expect": {"error": "isn't a Verilog name"}
+    },
+    {
+      "name": "Tang Nano 9K: the board's own card slot",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {},
+      "expect": {
+        "results": {"sck_hz": 13500000},
+        "contains": [
+          ".cs_n    (sd_dat3)",
+          ".sck     (sd_clk)",
+          ".mosi    (sd_cmd)",
+          ".miso    (sd_dat0)"
+        ],
+        "lacks": ["wire sd_card_cs_n"]
+      }
+    }
+  ]
+}

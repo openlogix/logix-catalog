@@ -66,6 +66,22 @@
         "kind": "amaranth",
         "ref": "github.com/amaranth-lang/amaranth-boards amaranth_boards/icepi_zero.py @ f270d210e36b"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "P15",
+      "cmd": "N16",
+      "dat0": "P14",
+      "dat1": "R14",
+      "dat2": "M15",
+      "dat3": "M14",
+      "detect": "M16",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/cheyao/icepi-zero hardware/v1.4/sd.kicad_sch"
+      },
+      "user_notes": "For board revisions 1.2 and later. On 1.0 and 1.1, clk is N16 and cmd is P15."
     }
   }
 }

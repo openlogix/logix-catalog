@@ -53,6 +53,20 @@
         "kind": "amaranth",
         "ref": "github.com/amaranth-lang/amaranth-boards amaranth_boards/icesugar_pro.py @ f270d210e36b"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "J12",
+      "cmd": "H12",
+      "dat0": "K12",
+      "dat1": "L12",
+      "dat2": "F12",
+      "dat3": "G12",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/wuxx/icesugar-pro schematic/iCESugar-Pro-v1.3.pdf"
+      }
     }
   }
 }

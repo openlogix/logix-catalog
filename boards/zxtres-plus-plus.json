@@ -36,6 +36,18 @@
         "kind": "maker",
         "ref": "github.com/zxtres/test_carta_ajuste constraints/pines_zxtres.xdc (lines 17-19)"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "M6",
+      "cmd": "L4",
+      "dat0": "M5",
+      "dat3": "L5",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "maker",
+        "ref": "github.com/zxtres/zxspectrum exp28/constraints/pines_zxtres.xdc"
+      }
     }
   }
 }

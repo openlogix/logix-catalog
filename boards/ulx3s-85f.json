@@ -108,6 +108,21 @@
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/radiona_ulx3s.py @ c0181f6d3d2e"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "H2",
+      "cmd": "J1",
+      "dat0": "J3",
+      "dat1": "H1",
+      "dat2": "K1",
+      "dat3": "K2",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "maker",
+        "ref": "github.com/emard/ulx3s doc/constraints/ulx3s_v20.lpf; schematic v3.1.7"
+      },
+      "user_notes": "For board versions 2.0 and later: earlier ones have other pins. The slot's lines are also wired to the board's ESP32, which must leave them alone."
     }
   }
 }

@@ -157,6 +157,31 @@
         "ref": "github.com/Digilent/digilent-xdc Nexys-A7-100T-Master.xdc @ c8644a9fe31c"
       }
     },
+    "sd": {
+      "type": "sd_card",
+      "clk": "B1",
+      "cmd": "C1",
+      "dat0": "C2",
+      "dat1": "E1",
+      "dat2": "F1",
+      "dat3": "D2",
+      "detect": "A1",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "maker",
+        "ref": "github.com/Digilent/digilent-xdc Nexys-A7-100T-Master.xdc; Nexys A7 reference manual, section 11"
+      },
+      "requires": [
+        {
+          "type": "drive",
+          "name": "sd_reset",
+          "pins": ["E2"],
+          "level": "low",
+          "io_standard": "LVCMOS33",
+          "why": "Turns on the card slot's power."
+        }
+      ]
+    },
     "ja": {
       "type": "pmod",
       "pins": ["C17", "D18", "E18", "G17", "D17", "E17", "F18", "G18"],

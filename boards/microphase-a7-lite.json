@@ -62,6 +62,20 @@
       "io_standard": "LVCMOS33",
       "source": {"kind": "schematic", "ref": "MicroPhase A7-LITE_R11.pdf"},
       "user_notes": "The board's own USB serial chip, a CH340, apart from the chip that programs the board: computers may list a serial port for each, and this is the CH340's."
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "U7",
+      "cmd": "AA8",
+      "dat0": "W9",
+      "dat1": "Y9",
+      "dat2": "Y7",
+      "dat3": "Y8",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/MicroPhase/fpga-docs schematic/A7-LITE_R11.pdf"
+      }
     }
   }
 }

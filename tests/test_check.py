@@ -196,6 +196,19 @@ class Catalog(unittest.TestCase):
         b["resources"]["pmod"] = {"type": "pmod", "pins": ["37", "2", "3", "4", "5", "6", "7", "8"]}
         self.assertEqual(problems(b), [])
 
+    def test_sd_card(self):
+        b = copy.deepcopy(GOOD)
+        spi = {"type": "sd_card", "clk": "42", "cmd": "38", "dat0": "43", "dat3": "36"}
+        for more in [{}, {"dat1": "31", "dat2": "28"}, {"detect": "32"}, {"detect": "32", "detect_active": "low"}]:
+            b["resources"]["sd"] = {**spi, **more}
+            self.assertEqual(problems(b), [], more)
+        # detect_active goes only with detect.
+        b["resources"]["sd"] = {**spi, "detect_active": "low"}
+        self.assertTrue(problems(b))
+        for left_out in ["clk", "cmd", "dat0", "dat3"]:
+            b["resources"]["sd"] = {k: v for k, v in spi.items() if k != left_out}
+            self.assertTrue(problems(b), left_out)
+
     def test_usb_direct(self):
         b = copy.deepcopy(GOOD)
         b["resources"]["usb"] = {"type": "usb_direct", "dp": "42", "dn": "38", "pull_up": "43", "pull_up_active": "high"}

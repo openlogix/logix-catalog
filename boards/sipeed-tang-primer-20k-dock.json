@@ -47,6 +47,19 @@
       "active": "low",
       "io_standard": "LVCMOS15",
       "source": {"kind": "schematic", "ref": "Sipeed Tang Primer 20K Dock schematic"}
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "N10",
+      "cmd": "R14",
+      "dat0": "M8",
+      "dat1": "M7",
+      "dat2": "M10",
+      "dat3": "N11",
+      "detect": "D15",
+      "detect_active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "dl.sipeed.com Tang_Primer_20K_SOM-3961_Schematic.pdf"}
     }
   }
 }

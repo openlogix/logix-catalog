@@ -15,6 +15,19 @@
   ],
   "resources": {
     "clk": {"type": "clock", "pin": "H11", "mhz": 27, "io_standard": "LVCMOS33"},
+    "sd": {
+      "type": "sd_card",
+      "clk": "N10",
+      "cmd": "R14",
+      "dat0": "M8",
+      "dat1": "M7",
+      "dat2": "M10",
+      "dat3": "N11",
+      "detect": "D15",
+      "detect_active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "dl.sipeed.com Tang_Primer_20K_SOM-3961_Schematic.pdf"}
+    },
     "j2": {
       "type": "pmod",
       "pins": ["F15", "D16", "C9", "L12", "E16", "E14", "A9", "J11"],

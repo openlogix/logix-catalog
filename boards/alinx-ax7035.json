@@ -54,6 +54,18 @@
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/alinx_ax7035.py @ c0181f6d3d2e"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "N15",
+      "cmd": "P15",
+      "dat0": "P16",
+      "dat1": "R17",
+      "dat2": "N14",
+      "dat3": "N13",
+      "detect": "R16",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "maker", "ref": "Alinx AX7035 user manual, the SD card slot"}
     }
   }
 }

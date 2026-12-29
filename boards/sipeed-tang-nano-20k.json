@@ -48,6 +48,18 @@
       "ai_hints": [
         "The buttons are on the FPGA's MODE0 (pin 88) and MODE1 (pin 87) pins, pulled low by 1K."
       ]
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "83",
+      "cmd": "82",
+      "dat0": "84",
+      "dat1": "85",
+      "dat2": "80",
+      "dat3": "81",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "dl.sipeed.com Tang_Nano_20K_3923_Schematics.pdf"},
+      "user_notes": "DAT1 and DAT2 are also on the board's headers."
     }
   }
 }

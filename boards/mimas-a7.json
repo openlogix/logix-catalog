@@ -82,6 +82,17 @@
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/numato_mimas_a7.py @ c0181f6d3d2e"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "R16",
+      "cmd": "T18",
+      "dat0": "P15",
+      "dat1": "P14",
+      "dat2": "R17",
+      "dat3": "R18",
+      "io_standard": "LVCMOS33",
+      "source": {"kind": "schematic", "ref": "Numato Mimas A7 V3.1 schematic, sheets 4 and 10"}
     }
   }
 }

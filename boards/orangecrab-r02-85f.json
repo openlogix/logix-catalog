@@ -50,6 +50,22 @@
         "kind": "litex",
         "ref": "github.com/litex-hub/litex-boards litex_boards/platforms/gsd_orangecrab.py @ c0181f6d3d2e"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "K1",
+      "cmd": "K2",
+      "dat0": "J1",
+      "dat1": "K3",
+      "dat2": "L3",
+      "dat3": "M1",
+      "detect": "L1",
+      "detect_active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/orangecrab-fpga/orangecrab-hardware OrangeCrab_r0.2.1_sch.pdf"
+      }
     }
   }
 }

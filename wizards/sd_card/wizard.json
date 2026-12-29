@@ -1,0 +1,71 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "SD Card Wizard",
+  "description": "Reads and writes an SD or microSD card, a 512-byte block at a time.",
+  "group": "memory",
+  "api": 2,
+  "context": 1,
+  "version": 1,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
+  "requires": [],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "sd_card",
+      "help": "The module's name, and its file's."
+    },
+    {
+      "id": "clock_mhz",
+      "label": "Clock",
+      "type": "number",
+      "unit": "MHz",
+      "min": 1,
+      "max": 1000,
+      "default": 12,
+      "suggestions": "board_clocks",
+      "arrows": false,
+      "help": "The frequency of the clock the module runs on, such as the board's clock."
+    },
+    {
+      "id": "sck_hz",
+      "label": "SCK frequency",
+      "type": "number",
+      "unit": "Hz",
+      "min": 400000,
+      "max": 25000000,
+      "default": 25000000,
+      "suggestions": [1000000, 4000000, 10000000, 25000000],
+      "arrows": false,
+      "help": "The card's clock once it has started. The frequency made is never higher, and at most half the clock. Every card takes 25 MHz; choose less for a card on long wires."
+    },
+    {
+      "id": "access",
+      "label": "Access",
+      "type": "choice",
+      "default": "read",
+      "choices": [
+        {"value": "read", "label": "Read only", "help": "It can never change the card."},
+        {
+          "value": "read_write",
+          "label": "Read and write",
+          "help": "Writing to a block replaces what it had, which can damage the files on the card."
+        }
+      ],
+      "help": "It works with the card's blocks, not with its files."
+    }
+  ],
+  "summary": ["{clock_mhz}", "{access}"],
+  "ai_hints": [
+    "It has no file system: a block is 512 bytes, by its number from the card's start.",
+    "Writing replaces whole blocks: write only to a card whose contents can be lost.",
+    "Only SDHC and SDXC cards (4 GB and up) work; others, and no card, show as error.",
+    "Wait for ready, pulse read with block, then take 512 bytes with rd_valid.",
+    "Check error once busy goes back to 0: a failed read may have given some bytes.",
+    "Bytes come at least 16 clocks apart and can't be paused: use a FIFO if needed.",
+    "The card takes up to a second to start, and up to half a second to write a block.",
+    "A board's slot is its sd_card resource: dat3 is cs_n, cmd mosi and dat0 miso."
+  ]
+}

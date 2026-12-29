@@ -66,6 +66,15 @@
       "active": "low",
       "io_standard": "LVCMOS25",
       "source": {"kind": "maker", "ref": "github.com/Basman74/FleaFPGA-Ohm FleaFPGA_Ohm_A5.lpf"}
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "C3",
+      "cmd": "B2",
+      "dat0": "C2",
+      "dat3": "B3",
+      "io_standard": "LVCMOS25",
+      "source": {"kind": "maker", "ref": "FleaFPGA_Ohm_A5.lpf, as copied in github.com/f32c/f32c"}
     }
   }
 }

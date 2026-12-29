@@ -51,6 +51,19 @@
       "io_standard": "LVCMOS18",
       "source": {"kind": "schematic", "ref": "Sipeed Tang Nano 9K schematic"},
       "ai_hints": ["The button on pin 4 is also the FPGA's JTAGSEL_N pin."]
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "36",
+      "cmd": "37",
+      "dat0": "39",
+      "dat3": "38",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "dl.sipeed.com Tang_Nano_9k_3672_Schematic.pdf and Tang_nano_9K_3674_schematics.pdf"
+      },
+      "user_notes": "The card's DAT1 and DAT2 aren't wired. Header J5's pins 1 to 4 are the slot's four pins too."
     }
   }
 }

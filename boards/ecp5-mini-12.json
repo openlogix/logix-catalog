@@ -52,6 +52,22 @@
         "kind": "schematic",
         "ref": "github.com/joshajohnson/ecp5-mini hardware/0.2 (KiCad)"
       }
+    },
+    "sd": {
+      "type": "sd_card",
+      "clk": "C10",
+      "cmd": "D10",
+      "dat0": "B10",
+      "dat1": "A10",
+      "dat2": "B11",
+      "dat3": "A11",
+      "detect": "A12",
+      "detect_active": "low",
+      "io_standard": "LVCMOS33",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/joshajohnson/ecp5-mini hardware/0.2 (KiCad)"
+      }
     }
   }
 }
