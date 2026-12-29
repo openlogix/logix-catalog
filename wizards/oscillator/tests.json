@@ -139,9 +139,10 @@
     {
       "name": "Arty A7: the configuration clock, its only frequency",
       "board": "arty-a7-35t",
-      "parameters": {"frequency_mhz": 10},
+      "parameters": {},
       "expect": {
         "results": {"frequency_mhz": 65, "tolerance": "± 50", "range": "32.5 MHz to 97.5 MHz"},
+        "summary": "65 MHz",
         "module_name": "oscillator_65mhz",
         "contains": [
           "  STARTUPE2 osc_i (",

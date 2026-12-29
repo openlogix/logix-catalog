@@ -24,6 +24,8 @@ var GOWIN = {
   "GW2A-18C": { cell: "OSC", base: 250, tolerance: 20, start: 12.5 }
 };
 // Xilinx DS181, DS189 (CFGMCLK); the Zynq-7000's datasheet doesn't give it.
+// Its one frequency is fixed, so its boards' forms have no Frequency field
+// (wizard.json's families).
 var XC7 = { cell: "STARTUPE2", mhz: [65], tolerance: 50, start: 65 };
 
 // The FPGA's oscillator, or null.
@@ -106,15 +108,20 @@ class OscillatorWizard extends Wizard {
     return osc ? { frequency_mhz: osc.start } : {};
   }
 
+  // Without a frequency, it's a module for Xilinx.
+  summary(values, definition) {
+    return super.summary(values, definition) || freqText(XC7.start * 1e6);
+  }
+
   run(params, context) {
     var why = this.available(context);
     if (why) return { error: why };
     var name = params.module_name;
     var bad = Wizard.badName("module name", name);
     if (bad) return { error: bad };
-    var asked = Number(params.frequency_mhz);
-    if (!(asked > 0)) return { error: "The frequency must be a number above 0 MHz." };
     var osc = oscillatorOf(context);
+    var asked = osc === XC7 ? osc.start : Number(params.frequency_mhz);
+    if (!(asked > 0)) return { error: "The frequency must be a number above 0 MHz." };
     var choices = choicesOf(osc);
     // The closest by ratio, so 1 MHz is nearer to 6 MHz than to 10 kHz.
     function off(c) { return Math.abs(Math.log(c.mhz / asked)); }

@@ -20,6 +20,7 @@
       "id": "frequency_mhz",
       "label": "Frequency",
       "type": "number",
+      "families": ["ice40", "ecp5", "gw1n", "gw2a"],
       "unit": "MHz",
       "min": 0.01,
       "max": 200,
@@ -34,6 +35,7 @@
     "Not for a UART, video or USB: the real frequency can be 10% to 50% off, by FPGA.",
     "Prefer the board's clock when there is one: it's exact, and the PLL Wizard starts from it.",
     "Signals between this clock and the board's need a synchronizer or a dual-clock FIFO.",
+    "On Xilinx there's no frequency_mhz: the oscillator's only frequency is 65 MHz.",
     "On Xilinx, add the create_clock line of the module's comment to the .xdc file.",
     "On Xilinx, a design can't have this module and the SPI Flash Wizard's."
   ]
