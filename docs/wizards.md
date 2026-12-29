@@ -702,7 +702,10 @@ or `SKIP` for a Wizard the board can't use (`get_wizards`) or a test whose
 pins the board doesn't list (such as an RGB LED), and ends with the count.
 Name tests to run only those (`spi_flash pwm`). `sd_card`
 needs a card in the board's slot: it writes one block, 100 MB into the card,
-and puts back what was in it, so use a card you can lose. `--memory` picks the
+and puts back what was in it, so use a card you can lose. The DDR I/O
+Wizard's tests (`ddr_output`, `ddr_input`, `ddr_loop`) use one pin that the
+FPGA drives and reads back, except on the iCESugar v1.5, which needs a wire
+between pins 1 and 2 of its PMOD2. `--memory` picks the
 board's variant by its memory (`ram` or `flash`), as `board_variant` does;
 without it, the board's first variant is used. A new Wizard gets a test
 there too. On ECP5, the PLL's test needs Logix Engine 2026.12.17 or later:

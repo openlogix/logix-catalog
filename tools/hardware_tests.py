@@ -154,6 +154,191 @@ def more_tests(Test, Fail, Skip, expect, board):
                       watch=[("ups", "ups")], drive=[],
                       check=check_oscillator))
 
+    # ---- ddr_output, ddr_input, ddr_loop: a pin that the FPGA drives and
+    # reads itself, so no wire is needed. On iCE40, whose DDR registers are in
+    # the pin's own cell, it takes two pins and a wire: PMOD2's pins 1 and 2
+    # on the iCESugar v1.5. They run on slow_clk, clk / 32 (ddr_loop's is
+    # clk / 4 above 50 MHz), so the way out and back in is short next to half
+    # a cycle. ----
+    toolchain = board["toolchain"]
+    leds = resource(board, "leds")
+    pmod = board["resources"].get("pmod2")
+    ddr_skip = None
+    if toolchain == "ice40":
+        ddr_ports = [("output pin_out", [("pin_out", pmod["pins"][0])]),
+                     ("inout pin_in", [("pin_in", pmod["pins"][1])])] if pmod else []
+        ddr_skip = None if pmod else "no pmod2 for its wire"
+        ddr_pad = "  assign pin_out = to_pin;"
+        ddr_back = "pin_in"
+    else:
+        ddr_ports = [("inout pad", [("pad", leds["pins"][0])])] if leds else []
+        ddr_skip = None if leds else "no LED, whose pin it uses"
+        cell, port, off = {"ecp5": ("BB", "B", "T"), "gowin": ("IOBUF", "IO", "OEN"),
+                           "openxc7": ("IOBUF", "IO", "T")}[toolchain]
+        ddr_pad = (f"  wire from_pin;\n  {cell} pad_i (.I(to_pin), .{off}(1'b0), "
+                   f".O(from_pin), .{port}(pad));")
+        ddr_back = "from_pin"
+    ddr_in_kind = "inout" if toolchain == "ice40" else "input"
+
+    def ddr_clock(bit):
+        buf = {"ice40": "SB_GB slow_i (.USER_SIGNAL_TO_GLOBAL_BUFFER(div[{0}]), "
+                        ".GLOBAL_BUFFER_OUTPUT(slow_clk));",
+               "ecp5": "DCCA slow_i (.CLKI(div[{0}]), .CE(1'b1), .CLKO(slow_clk));"}.get(
+                   toolchain, "BUFG slow_i (.I(div[{0}]), .O(slow_clk));")
+        return ("""
+  reg [4:0] div = 5'd0;
+  always @(posedge clk) div <= div + 5'd1;
+  wire slow_clk;
+  wire to_pin;
+  """ + buf.format(bit) + "\n" + ddr_pad)
+
+    # Two markers: rise_sent is 1 while t is 1, fall_sent while t is 33. Each
+    # signal of `nets` is recorded for the 16 cycles that start with t at 1,
+    # and with it at 33.
+    def ddr_record(nets):
+        out = """
+  reg [5:0] t = 6'd0;
+  reg rise_sent = 1'b0, fall_sent = 1'b0;
+  always @(posedge slow_clk) begin
+    t <= t + 6'd1;
+    rise_sent <= t == 6'd0;
+    fall_sent <= t == 6'd32;
+  end
+"""
+        for n in nets:
+            out += f"""  reg [15:0] {n}_last = 16'd0, {n}_a = 16'd0, {n}_b = 16'd0;
+  always @(posedge slow_clk) begin
+    {n}_last <= {{{n}_last[14:0], {n}}};
+    if (t == 6'd17) {n}_a <= {n}_last;
+    if (t == 6'd49) {n}_b <= {n}_last;
+  end
+"""
+        return out
+
+    def ddr_check(d, wants):
+        time.sleep(0.3)
+        got = d.read()
+        for name, cycle in wants.items():
+            bits = f"{got[name]:016b}"
+            seen = [i + 1 for i, b in enumerate(bits) if b == "1"]
+            expect(f"{name}: the cycles where it's 1", seen, [cycle] if cycle else [])
+
+    def ddr_watch(nets):
+        return [(f"{n}_{m}", f"{n}_{m}") for n in nets for m in "ab"]
+
+    # The pin, read by plain flip-flops: its level just before each edge.
+    def check_ddr_output(d, made):
+        at = 3 + result(made, "Delay")
+        ddr_check(d, {"high_a": at, "low_a": 0, "high_b": 0, "low_b": at})
+
+    tests.append(Test("ddr_output", "ddr_io", {}, ddr_clock(4) + ddr_record(["high", "low"]) + f"""
+  ddr_output ddr_i (
+      .clk      (slow_clk),
+      .reset    (1'b0),
+      .rise_data(rise_sent),
+      .fall_data(fall_sent),
+      .pins     (to_pin)
+  );
+  reg low = 1'b0, high_half = 1'b0, high = 1'b0;
+  always @(negedge slow_clk) high_half <= {ddr_back};
+  always @(posedge slow_clk) begin
+    high <= high_half;
+    low <= {ddr_back};
+  end
+""", watch=ddr_watch(["high", "low"]), drive=[], check=check_ddr_output,
+        ports=ddr_ports, skip=ddr_skip))
+
+    # A plain flip-flop drives the pin, changing far from slow_clk's edges:
+    # high across a rising edge for the first marker, and a falling edge for
+    # the second.
+    def check_ddr_input(d, made):
+        delay = result(made, "Delay")
+        ddr_check(d, {"rise_a": 2 + delay, "fall_a": 0, "rise_b": 0, "fall_b": 1 + delay})
+
+    tests.append(Test("ddr_input", "ddr_io", {"direction": "input", "module_name": "ddr_input"},
+                      ddr_clock(4) + ddr_record(["rise", "fall"]) + f"""
+  wire rise, fall;
+  ddr_input ddr_i (
+      .clk      (slow_clk),
+      .reset    (1'b0),
+      .pins     ({ddr_back}),
+      .rise_data(rise),
+      .fall_data(fall)
+  );
+  reg level = 1'b0;
+  assign to_pin = level;
+  always @(posedge clk) begin
+    if (div == 5'd6) level <= rise_sent;
+    if (div == 5'd22) level <= fall_sent;
+  end
+""", watch=ddr_watch(["rise", "fall"]), drive=[], check=check_ddr_input,
+        ports=ddr_ports, skip=ddr_skip))
+
+    # Random bits out through one module and back through the other. The
+    # input reads each half cycle's bit on the edge that ends it, so
+    # rise_data comes back as fall_data, and fall_data as the next pair's
+    # rise_data.
+    def check_ddr_loop(d, made):
+        time.sleep(1)
+        got = d.read()
+        if got["bits"] < 1000:
+            raise Fail(f"only {got['bits']} pairs of bits compared")
+        expect("wrong pairs", got["wrong"], 0)
+        # Then with the bits sent changed after the copy that they're
+        # compared with, so the errors count.
+        d.set("spoil", 1)
+        time.sleep(0.5)
+        if d.get("wrong") < 1000:
+            raise Fail("spoiled bits weren't counted as wrong")
+
+    fast = board["mhz"] > 50
+    loop_clock = ddr_clock(1) if fast else """
+  wire slow_clk = clk;
+  wire to_pin;
+""" + ddr_pad
+
+    def ddr_loop_body(made):
+        # Taken on edge E, on the pin from E + delay, read by the falling edge
+        # in that cycle, whose pair is E + delay's.
+        out = result(made, "Delay")
+        back = {"ice40": 1}.get(toolchain, 2)
+        n = out + back
+        return loop_clock + f"""
+  reg [15:0] lfsr = 16'd1;
+  always @(posedge slow_clk) lfsr <= {{lfsr[13:0], lfsr[15:14] ^ lfsr[13:12] ^ {{lfsr[12:11]}} ^ lfsr[10:9]}};
+  wire spoil = 1'b0;
+  wire rise_back, fall_back;
+  ddr_output out_i (
+      .clk      (slow_clk),
+      .reset    (1'b0),
+      .rise_data(lfsr[0] ^ spoil),
+      .fall_data(lfsr[1]),
+      .pins     (to_pin)
+  );
+  ddr_input in_i (
+      .clk      (slow_clk),
+      .reset    (1'b0),
+      .pins     ({ddr_back}),
+      .rise_data(rise_back),
+      .fall_data(fall_back)
+  );
+  // The bits sent, some cycles ago: rise_was[k] is k + 1 cycles old.
+  reg [{n + 2}:0] rise_was = 0, fall_was = 0;
+  reg [31:0] bits = 32'd0, wrong = 32'd0;
+  always @(posedge slow_clk) begin
+    rise_was <= {{rise_was[{n + 1}:0], lfsr[0]}};
+    fall_was <= {{fall_was[{n + 1}:0], lfsr[1]}};
+    if (bits != 32'hFFFFFFFF) bits <= bits + 32'd1;
+    if (bits > 32'd32 && (fall_back != rise_was[{n}] || rise_back != fall_was[{n + 1}])
+        && wrong != 32'hFFFFFFFF) wrong <= wrong + 32'd1;
+  end
+"""
+
+    tests.append(Test("ddr_loop", "ddr_io", {}, ddr_loop_body,
+                      watch=[("bits", "bits"), ("wrong", "wrong")], drive=[("spoil", "spoil")],
+                      check=check_ddr_loop, ports=ddr_ports, skip=ddr_skip,
+                      more=[{"direction": "input", "module_name": "ddr_input"}]))
+
     # ---- pll: about 48 MHz from the board's clock. On iCE40, with
     # SB_PLL40_PAD, the board's clock drives only the PLL, so the debugger
     # runs on clk_out too (its UART works only if clk_out is within about

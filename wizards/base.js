@@ -460,6 +460,23 @@ function buildCheck(label, cond, message) {
   ];
 }
 
+// ---------- The FPGA's cells ----------
+
+// One of the FPGA's cells, its parameters and ports ([name, value] each)
+// lined up as Verible lines them up. `ind` is its indentation, two spaces
+// unless given.
+function cellLines(cell, name, params, conns, ind) {
+  ind = ind || "  ";
+  function list(items) {
+    var width = Math.max.apply(null, items.map(function (i) { return i[0].length; }));
+    return items.map(function (i, n) {
+      return ind + "    ." + Wizard.pad(i[0], width) + "(" + i[1] + ")" + (n < items.length - 1 ? "," : "");
+    });
+  }
+  if (!params.length) return [ind + cell + " " + name + " ("].concat(list(conns), [ind + ");"]);
+  return [ind + cell + " #("].concat(list(params), [ind + ") " + name + " ("], list(conns), [ind + ");"]);
+}
+
 // ---------- Block RAM sizes (the memory Wizards) ----------
 
 // The block RAM of each FPGA, in kbit, from the vendors' datasheets: the

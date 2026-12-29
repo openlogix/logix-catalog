@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
+  "name": "DDR I/O Wizard",
+  "description": "Sends or reads two bits per clock cycle on each FPGA pin, one on each edge of the clock (DDR, double data rate).",
+  "group": "io",
+  "api": 2,
+  "context": 1,
+  "version": 1,
+  "families": ["ice40", "ecp5", "gw1n", "gw2a", "artix7", "spartan7", "zynq7000"],
+  "script": "wizard.js",
+  "parameters": [
+    {
+      "id": "module_name",
+      "label": "Module name",
+      "type": "net",
+      "default": "ddr_output",
+      "help": "The module's name, and its file's. The Wizard suggests one that says its direction and pins, such as ddr_output_8."
+    },
+    {
+      "id": "direction",
+      "label": "Direction",
+      "type": "choice",
+      "default": "output",
+      "choices": [
+        {
+          "value": "output",
+          "label": "Output",
+          "help": "The FPGA drives the pins, such as to send data or a clock."
+        },
+        {"value": "input", "label": "Input", "help": "The FPGA reads the pins."}
+      ]
+    },
+    {
+      "id": "pins",
+      "label": "Pins",
+      "type": "number",
+      "min": 1,
+      "max": 32,
+      "default": 1,
+      "help": "How many FPGA pins the module has. Each carries two bits per clock cycle."
+    }
+  ],
+  "summary": ["{direction}", "{pins} pins"],
+  "ai_hints": [
+    "To send a clock out of a pin: Output, 1 pin, rise_data tied to 1 and fall_data to 0.",
+    "Connect the module's pins straight to top-level ports, and use those ports nowhere else.",
+    "On iCE40, an input module's top-level ports must be inout, not input.",
+    "Its comment gives its delay in clk cycles, which differs between FPGA families.",
+    "There's no two-way (tristate) version, which memories such as HyperRAM need for data.",
+    "It adds no phase shift: use the PLL Wizard's clock when data and clock must be offset."
+  ]
+}

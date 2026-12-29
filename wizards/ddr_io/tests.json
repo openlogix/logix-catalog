@@ -1,0 +1,109 @@
+{
+  "tests": [
+    {
+      "name": "iCESugar, the default: an output, one pin",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "results": {"bits": 2, "delay": 1},
+        "file": "ddr_output.v",
+        "module_name": "ddr_output",
+        "summary": "Output, 1 pin",
+        "contains": [
+          "// DDR output: sends two bits per clk cycle on a pin.",
+          "// - They start on the pin 1 clk cycle later.",
+          "// - To send clk itself out, set rise_data to 1 and fall_data to 0.",
+          "      .PIN_TYPE(6'b010000)",
+          "      .D_OUT_1          (fall_held),"
+        ],
+        "lacks": ["genvar", "ODDR"]
+      }
+    },
+    {
+      "name": "iCESugar, an input of 8 pins",
+      "board": "icesugar-1-5",
+      "parameters": {"module_name": "ddr_input_8", "direction": "input", "pins": 8},
+      "expect": {
+        "results": {"bits": 16, "delay": 1},
+        "file": "ddr_input_8.v",
+        "module_name": "ddr_input_8",
+        "summary": "Input, 8 pins",
+        "contains": [
+          "// DDR input: reads two bits per clk cycle from each of 8 pins.",
+          "// - They appear 1 clk cycle after that rising edge.",
+          "// - Make the top module's port inout, not input, or the build fails.",
+          "inout  wire [7:0] pins,",
+          "        .D_IN_1           (fall_in[i])"
+        ],
+        "lacks": ["PIN_TYPE", "sim_rise_1"]
+      }
+    },
+    {
+      "name": "iCESugar-Pro, an output of 32 pins, the most",
+      "board": "icesugar-pro",
+      "parameters": {"module_name": "ddr_output_32", "pins": 32},
+      "expect": {
+        "results": {"bits": 64},
+        "module_name": "ddr_output_32",
+        "contains": ["    ODDRX1F ddr_i (", "        .D1  (fall_q[i]),"]
+      }
+    },
+    {
+      "name": "iCESugar-Pro, an input",
+      "board": "icesugar-pro",
+      "parameters": {"module_name": "ddr_input", "direction": "input"},
+      "expect": {
+        "module_name": "ddr_input",
+        "contains": ["  IDDRX1F ddr_i (", "      .Q1  (fall_in)"]
+      }
+    },
+    {
+      "name": "Tang Nano 9K, an output: two cycles more",
+      "board": "sipeed-tang-nano-9k",
+      "parameters": {},
+      "expect": {
+        "results": {"delay": 3},
+        "contains": [
+          "// - They start on the pin 3 clk cycles later.",
+          "  ODDR ddr_i (",
+          "sim_pins <= sim_rise_2;"
+        ],
+        "lacks": ["fall_held"]
+      }
+    },
+    {
+      "name": "Tang Nano 20K, an input",
+      "board": "sipeed-tang-nano-20k",
+      "parameters": {"direction": "input"},
+      "expect": {
+        "results": {"delay": 2},
+        "contains": ["  IDDR ddr_i (", "pins,"],
+        "lacks": ["inout"]
+      }
+    },
+    {
+      "name": "Arty A7, an output",
+      "board": "arty-a7-35t",
+      "parameters": {},
+      "expect": {"results": {"delay": 1}, "contains": [".DDR_CLK_EDGE(\"SAME_EDGE\")"]}
+    },
+    {
+      "name": "Arty A7, an input",
+      "board": "arty-a7-35t",
+      "parameters": {"direction": "input"},
+      "expect": {"results": {"delay": 2}, "contains": [".DDR_CLK_EDGE(\"SAME_EDGE_PIPELINED\")"]}
+    },
+    {
+      "name": "Not a module name",
+      "board": "icesugar-1-5",
+      "parameters": {"module_name": "8pins"},
+      "expect": {"error": "module name"}
+    },
+    {
+      "name": "Too many pins",
+      "board": "icesugar-1-5",
+      "parameters": {"pins": 33},
+      "expect": {"error": "1 to 32"}
+    }
+  ]
+}

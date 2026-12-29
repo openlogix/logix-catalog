@@ -126,11 +126,12 @@ class Test:
     normal: a normal build, with no debugger: check gets a Serial for
       the board's UART in place of a Debug. body may then be a function
       of run_wizard's result giving the Verilog.
+    more: other modules of the same Wizard, as their parameters.
     """
 
     def __init__(self, name, wizard, params, body, watch, drive, check,
                  ports=(), extra_files=None, debug_clock=None, skip=None,
-                 normal=False):
+                 normal=False, more=()):
         self.name = name
         self.wizard = wizard
         self.params = params
@@ -143,6 +144,7 @@ class Test:
         self.debug_clock = debug_clock
         self.skip = skip
         self.normal = normal
+        self.more = more
 
 
 def constraints(board, ports):
@@ -240,6 +242,10 @@ def pick_device(found, board):
 def run_test(engine, test, board, work):
     made = engine.call("run_wizard", wizard=test.wizard, board=board["id"],
                        parameters=test.params)
+    for params in test.more:
+        other = engine.call("run_wizard", wizard=test.wizard,
+                            board=board["id"], parameters=params)
+        test.extra_files[other["file"]] = other["text"]
     folder = os.path.join(work, test.name)
     shutil.rmtree(folder, ignore_errors=True)
     sources = write_design(folder, test, made, board)

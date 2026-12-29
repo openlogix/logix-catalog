@@ -50,19 +50,6 @@ function choicesOf(osc) {
 // A frequency as the form and the code show it, in MHz.
 function shown(mhz) { return Number(mhz.toFixed(3)); }
 
-// One of the FPGA's cells, its parameters and ports lined up as Verible
-// lines them up.
-function cellLines(cell, name, params, conns) {
-  function list(items) {
-    var width = Math.max.apply(null, items.map(function (i) { return i[0].length; }));
-    return items.map(function (i, n) {
-      return "      ." + Wizard.pad(i[0], width) + "(" + i[1] + ")" + (n < items.length - 1 ? "," : "");
-    });
-  }
-  if (!params.length) return ["  " + cell + " " + name + " ("].concat(list(conns), ["  );"]);
-  return ["  " + cell + " #("].concat(list(params), ["  ) " + name + " ("], list(conns), ["  );"]);
-}
-
 // The lines that put the oscillator on clk.
 function oscillatorLines(osc, c, context) {
   switch (osc.cell) {
