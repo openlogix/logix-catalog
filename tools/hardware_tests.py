@@ -638,6 +638,100 @@ def more_tests(Test, Fail, Skip, expect, board):
                ("multiplier_b", "b")],
         check=check_dsp))
 
+    # ---- dsp: 32 by 32 bits, with several blocks ----
+    def check_dsp_wide(d, made):
+        for a, b in [(3, 5), (0xFFFFFFFF, 0xFFFFFFFF), (0x10000, 0x10000),
+                     (123456789, 987654321), (0x1FFFF, 0xFFFF0001)]:
+            d.set("a", a)
+            d.set("b", b)
+            time.sleep(0.002)
+            expect(f"{a} * {b}", d.get("p"), a * b)
+
+    tests.append(Test("dsp_wide", "dsp",
+                      {"width_a": 32, "width_b": 32, "optimize": "speed"}, """
+  wire [31:0] mul_a = 32'd0;
+  wire [31:0] mul_b = 32'd0;
+  wire [63:0] mul_p;
+  multiplier multiplier_i (
+      .clk  (clk),
+      .reset(1'b0),
+      .a    (mul_a),
+      .b    (mul_b),
+      .p    (mul_p)
+  );
+""", watch=[("mul_p", "p")], drive=[("mul_a", "a"), ("mul_b", "b")],
+        check=check_dsp_wide))
+
+    # ---- dsp: signed, A * -3 + C, with a fixed B ----
+    def check_dsp_constant(d, made):
+        for a, c in [(5, 100), (-5, 0), (-32768, -1), (32767, 7), (0, -9)]:
+            d.set("a", a & 0xFFFF)
+            d.set("c", c & 0xFFFFFFFF)
+            time.sleep(0.002)
+            expect(f"{a} * -3 + {c}", d.get("p"), (a * -3 + c) & 0x1FFFFFFFF)
+
+    tests.append(Test("dsp_constant", "dsp",
+                      {"operation": "multiply_add", "a_signed": "yes",
+                       "b_mode": "hard_coded", "b": -3}, """
+  wire [15:0] mul_a = 16'd0;
+  wire [31:0] mul_c = 32'd0;
+  wire [32:0] mul_p;
+  multiplier multiplier_i (
+      .clk  (clk),
+      .reset(1'b0),
+      .a    (mul_a),
+      .c    (mul_c),
+      .p    (mul_p)
+  );
+""", watch=[("mul_p", "p")], drive=[("mul_a", "a"), ("mul_c", "c")],
+        check=check_dsp_constant))
+
+    # ---- dsp: one block adds up signed 32 by 32 bit products ----
+    def check_dsp_total(d, made):
+        total, count = 0, 0
+        for i, (a, b) in enumerate([(7, 6), (-100000, 100000), (-1, -1),
+                                    (2**31 - 1, -2**31), (12345, 678901)]):
+            first = i in (0, 3)
+            d.set("a", a & 0xFFFFFFFF)
+            d.set("b", b & 0xFFFFFFFF)
+            d.set("clear", int(first))
+            d.pulse("go")
+            time.sleep(0.002)
+            total = (0 if first else total) + a * b
+            count += 1
+            expect(f"the total after {a} * {b}", d.get("p"),
+                   total & (2**64 - 1))
+            expect("results", d.get("count"), count)
+
+    tests.append(Test("dsp_total", "dsp",
+                      {"operation": "accumulate", "width_a": 32,
+                       "width_b": 32, "a_signed": "yes", "b_signed": "yes",
+                       "accumulator_bits": 64, "optimize": "blocks",
+                       "enable": "yes", "valid": "yes"}, """
+  wire [31:0] mul_a = 32'd0;
+  wire [31:0] mul_b = 32'd0;
+  wire mul_clear = 1'b0;
+  wire mul_go = 1'b0;
+  wire mul_ready;
+  wire [63:0] mul_p;
+  wire mul_valid;
+  reg [7:0] mul_count = 8'd0;
+  always @(posedge clk) if (mul_valid) mul_count <= mul_count + 8'd1;
+  multiplier multiplier_i (
+      .clk    (clk),
+      .reset  (1'b0),
+      .enable (mul_go),
+      .a      (mul_a),
+      .b      (mul_b),
+      .clear  (mul_clear),
+      .ready  (mul_ready),
+      .p      (mul_p),
+      .p_valid(mul_valid)
+  );
+""", watch=[("mul_p", "p"), ("mul_count", "count")],
+        drive=[("mul_a", "a"), ("mul_b", "b"), ("mul_clear", "clear"),
+               ("mul_go", "go")], check=check_dsp_total))
+
     # ---- lookup_table: the gamma curve ----
     def check_lookup(d, made):
         ys = []
