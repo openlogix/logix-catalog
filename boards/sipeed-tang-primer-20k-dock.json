@@ -46,7 +46,26 @@
       "pins": ["T3", "T2", "D7", "C7"],
       "active": "low",
       "io_standard": "LVCMOS15",
-      "source": {"kind": "schematic", "ref": "Sipeed Tang Primer 20K Dock schematic"}
+      "source": {
+        "kind": "schematic",
+        "ref": "dl.sipeed.com Tang_Primer_20K_Dock-3713_Schematics.pdf and Tang_Primer_20K_Dock_3714_Schematics.pdf"
+      },
+      "user_notes": "The last one, on C7, is for docks before V3714. On V3714 and later, that button (S4) is on B10 instead and makes the FPGA load its design from flash again, and C7 is DIP switch 1.",
+      "ai_hints": [
+        "On docks V3714 and later, key2[3] (C7) is DIP switch 1; off, it reads as a held button.",
+        "A design for every dock uses only key1 and key2[2:0]."
+      ]
+    },
+    "sw": {
+      "type": "switches",
+      "pins": ["E9", "E8", "T4", "T5"],
+      "active": "high",
+      "io_standard": "LVCMOS15",
+      "source": {
+        "kind": "schematic",
+        "ref": "dl.sipeed.com Tang_Primer_20K_Dock-3713_Schematics.pdf and Tang_Primer_20K_Dock_3714_Schematics.pdf"
+      },
+      "user_notes": "DIP switches 2 to 5. Switch 1 is not here: before V3714 it enables the core board, and from V3714 on it's on C7."
     },
     "sd": {
       "type": "sd_card",

@@ -12,20 +12,42 @@
     }
   ],
   "resources": {
-    "clk_25mhz": {"type": "clock", "pin": "52", "mhz": 25},
-    "led": {"type": "leds", "pins": ["41", "39", "38", "37"], "active": "high"},
+    "clk_25mhz": {
+      "type": "clock",
+      "pin": "52",
+      "mhz": 25,
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/theta-machines/eth4k-hardware ETH4K.kicad_pcb (its ETH4K.net is an older design)"
+      }
+    },
+    "led": {
+      "type": "leds",
+      "pins": ["41", "39", "38", "37"],
+      "active": "high",
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/theta-machines/eth4k-hardware ETH4K.kicad_pcb (its ETH4K.net is an older design)"
+      }
+    },
     "reset_btn": {
       "type": "buttons",
       "pins": ["49"],
       "active": "low",
-      "source": {"kind": "schematic", "ref": "Theta Machines ETH4K schematic"}
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/theta-machines/eth4k-hardware ETH4K.kicad_pcb (its ETH4K.net is an older design)"
+      }
     },
     "uart": {
       "type": "uart",
       "tx": "61",
       "rx": "62",
       "usb_interface": 1,
-      "source": {"kind": "schematic", "ref": "Theta Machines ETH4K schematic"}
+      "source": {
+        "kind": "schematic",
+        "ref": "github.com/theta-machines/eth4k-hardware ETH4K.kicad_pcb (its ETH4K.net is an older design)"
+      }
     }
   }
 }
