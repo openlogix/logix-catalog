@@ -695,8 +695,7 @@ def more_tests(Test, Fail, Skip, expect, board):
             d.set("a", a & 0xFFFFFFFF)
             d.set("b", b & 0xFFFFFFFF)
             d.set("clear", int(first))
-            d.set("go", 1)
-            d.set("go", 0)
+            d.pulse("go")
             time.sleep(0.002)
             total = (0 if first else total) + a * b
             count += 1
@@ -716,16 +715,12 @@ def more_tests(Test, Fail, Skip, expect, board):
   wire mul_ready;
   wire [63:0] mul_p;
   wire mul_valid;
-  reg go_d = 1'b0;
   reg [7:0] mul_count = 8'd0;
-  always @(posedge clk) begin
-    go_d <= mul_go;
-    if (mul_valid) mul_count <= mul_count + 8'd1;
-  end
+  always @(posedge clk) if (mul_valid) mul_count <= mul_count + 8'd1;
   multiplier multiplier_i (
       .clk    (clk),
       .reset  (1'b0),
-      .enable (mul_go && !go_d),
+      .enable (mul_go),
       .a      (mul_a),
       .b      (mul_b),
       .clear  (mul_clear),
