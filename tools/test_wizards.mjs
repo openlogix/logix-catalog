@@ -26,6 +26,10 @@ const PRINT = process.argv.includes("--print");
 // Wizards whose modules need no reset input: memories, which a reset can't
 // clear, and the Reset Generator, the reset's source, whose input is a field.
 const NO_RESET = ["ram", "rom", "reset_gen"];
+// Results that a Wizard works out from other parameters when the number is
+// Required or Port: the Multiplier's B then has its own width, and a width
+// that's a parameter works with one DSP block whatever it is.
+const FROM_OTHERS = { dsp: { b: ["product_bits", "latency", "blocks"], width_a: ["latency", "blocks"], width_b: ["latency", "blocks"] } };
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
 
 // Every FPGA, by id, with its family (its file's name).
@@ -202,7 +206,7 @@ function checkRequired(id, wizard, js) {
         continue;
       }
       for (const r of out.results || []) {
-        if (from.has(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
+        if (from.has(r.id) && !FROM_OTHERS[id]?.[value.id]?.includes(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
         if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
       }
       for (const w of out.warnings || []) {

@@ -154,8 +154,10 @@ def name_problems(p, number, wizard_id):
 def mode_problems(p, number):
     """What's wrong with a mode_for choice `p`, followed by `number`."""
     out = []
-    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] not in (MODES, MODES_WITH_PORT, MODES_WITH_RANDOM) or p["default"] != "hard_coded":
-        out.append("A mode_for parameter is a choice of hard_coded, optional, required and, where it helps, port, then random, in that order, hard_coded by default.")
+    if p["type"] != "choice" or [c["value"] for c in p.get("choices", [])] not in (MODES, MODES_WITH_PORT, MODES_WITH_RANDOM) or p["default"] not in ("hard_coded", "port"):
+        # Port by default is for a number that's usually an input, such as
+        # the Multiplier's B and C.
+        out.append("A mode_for parameter is a choice of hard_coded, optional, required and, where it helps, port, then random, in that order, hard_coded or port by default.")
     if not number or number["id"] != p["mode_for"] or number["type"] != "number":
         out.append(f"mode_for names {p['mode_for']!r}, which must be the number parameter right after it.")
     elif number.get("shown_when") != {**p.get("shown_when", {}), p["id"]: ["hard_coded", "optional"]}:

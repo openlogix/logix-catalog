@@ -1,11 +1,11 @@
 {
   "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
   "name": "Multiplier Wizard",
-  "description": "Multiplies two numbers each clock cycle in the FPGA's DSP blocks, with the registers they hold, the way each family needs.",
+  "description": "Multiplies two numbers in the FPGA's DSP blocks, and can add, subtract or accumulate, with the delay and clock speed you choose.",
   "group": "math",
   "api": 2,
   "context": 1,
-  "version": 3,
+  "version": 4,
   "families": ["ice40", "ecp5", "gw1n", "gw2a", "gw5a", "artix7", "spartan7", "zynq7000"],
   "requires": ["clock"],
   "script": "wizard.js",
@@ -15,7 +15,23 @@
       "label": "Module name",
       "type": "net",
       "default": "multiplier",
-      "help": "The module's name, and its file's. The Wizard suggests one that says its sizes, such as multiplier_16x16; with a size as a parameter, multiplier."
+      "help": "The module's name, and its file's. The Wizard suggests one that says what it does, such as multiplier_16x16."
+    },
+    {
+      "id": "operation",
+      "label": "Operation",
+      "type": "choice",
+      "default": "multiply",
+      "choices": [
+        {"value": "multiply", "label": "A × B"},
+        {"value": "multiply_add", "label": "A × B + C"},
+        {"value": "multiply_subtract", "label": "A × B − C"},
+        {
+          "value": "accumulate",
+          "label": "Accumulate A × B",
+          "help": "Adds each product to a running total."
+        }
+      ]
     },
     {
       "id": "width_a_mode",
@@ -35,10 +51,42 @@
       "label": "Width A",
       "type": "number",
       "min": 2,
-      "max": 18,
+      "max": 32,
       "default": 16,
-      "help": "Bits of the first number. The DSP blocks take up to 18 (16 on iCE40).",
+      "help": "Bits of the first number. As a parameter, up to 18 (16 on iCE40).",
       "shown_when": {"width_a_mode": ["hard_coded", "optional"]}
+    },
+    {
+      "id": "a_signed",
+      "label": "A signed",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: A can be below 0 (two's complement)."
+    },
+    {
+      "id": "b_mode",
+      "label": "B as",
+      "type": "choice",
+      "mode_for": "b",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: b, an input. Hard-coded: a fixed number. Optional param: B, a parameter with this default. Required param: B, which each instantiation sets."
+    },
+    {
+      "id": "b",
+      "label": "B",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number A is multiplied by.",
+      "shown_when": {"b_mode": ["hard_coded", "optional"]}
     },
     {
       "id": "width_b_mode",
@@ -51,34 +99,131 @@
         {"value": "required", "label": "Required param"}
       ],
       "default": "hard_coded",
-      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets.",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
     },
     {
       "id": "width_b",
       "label": "Width B",
       "type": "number",
       "min": 2,
-      "max": 18,
+      "max": 32,
       "default": 16,
-      "help": "Bits of the second number.",
-      "shown_when": {"width_b_mode": ["hard_coded", "optional"]}
+      "help": "Bits of the second number. As a parameter, up to 18 (16 on iCE40).",
+      "shown_when": {
+        "b_mode": ["port", "optional", "required"],
+        "width_b_mode": ["hard_coded", "optional"]
+      }
     },
     {
-      "id": "numbers",
-      "label": "Numbers",
+      "id": "b_signed",
+      "label": "B signed",
       "type": "choice",
-      "default": "unsigned",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: B can be below 0 (two's complement).",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
+    },
+    {
+      "id": "c_mode",
+      "label": "C as",
+      "type": "choice",
+      "mode_for": "c",
       "choices": [
-        {"value": "unsigned", "label": "Unsigned", "help": "0 and up."},
-        {"value": "signed", "label": "Signed", "help": "Two's complement."}
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: c, an input as wide as A × B. Hard-coded: a fixed number. Optional param: C, a parameter with this default. Required param: C, which each instantiation sets.",
+      "shown_when": {"operation": ["multiply_add", "multiply_subtract"]}
+    },
+    {
+      "id": "c",
+      "label": "C",
+      "type": "number",
+      "min": -9007199254740991,
+      "max": 9007199254740991,
+      "default": 100,
+      "help": "The fixed number added or subtracted.",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["hard_coded", "optional"]
+      }
+    },
+    {
+      "id": "accumulator_bits",
+      "label": "Accumulator bits",
+      "type": "number",
+      "min": 4,
+      "max": 80,
+      "default": 48,
+      "help": "Bits of the running total: each bit more than the product has doubles how many products fit.",
+      "shown_when": {"operation": ["accumulate"]}
+    },
+    {
+      "id": "optimize",
+      "label": "Optimize for",
+      "type": "choice",
+      "default": "balanced",
+      "choices": [
+        {
+          "value": "delay",
+          "label": "Shortest delay",
+          "help": "The result comes in the fewest clock cycles, with a slower clock."
+        },
+        {
+          "value": "balanced",
+          "label": "Balanced",
+          "help": "A few clock cycles of delay, for a faster clock."
+        },
+        {
+          "value": "speed",
+          "label": "Fastest clock",
+          "help": "More clock cycles of delay, for the fastest clock."
+        },
+        {
+          "value": "blocks",
+          "label": "Fewest DSP blocks",
+          "help": "Uses one block several times, so a new multiply starts only every few clock cycles."
+        }
       ]
+    },
+    {
+      "id": "enable",
+      "label": "Enable input",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: the numbers are taken only when enable is 1. No: at every clock cycle."
+    },
+    {
+      "id": "valid",
+      "label": "Valid output",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: p_valid is 1 when p has a new result.",
+      "shown_when": {"enable": ["yes"]}
+    },
+    {
+      "id": "ready",
+      "label": "Ready input",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: a result waits until p_ready is 1, for a design that can't always take it.",
+      "shown_when": {"enable": ["yes"], "valid": ["yes"]}
     }
   ],
-  "summary": ["{width_a} × {width_b} bits", "{numbers}"],
+  "summary": ["{operation}", "A {width_a}", "B {b}", "B {width_b}", "{optimize}"],
   "ai_hints": [
-    "Write a * b in plain code for other uses: this Wizard is for a multiply in a DSP block.",
-    "On iCE40 it places SB_MAC16 by hand (the build doesn't infer it); yosys does elsewhere.",
-    "The product comes 2 cycles after A and B; a new multiply can start every cycle.",
+    "Write a * b in plain code for a small or slow multiply: this Wizard is for DSP blocks.",
+    "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
+    "results give the delay and how often a new multiply starts: match your logic to them.",
+    "A pair is taken at a clock edge with enable 1, and ready 1 if the module has ready.",
+    "Optimize for blocks needs enable: one DSP block is reused, and ready says when it's free.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }
