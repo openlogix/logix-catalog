@@ -11,9 +11,9 @@ downloads; each frontend ships its own examples, in its own project format.
 ## The recommendation
 
 1. **Standard examples are written by an AI agent from a spec.** A small
-   set of examples every board gets (in Logix IDE: `bare-minimum`, `blinky`,
-   `serial` on boards with a UART and `rgb-fade` on boards with an RGB LED)
-   is described once, in plain words, in the frontend's repo. An AI agent
+   set of examples every board gets (in Logix IDE, such as `bare-minimum`,
+   `blinky`, `serial` on boards with a UART and `rgb-fade` on boards with an
+   RGB LED) is described once, in plain words, in the frontend's repo. An AI agent
    writes each board's copy from that spec and the board's entry in the catalog, read through
    Logix Engine (`get_catalog`), including its `ai_hints`. Code generators
    were tried first and dropped: code can't read `ai_hints`, so a generator
