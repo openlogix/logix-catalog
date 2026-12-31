@@ -87,6 +87,7 @@
     {
       "id": "segments_active",
       "label": "Segments",
+      "group": "Active levels",
       "type": "choice",
       "default": "low",
       "choices": [
@@ -97,6 +98,7 @@
     {
       "id": "digits_active",
       "label": "Digits",
+      "group": "Active levels",
       "type": "choice",
       "default": "low",
       "choices": [

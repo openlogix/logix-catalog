@@ -76,6 +76,7 @@
     {
       "id": "bits",
       "label": "Sample bits",
+      "group": "Sine wave",
       "type": "number",
       "min": 2,
       "max": 16,
@@ -85,6 +86,7 @@
     {
       "id": "table",
       "label": "Table samples",
+      "group": "Sine wave",
       "type": "choice",
       "default": "t8",
       "choices": [
@@ -101,6 +103,7 @@
     {
       "id": "phase_bits",
       "label": "Phase bits",
+      "group": "Sine wave",
       "type": "number",
       "min": 8,
       "max": 48,
@@ -110,6 +113,7 @@
     {
       "id": "output",
       "label": "Output",
+      "group": "Sine wave",
       "type": "choice",
       "default": "unsigned",
       "choices": [

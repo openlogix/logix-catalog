@@ -93,6 +93,12 @@
       "board": "icesugar-1-5",
       "parameters": {"input_bits": 11},
       "expect": {"error": "Choose a whole number from 2 to 10."}
+    },
+    {
+      "name": "Timing",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {"timing": {"x": "#1 #2 #3 -", "y": "- #1 #2 #3"}}
     }
   ]
 }

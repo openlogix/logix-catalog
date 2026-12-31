@@ -1,5 +1,30 @@
 // ---------- The Shift Register Wizard ----------
 
+// Its timing. With load: the first bits of data_in leaving, with a pause if it
+// has shift. Without: bits coming in, and out `w` shifts later, for a register
+// short enough to show it.
+function shiftTiming(params, w, msb) {
+  var c, shift = [], load = [], dataIn = [], serialIn = [], out = [];
+  if (params.load) {
+    var place = 0;
+    for (c = 0; c < 6; c++) {
+      load.push(c ? 0 : 1);
+      dataIn.push(c ? "" : "#1");
+      shift.push(c && c !== 2 ? 1 : 0);
+      out.push(c && place < w ? "bit " + (msb ? w - 1 - place : place) : "");
+      if (c && (!params.enable || shift[c])) place++;
+    }
+    return Wizard.timing([["load", load], ["data_in", dataIn]].concat(params.enable ? [["shift", shift]] : [], [["serial_out", out]]));
+  }
+  if (w > 8) return [];
+  for (c = 0; c < w + 3; c++) {
+    shift.push(1);
+    serialIn.push(c < 3 ? "#" + (c + 1) : "");
+    out.push(c >= w ? "#" + (c - w + 1) : "");
+  }
+  return Wizard.timing((params.enable ? [["shift", shift]] : []).concat([["serial_in", serialIn], ["serial_out", out]]));
+}
+
 class ShiftRegisterWizard extends Wizard {
   run(params, context) {
     var name = params.module_name;
@@ -97,6 +122,7 @@ class ShiftRegisterWizard extends Wizard {
     // The instantiation's wires have the example's width.
     var ex = p.map(function (q) { return q[2] === "BITS" ? [q[0], q[1], exW, q[3], q[4]] : q; });
     return {
+      timing: shiftTiming(params, exW, msb),
       text: Wizard.verible(L), file: name + (byParam ? ".sv" : ".v"),
       instantiation: Wizard.wiring(name, ex, null, null, mode === "required" ? [["BITS", exW]] : null),
       // A name that says its size, such as shift_register_8bit.

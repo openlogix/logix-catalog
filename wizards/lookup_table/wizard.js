@@ -122,7 +122,8 @@ class LookupTableWizard extends Wizard {
         { id: "entries", label: "Values", value: n },
         { id: "memory_bits", label: "Memory", value: n * b, unit: "bits" },
         { id: "range", label: "Output", value: range }
-      ]
+      ],
+      timing: Wizard.timing([["x", ["#1", "#2", "#3", ""]], ["y", ["", "#1", "#2", "#3"]]])
     };
     if (fn === "gamma" && zeros > 1) {
       out.warnings = ["x from 0 to " + (zeros - 1) + " all give 0: use more output bits to " +

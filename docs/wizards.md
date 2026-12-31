@@ -100,7 +100,9 @@ group's name for people, a word or two, such as the Multiplier's "Number A"
 and "Handshake" (the user's request, 2026-12-30). A group's parameters come
 one after the other, after those with none, and Logix IDE shows the name
 above the first one in the form. Other hosts may not, so each label makes
-sense without it ("A width", not "Width").
+sense without it ("A width", not "Width"). Group a longer form's fields where
+they have clear parts of their own; a clock, sizes and what the module does
+stay at the top, with no group.
 
 A number that may also be a parameter of the module it makes, such as a
 FIFO's width or depth, comes right after its *mode*: a `choice` with
@@ -498,7 +500,7 @@ The methods:
 | `instantiation` | Optional, with `file`: how to use the module, to paste where it's needed. |
 | `results` | Optional: what it worked out, a list of `{id, label, value, unit}`, such as the frequency the PLL really makes, with `emphasize: true` on one people should notice, such as a frequency other than the one asked for. |
 | `better_values` | Optional: other values for a parameter that would do better, for people to pick from, a list of `{parameter, label, values, unit}`, such as `{"parameter": "output_mhz", "label": "Exact nearby", "values": [48, 49.5, 50.25, 51], "unit": "MHz"}` when the PLL can't make 50 MHz. `parameter` is the parameter's ID. Each value must fit it and have no better values of its own. Leave it out when there's nothing better to offer. |
-| `timing` | Optional: how the module's signals follow each other, for people, as a table: a list of rows `{signal, values}`, such as `{"signal": "valid", "values": ["1", "1", "0"]}`, with one text per clock cycle, as many in each row: `0` or `1` for a bit, a short mark such as `#1` for the first number or its result, or an empty text where the value doesn't matter. Hosts number the cycles and mark the cells other than empty and `0`. The Multiplier has one. |
+| `timing` | Optional: how the module's signals follow each other, for people, as a table: a list of rows `{signal, values}`, such as `{"signal": "valid", "values": ["1", "1", "0"]}`, with one text per clock cycle, as many in each row: `0` or `1` for a bit, a short mark such as `#1` for the first number or its result, or an empty text where the value doesn't matter. Hosts number the cycles and mark the cells other than empty and `0`. For modules whose use shows in a few cycles, such as the Multiplier, the FIFO and the RAM; leave it out for one that takes many, such as the UART. `Wizard.timing(rows)` makes it from a list of `[signal, values]`. |
 | `warnings` | Optional: lines the user should read, such as a clock divided by an odd number. |
 | `module_name` | Optional: the module name the Wizard suggests for these values, such as `clock_divider_1khz` (Generic and specific modules, above). A host's Module name field follows it until people type a name of their own. |
 

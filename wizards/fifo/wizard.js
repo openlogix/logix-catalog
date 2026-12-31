@@ -141,6 +141,11 @@ class FifoWizard extends Wizard {
     var out = fifoCode(name, s, L, fifoPorts(s.exW, s.exD, true), "clk", context, params);
     // A name that says its size, such as fifo_8x16 (width x depth), when
     // both are fixed.
+    // Two words go through it while it's empty.
+    out.timing = Wizard.timing([
+      ["write", [1, 1, 0, 0, 0]], ["write_data", ["#1", "#2", "", "", ""]],
+      ["empty", [1, 1, 0, 0, 1]], ["read_data", ["", "", "#1", "#2", ""]], ["read", [0, 0, 1, 1, 0]]
+    ]);
     out.module_name = s.byParam ? "fifo" : "fifo_" + w + "x" + depth;
     return out;
   }

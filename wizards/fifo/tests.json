@@ -92,6 +92,20 @@
         "module_name": "fifo",
         "contains": ["parameter integer DEPTH,  // required, a power of 2, 2 or more", ".DEPTH(16)"]
       }
+    },
+    {
+      "name": "Timing: two words go through",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "timing": {
+          "write": "1 1 0 0 0",
+          "write_data": "#1 #2 - - -",
+          "empty": "1 1 0 0 1",
+          "read_data": "- - #1 #2 -",
+          "read": "0 0 1 1 0"
+        }
+      }
     }
   ]
 }

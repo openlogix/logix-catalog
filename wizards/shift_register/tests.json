@@ -66,6 +66,31 @@
           "shift_register #(\n    .BITS(8)\n) shift_register_i ("
         ]
       }
+    },
+    {
+      "name": "Timing with load and shift",
+      "board": "icesugar-1-5",
+      "parameters": {"load": true, "enable": true},
+      "expect": {
+        "timing": {
+          "load": "1 0 0 0 0 0",
+          "data_in": "#1 - - - - -",
+          "shift": "0 1 0 1 1 1",
+          "serial_out": "- bit 7 bit 6 bit 6 bit 5 bit 4"
+        }
+      }
+    },
+    {
+      "name": "Timing without load",
+      "board": "icesugar-1-5",
+      "parameters": {"bits": 4, "load": false, "enable": false},
+      "expect": {"timing": {"serial_in": "#1 #2 #3 - - - -", "serial_out": "- - - - #1 #2 #3"}}
+    },
+    {
+      "name": "Too long for a timing table",
+      "board": "icesugar-1-5",
+      "parameters": {"bits": 33, "load": false, "enable": false},
+      "expect": {"timing": {}}
     }
   ]
 }

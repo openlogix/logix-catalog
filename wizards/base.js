@@ -271,6 +271,12 @@ class Wizard {
     return Wizard.instantiation(decls, name, conns, overrides);
   }
 
+  // A module's timing (run()'s timing), from a list of [signal, values]:
+  // a value per clock cycle, "" where it doesn't matter.
+  static timing(rows) {
+    return rows.map(function (r) { return { signal: r[0], values: r[1].map(String) }; });
+  }
+
   // Checks names given in the form: the first problem, or null.
   static badName(label, value) {
     return NET.test(value) ? null : "The " + label + ", " + value + ", isn't a Verilog name.";

@@ -157,6 +157,25 @@
         ],
         "lacks": ["DEPTH", "AW"]
       }
+    },
+    {
+      "name": "Timing: a word written, then read",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "timing": {
+          "write": "1 0 0",
+          "addr": "1 1 -",
+          "write_data": "#1 - -",
+          "read_data": "- old #1"
+        }
+      }
+    },
+    {
+      "name": "No timing table with two clocks",
+      "board": "icesugar-1-5",
+      "parameters": {"ports": "dual", "clocks": "two"},
+      "expect": {"timing": {}}
     }
   ]
 }

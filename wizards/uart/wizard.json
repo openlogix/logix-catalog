@@ -92,6 +92,7 @@
     {
       "id": "tx_fifo",
       "label": "TX FIFO",
+      "group": "FIFOs",
       "type": "choice",
       "default": "none",
       "choices": [
@@ -147,6 +148,7 @@
     {
       "id": "rx_fifo",
       "label": "RX FIFO",
+      "group": "FIFOs",
       "type": "choice",
       "default": "none",
       "choices": [

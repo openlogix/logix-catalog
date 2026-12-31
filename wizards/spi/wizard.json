@@ -46,6 +46,7 @@
     {
       "id": "sck_mode",
       "label": "SCK frequency as",
+      "group": "SPI bus",
       "type": "choice",
       "mode_for": "sck_hz",
       "choices": [
@@ -59,6 +60,7 @@
     {
       "id": "sck_hz",
       "label": "SCK frequency",
+      "group": "SPI bus",
       "type": "number",
       "unit": "Hz",
       "min": 1,
@@ -84,6 +86,7 @@
     {
       "id": "mode",
       "label": "Mode",
+      "group": "SPI bus",
       "type": "choice",
       "default": "mode0",
       "choices": [
@@ -113,6 +116,7 @@
     {
       "id": "bits_mode",
       "label": "Bits per transfer as",
+      "group": "Transfers",
       "type": "choice",
       "mode_for": "bits",
       "choices": [
@@ -126,6 +130,7 @@
     {
       "id": "bits",
       "label": "Bits per transfer",
+      "group": "Transfers",
       "type": "number",
       "min": 2,
       "max": 64,
@@ -136,6 +141,7 @@
     {
       "id": "order",
       "label": "Bit order",
+      "group": "Transfers",
       "type": "choice",
       "default": "msb_first",
       "choices": [
