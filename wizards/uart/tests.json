@@ -1,6 +1,38 @@
 {
   "tests": [
     {
+      "name": "The timing of a byte sent and one received, each a table",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "timing": {
+          "Send: clock": "1 2 … 106 … 210 … 834 … 938 … 1042",
+          "Send: tx_data": "#1 - … - … - … - … - … -",
+          "Send: tx_valid": "1 0 … 0 … 0 … 0 … 0 … 0",
+          "Send: tx_ready": "1 0 … 0 … 0 … 0 … 0 … 1",
+          "Send: tx": "1 start … bit 0 … bit 1 … bit 7 … stop … 1",
+          "Receive: clock": "1 … 105 … 209 … 833 … 937 … 966 967",
+          "Receive: rx": "start … bit 0 … bit 1 … bit 7 … stop … stop stop",
+          "Receive: rx_data": "- … - … - … - … - … #1 #1",
+          "Receive: rx_valid": "0 … 0 … 0 … 0 … 0 … 1 0"
+        }
+      }
+    },
+    {
+      "name": "The timing of a receiver alone, with a FIFO, has no groups",
+      "board": "icesugar-1-5",
+      "parameters": {"parts": "rx", "rx_fifo": "depth16"},
+      "expect": {
+        "timing": {
+          "clock": "1 … 105 … 209 … 833 … 937 … 968 969 970",
+          "rx": "start … bit 0 … bit 1 … bit 7 … stop … stop stop stop",
+          "rx_data": "- … - … - … - … - … #1 #1 -",
+          "rx_valid": "0 … 0 … 0 … 0 … 0 … 1 1 0",
+          "rx_read": "0 … 0 … 0 … 0 … 0 … 0 1 0"
+        }
+      }
+    },
+    {
       "name": "iCESugar, the default: 115200 baud from 12 MHz, the board's serial nets",
       "board": "icesugar-1-5",
       "parameters": {},

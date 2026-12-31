@@ -296,6 +296,13 @@ class Wizard {
     }));
   }
 
+  // The rows of a part of the module that works on its own, such as a UART's
+  // Send: each group's rows are a table of their own, under its name, with
+  // its own cycles.
+  static timingGroup(name, rows) {
+    return rows.map(function (r) { return { group: name, signal: r.signal, values: r.values }; });
+  }
+
   // Checks names given in the form: the first problem, or null.
   static badName(label, value) {
     return NET.test(value) ? null : "The " + label + ", " + value + ", isn't a Verilog name.";

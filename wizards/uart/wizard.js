@@ -171,6 +171,43 @@ function connections(ind, list) {
   });
 }
 
+// How a byte is sent and received, at `n` clock cycles per bit: each a table
+// of the cycles where something changes, and of each bit's first one. The
+// numbers follow from the code below, and simulations agree with them.
+function bitCells(first, n) {
+  var cells = { cycles: [first, first + n, first + 2 * n, first + 8 * n, first + 9 * n] };
+  cells.at = function (c) {
+    var i = Math.floor((c - first) / n);
+    return i < 0 || i > 9 ? "1" : i === 0 ? "start" : i === 9 ? "stop" : "bit " + (i - 1);
+  };
+  return cells;
+}
+
+function sendTiming(n, fifo) {
+  // The FIFO gives its first byte two cycles after it goes in.
+  var bits = bitCells(fifo ? 4 : 2, n);
+  var end = (fifo ? 4 : 2) + 10 * n;
+  return Wizard.longTiming([1, 2].concat(bits.cycles, [end]), [
+    ["tx_data", function (c) { return c === 1 ? "#1" : ""; }],
+    ["tx_valid", function (c) { return c === 1 ? 1 : 0; }],
+    ["tx_ready", function (c) { return fifo || c === 1 || c >= end ? 1 : 0; }],
+    ["tx", bits.at]
+  ]);
+}
+
+function receiveTiming(n, fifo) {
+  var bits = bitCells(1, n);
+  // The stop bit is read a quarter in, after two flip-flops.
+  var got = 9 * n + 4 + Math.ceil(n / 4) + (fifo ? 2 : 0);
+  var rows = [
+    ["rx", bits.at],
+    ["rx_data", function (c) { return c >= got && !(fifo && c > got + 1) ? "#1" : ""; }],
+    ["rx_valid", function (c) { return c === got || (fifo && c === got + 1) ? 1 : 0; }]
+  ];
+  if (fifo) rows.push(["rx_read", function (c) { return c === got + 1 ? 1 : 0; }]);
+  return Wizard.longTiming(bits.cycles.concat([got, got + 1], fifo ? [got + 2] : []), rows);
+}
+
 class UartWizard extends Wizard {
   defaults(context) {
     return Wizard.clockDefaults(context);
@@ -518,6 +555,12 @@ class UartWizard extends Wizard {
       ],
       module_name: suggestedName(params)
     };
+    if (!unknown) {
+      var send = hasTx ? sendTiming(cycles, txFifo) : [];
+      var receive = hasRx ? receiveTiming(cycles, rxFifo) : [];
+      r.timing = hasTx && hasRx ?
+        Wizard.timingGroup("Send", send).concat(Wizard.timingGroup("Receive", receive)) : send.concat(receive);
+    }
     if (warnings.length) r.warnings = warnings;
     return r;
   }
