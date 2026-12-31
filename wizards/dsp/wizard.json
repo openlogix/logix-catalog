@@ -35,7 +35,7 @@
     },
     {
       "id": "width_a_mode",
-      "label": "Width A as",
+      "label": "A width as",
       "type": "choice",
       "mode_for": "width_a",
       "choices": [
@@ -44,16 +44,17 @@
         {"value": "required", "label": "Required param"}
       ],
       "default": "hard_coded",
-      "help": "Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
+      "help": "How A's width is set. Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
     },
     {
       "id": "width_a",
-      "label": "Width A",
+      "label": "A width",
       "type": "number",
+      "unit": "bits",
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "Bits of the first number. When Width A or Width B is a parameter, both can be at most 18 (16 on iCE40).",
+      "help": "The width of A. When A's or B's width is a parameter, both can be at most 18 bits (16 on iCE40).",
       "shown_when": {"width_a_mode": ["hard_coded", "optional"]}
     },
     {
@@ -66,7 +67,7 @@
     },
     {
       "id": "width_b_mode",
-      "label": "Width B as",
+      "label": "B width as",
       "type": "choice",
       "mode_for": "width_b",
       "choices": [
@@ -75,16 +76,17 @@
         {"value": "required", "label": "Required param"}
       ],
       "default": "hard_coded",
-      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
+      "help": "How B's width is set. Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
     },
     {
       "id": "width_b",
-      "label": "Width B",
+      "label": "B width",
       "type": "number",
+      "unit": "bits",
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "Bits of the second number. When Width A or Width B is a parameter, both can be at most 18 (16 on iCE40).",
+      "help": "The width of B. When A's or B's width is a parameter, both can be at most 18 bits (16 on iCE40).",
       "shown_when": {"width_b_mode": ["hard_coded", "optional"]}
     },
     {

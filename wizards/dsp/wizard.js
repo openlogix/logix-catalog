@@ -293,7 +293,7 @@ function multiplierDesign(params, context) {
   var sizes = [["A", d.exA, d.aWidthMode], ["B", d.exB, d.bWidthMode]];
   for (var i = 0; i < 2; i++) {
     var w = sizes[i][1];
-    if (!(w >= 2 && w <= 32 && w === Math.floor(w))) return { error: "Width " + sizes[i][0] + " must be 2 to 32 bits." };
+    if (!(w >= 2 && w <= 32 && w === Math.floor(w))) return { error: sizes[i][0] + "'s width must be 2 to 32 bits." };
   }
   d.byWidth = d.aWidthMode !== "hard_coded" || d.bWidthMode !== "hard_coded";
   // An unsigned number needs one bit more next to a signed one, which the
@@ -306,9 +306,9 @@ function multiplierDesign(params, context) {
     var limit = function (s) { return !mac && d.any && !s ? 17 : most; };
     var la = limit(d.sa), lb = limit(d.sb), here = " on this board";
     var byA = d.aWidthMode !== "hard_coded", byB = d.bWidthMode !== "hard_coded";
-    return { error: (byA && byB ? "Width A and Width B are parameters" : (byA ? "Width A" : "Width B") + " is a parameter") + ", so " +
+    return { error: (byA && byB ? "The widths of A and B are parameters" : (byA ? "A" : "B") + "'s width is a parameter") + ", so " +
       (la === lb ? "both widths can be at most " + la + " bits" + here :
-        "Width A can be at most " + la + " bits, and Width B " + lb + "," + here) +
+        "A can have at most " + la + " bits, and B " + lb + "," + here) +
       ". For wider numbers, make both widths hard-coded." };
   }
   // The product's bits, and p's.
