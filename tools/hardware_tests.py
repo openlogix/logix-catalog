@@ -662,28 +662,28 @@ def more_tests(Test, Fail, Skip, expect, board):
 """, watch=[("mul_p", "p")], drive=[("mul_a", "a"), ("mul_b", "b")],
         check=check_dsp_wide))
 
-    # ---- dsp: signed, A * -3 + C, with a fixed B ----
+    # ---- dsp: signed, -3 * B + C, with a fixed A ----
     def check_dsp_constant(d, made):
-        for a, c in [(5, 100), (-5, 0), (-32768, -1), (32767, 7), (0, -9)]:
-            d.set("a", a & 0xFFFF)
+        for b, c in [(5, 100), (-5, 0), (-32768, -1), (32767, 7), (0, -9)]:
+            d.set("b", b & 0xFFFF)
             d.set("c", c & 0xFFFFFFFF)
             time.sleep(0.002)
-            expect(f"{a} * -3 + {c}", d.get("p"), (a * -3 + c) & 0x1FFFFFFFF)
+            expect(f"-3 * {b} + {c}", d.get("p"), (-3 * b + c) & 0x1FFFFFFFF)
 
     tests.append(Test("dsp_constant", "dsp",
-                      {"operation": "multiply_add", "a_signed": "yes",
-                       "b_mode": "hard_coded", "b": -3}, """
-  wire [15:0] mul_a = 16'd0;
+                      {"operation": "multiply_add", "b_signed": "yes",
+                       "a_mode": "hard_coded", "a": -3}, """
+  wire [15:0] mul_b = 16'd0;
   wire [31:0] mul_c = 32'd0;
   wire [32:0] mul_p;
   multiplier multiplier_i (
       .clk  (clk),
       .reset(1'b0),
-      .a    (mul_a),
+      .b    (mul_b),
       .c    (mul_c),
       .p    (mul_p)
   );
-""", watch=[("mul_p", "p")], drive=[("mul_a", "a"), ("mul_c", "c")],
+""", watch=[("mul_p", "p")], drive=[("mul_b", "b"), ("mul_c", "c")],
         check=check_dsp_constant))
 
     # ---- dsp: one block adds up signed 32 by 32 bit products ----
