@@ -58,21 +58,21 @@
       }
     },
     {
-      "name": "The shortest delay",
+      "name": "Optimized for latency",
       "board": "icesugar-1-5",
-      "parameters": {"width_a": 32, "width_b": 32, "optimize": "delay"},
+      "parameters": {"width_a": 32, "width_b": 32, "optimize": "latency"},
       "expect": {"results": {"latency": 3, "blocks": 4}}
     },
     {
-      "name": "The fastest clock",
+      "name": "Optimized for clock speed",
       "board": "icesugar-1-5",
-      "parameters": {"width_a": 32, "width_b": 32, "optimize": "speed"},
+      "parameters": {"width_a": 32, "width_b": 32, "optimize": "clock_speed"},
       "expect": {"results": {"latency": 6, "blocks": 4}}
     },
     {
       "name": "One block, used four times",
       "board": "icesugar-1-5",
-      "parameters": {"width_a": 32, "width_b": 32, "optimize": "blocks"},
+      "parameters": {"width_a": 32, "width_b": 32, "optimize": "utilization"},
       "expect": {
         "results": {"latency": 8, "interval": 4, "blocks": 1},
         "contains": ["output wire", " ready", " p_valid"],
@@ -243,7 +243,7 @@
     {
       "name": "Timing of one block used twice",
       "board": "icesugar-1-5",
-      "parameters": {"width_a": 32, "optimize": "blocks"},
+      "parameters": {"width_a": 32, "optimize": "utilization"},
       "expect": {
         "results": {"interval": 2, "latency": 6},
         "timing": {
@@ -258,7 +258,7 @@
     {
       "name": "One block, not reused, needs no ready",
       "board": "icesugar-1-5",
-      "parameters": {"optimize": "blocks"},
+      "parameters": {"optimize": "utilization"},
       "expect": {
         "results": {"interval": 1},
         "contains": ["enable", "p_valid"],

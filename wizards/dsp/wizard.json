@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.openlogix.org/schemas/logix-wizard-v1.json",
   "name": "Multiplier Wizard",
-  "description": "Multiplies two numbers in the FPGA's DSP blocks, and can add, subtract or accumulate, with the delay and clock speed you choose.",
+  "description": "Multiplies two numbers in the FPGA's DSP blocks, and can add, subtract or accumulate, with the latency and clock speed you choose.",
   "group": "math",
   "api": 2,
   "context": 1,
@@ -50,24 +50,24 @@
       "default": "balanced",
       "choices": [
         {
-          "value": "delay",
-          "label": "Shortest delay",
-          "help": "The result comes in the fewest clock cycles, with a slower clock."
+          "value": "latency",
+          "label": "Latency",
+          "help": "The result comes in the fewest clock cycles, but the clock can't be as fast."
         },
         {
           "value": "balanced",
           "label": "Balanced",
-          "help": "A few clock cycles of delay, for a faster clock."
+          "help": "A latency of a few clock cycles, for a faster clock."
         },
         {
-          "value": "speed",
-          "label": "Fastest clock",
-          "help": "More clock cycles of delay, for the fastest clock."
+          "value": "clock_speed",
+          "label": "Clock speed",
+          "help": "The fastest clock, and so the highest throughput, with a latency of more clock cycles."
         },
         {
-          "value": "blocks",
-          "label": "Fewest DSP blocks",
-          "help": "Uses one block several times, so a new multiply may start only every few clock cycles. It always has the handshake."
+          "value": "utilization",
+          "label": "Utilization",
+          "help": "The fewest DSP blocks: one is used several times, so a new multiply may start only every few clock cycles. It always has the handshake."
         }
       ]
     },
@@ -76,8 +76,8 @@
       "label": "Handshake",
       "type": "boolean",
       "default": false,
-      "help": "Adds enable, which is 1 when the module's inputs are to be taken, and p_valid, which is 1 when their result is out. Off: a new multiply starts at every clock cycle. Always on with Fewest DSP blocks, where ready also says when the module can take inputs.",
-      "shown_when": {"optimize": ["delay", "balanced", "speed"]}
+      "help": "Adds enable, which is 1 when the module's inputs are to be taken, and p_valid, which is 1 when their result is out. Off: a new multiply starts at every clock cycle. Always on with Optimize for Utilization, where ready also says when the module can take inputs.",
+      "shown_when": {"optimize": ["latency", "balanced", "clock_speed"]}
     },
     {
       "id": "a_mode",
@@ -234,14 +234,21 @@
       }
     }
   ],
-  "summary": ["{operation}", "A {a}", "A {width_a}", "B {b}", "B {width_b}", "{optimize}"],
+  "summary": [
+    "{operation}",
+    "A {a}",
+    "A {width_a}",
+    "B {b}",
+    "B {width_b}",
+    "Optimize for {optimize}"
+  ],
   "ai_hints": [
     "Write a * b in plain code for a small or slow multiply: this Wizard is for DSP blocks.",
     "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
-    "results give the delay and how often a new multiply starts: match your logic to them.",
+    "results give the latency and how often a new multiply starts: match your logic to them.",
     "For a fixed number, set a_mode, b_mode or c_mode to hard_coded, and give a, b or c.",
     "With handshake, a pair is taken at an edge where enable, and ready if any, are 1.",
-    "Optimize for blocks always has the handshake; ready says when the reused block is free.",
+    "Optimize for utilization always has the handshake; ready says when the block is free.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }

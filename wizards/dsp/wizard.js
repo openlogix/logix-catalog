@@ -321,11 +321,11 @@ function multiplierDesign(params, context) {
   d.partsA = one || d.a.w <= d.k ? 1 : 2;
   d.partsB = one || d.b.w <= d.k ? 1 : 2;
   d.parts = d.partsA * d.partsB;
-  d.reuse = params.optimize === "blocks" && d.parts > 1;
-  d.level = { delay: 0, balanced: 1, speed: 2 }[params.optimize === "blocks" ? "balanced" : params.optimize];
-  // Fewest DSP blocks always has the handshake, and its form no switch for it:
+  d.reuse = params.optimize === "utilization" && d.parts > 1;
+  d.level = { latency: 0, balanced: 1, clock_speed: 2 }[params.optimize === "utilization" ? "balanced" : params.optimize];
+  // Optimize for Utilization always has the handshake, and its form no switch for it:
   // a block used in steps must know when to start.
-  d.handshake = params.optimize === "blocks" || params.handshake === true;
+  d.handshake = params.optimize === "utilization" || params.handshake === true;
   d.classic = d.op === "multiply" && d.a.port && d.b.port && !d.handshake && d.parts === 1 && d.level < 2 && d.a.s === d.b.s && !d.guard;
   timing(d);
   d.blocks = !d.cell ? 0 : d.reuse ? 1 : d.parts;
@@ -341,7 +341,7 @@ function multiplierDesign(params, context) {
   d.results = [];
   d.results.push({ id: "product_bits", label: d.op === "multiply" ? "Product" : "Result",
     value: d.PW, unit: d.signedP ? "bits, signed" : "bits, unsigned" });
-  d.results.push({ id: "latency", label: "Delay", value: d.latency, unit: "clock cycles" });
+  d.results.push({ id: "latency", label: "Latency", value: d.latency, unit: "clock cycles" });
   d.results.push({ id: "interval", label: "New multiply every", value: d.reuse ? d.parts : 1, unit: d.reuse ? "clock cycles" : "clock cycle" });
   if (d.cell || d.shift) d.results.push({ id: "blocks", label: "DSP blocks", value: d.blocks, unit: have && !d.shift ? "of " + have : undefined });
   d.results.push({ id: "cell", label: "Built in", value: d.cell || "logic", emphasize: !d.cell && !d.shift });
