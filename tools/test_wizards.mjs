@@ -208,6 +208,11 @@ function checkRequired(id, wizard, js) {
         if (from.has(r.id) && !FROM_OTHERS[id]?.[value.id]?.includes(r.id)) fail(where, `the result ${r.id} comes from ${value.id}, which has no value`);
         if (/as instantiated/i.test(r.label)) fail(where, `the result ${r.id} is "${r.label}"`);
       }
+      // The timing's rows: a name and a text per clock cycle, all as long.
+      for (const r of out.timing || []) {
+        if (typeof r.signal !== "string" || !r.signal || !r.values.length || r.values.some((v) => typeof v !== "string")
+            || r.values.length !== out.timing[0].values.length) fail(where, `timing row ${JSON.stringify(r)}`);
+      }
       for (const w of out.warnings || []) {
         if (/as instantiated/i.test(w)) fail(where, `a warning speaks of the code as instantiated: ${w}`);
       }
@@ -297,6 +302,13 @@ for (const id of fs.readdirSync(path.join(ROOT, "wizards")).sort()) {
     if (test.expect.emphasized !== undefined) {
       const got = (out.results || []).filter((r) => r.emphasize).map((r) => r.id).join(",");
       if (got !== test.expect.emphasized.join(",")) fail(where, `emphasized results are [${got}], expected [${test.expect.emphasized}]`);
+    }
+    // Each row as one text, "-" for an empty value.
+    if (test.expect.timing !== undefined) {
+      const got = Object.fromEntries((out.timing || []).map((r) => [r.signal, r.values.map((v) => v || "-").join(" ")]));
+      if (JSON.stringify(got) !== JSON.stringify(test.expect.timing)) {
+        fail(where, `timing is ${JSON.stringify(got)}, expected ${JSON.stringify(test.expect.timing)}`);
+      }
     }
     if (test.expect.better_values !== undefined) {
       const got = Object.fromEntries((out.better_values || []).map((s) => [s.parameter, s.values]));

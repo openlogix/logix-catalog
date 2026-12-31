@@ -72,24 +72,12 @@
     {
       "name": "One block, used four times",
       "board": "icesugar-1-5",
-      "parameters": {
-        "width_a": 32,
-        "width_b": 32,
-        "optimize": "blocks",
-        "enable": "yes",
-        "valid": "yes",
-        "ready": "yes"
-      },
+      "parameters": {"width_a": 32, "width_b": 32, "optimize": "blocks"},
       "expect": {
         "results": {"latency": 8, "interval": 4, "blocks": 1},
-        "contains": ["output wire", " ready", " p_valid", " p_ready"]
+        "contains": ["output wire", " ready", " p_valid"],
+        "lacks": ["p_ready"]
       }
-    },
-    {
-      "name": "One block needs to know when to start",
-      "board": "icesugar-1-5",
-      "parameters": {"width_a": 32, "width_b": 32, "optimize": "blocks"},
-      "expect": {"error": "Set Enable input to Yes."}
     },
     {
       "name": "An accumulator that's too small",
@@ -227,16 +215,55 @@
     {
       "name": "A handshake groups the ports by side",
       "board": "icesugar-1-5",
-      "parameters": {"enable": "yes", "valid": "yes", "ready": "yes"},
+      "parameters": {"handshake": true},
       "expect": {
         "contains": ["    // Producer\n    input  wire        enable,", "    // Consumer\n"]
       }
     },
     {
-      "name": "No groups without p_valid",
+      "name": "No groups without the handshake",
       "board": "icesugar-1-5",
-      "parameters": {"enable": "yes"},
-      "expect": {"lacks": ["// Producer", "// Consumer"]}
+      "parameters": {},
+      "expect": {"lacks": ["// Producer", "// Consumer", "enable"]}
+    },
+    {
+      "name": "Timing with the handshake: p_valid is enable, delayed",
+      "board": "icesugar-1-5",
+      "parameters": {"handshake": true},
+      "expect": {
+        "lacks": ["output wire        ready"],
+        "timing": {
+          "enable": "1 1 0 1 0 0 0",
+          "a, b": "#1 #2 - #3 - - -",
+          "p": "- - #1 #2 #2 #3 #3",
+          "p_valid": "0 0 1 1 0 1 0"
+        }
+      }
+    },
+    {
+      "name": "Timing of one block used twice",
+      "board": "icesugar-1-5",
+      "parameters": {"width_a": 32, "optimize": "blocks"},
+      "expect": {
+        "results": {"interval": 2, "latency": 6},
+        "timing": {
+          "enable": "1 1 1 0 0 0 0 0 0 0",
+          "ready": "1 0 1 0 1 1 1 1 1 1",
+          "a, b": "#1 #2 #2 - - - - - - -",
+          "p": "- - - - - - #1 #1 #2 #2",
+          "p_valid": "0 0 0 0 0 0 1 0 1 0"
+        }
+      }
+    },
+    {
+      "name": "One block, not reused, needs no ready",
+      "board": "icesugar-1-5",
+      "parameters": {"optimize": "blocks"},
+      "expect": {
+        "results": {"interval": 1},
+        "contains": ["enable", "p_valid"],
+        "lacks": ["// 1: can take"]
+      }
     }
   ]
 }
