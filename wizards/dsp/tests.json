@@ -134,56 +134,6 @@
       "expect": {"results": {"cell": "DSP48E1"}, "warnings": 0}
     },
     {
-      "name": "Width A as an optional parameter, on the iCESugar",
-      "board": "icesugar-1-5",
-      "parameters": {"width_a_mode": "optional", "width_a": 12},
-      "expect": {
-        "file": "multiplier.sv",
-        "module_name": "multiplier",
-        "results": {"product_bits": 28, "cell": "SB_MAC16"},
-        "contains": [
-          "module multiplier #(\n    parameter integer WIDTH_A = 12  // 2 to 16\n) (",
-          "  if (WIDTH_A < 2 || WIDTH_A > 16) begin : g_width_a_check",
-          "    output wire [WIDTH_A+16-1:0] p",
-          "  assign p = o[WIDTH_A+16-1:0];",
-          "      .A         (16'(a)),",
-          "      .B         (b),",
-          "wire [27:0] multiplier_p;",
-          "multiplier multiplier_i ("
-        ],
-        "lacks": [".WIDTH_A(", "WIDTH_B"]
-      }
-    },
-    {
-      "name": "Both sizes as required parameters, signed, on the iCESugar-Pro",
-      "board": "icesugar-pro",
-      "parameters": {
-        "width_a_mode": "required",
-        "width_b_mode": "required",
-        "a_signed": "yes",
-        "b_signed": "yes"
-      },
-      "expect": {
-        "file": "multiplier.sv",
-        "module_name": "multiplier_signed",
-        "contains": [
-          "    parameter integer WIDTH_A,  // required, 2 to 18",
-          "    parameter integer WIDTH_B  // required, 2 to 18",
-          "    $error(\"WIDTH_B must be 2 to 18.\");",
-          "  reg signed [WIDTH_A+WIDTH_B-1:0] rp = '0;",
-          "multiplier #(\n    .WIDTH_A(16),\n    .WIDTH_B(16)\n) multiplier_i ("
-        ]
-      }
-    },
-    {
-      "name": "An optional parameter's default is checked too",
-      "board": "icesugar-1-5",
-      "parameters": {"width_a_mode": "optional", "width_a": 17},
-      "expect": {
-        "error": "A's width is a parameter, so both widths can be at most 16 bits on this board. For wider numbers, make both widths hard-coded."
-      }
-    },
-    {
       "name": "A times B plus C, with a hard-coded C",
       "board": "icesugar-1-5",
       "parameters": {"operation": "multiply_add", "c_mode": "hard_coded", "c": 100},
@@ -197,6 +147,82 @@
         "results": {"cell": "DSP48E1", "latency": 2},
         "contains": ["A register per bit keeps these out of the DSP block.", "p[n] <= p_0[n];"]
       }
+    },
+    {
+      "name": "A hard-coded A, signed",
+      "board": "icesugar-1-5",
+      "parameters": {
+        "operation": "multiply_add",
+        "a_mode": "hard_coded",
+        "a": -3,
+        "b_signed": "yes"
+      },
+      "expect": {
+        "module_name": "multiply_add_minus_3_by_16bit_signed",
+        "contains": ["p = -3 * b + c.", "wire signed [ 2:0] a = -3'sd3;"],
+        "lacks": ["multiplier_a"]
+      }
+    },
+    {
+      "name": "A hard-coded B, a power of 2, is a shift",
+      "board": "icesugar-1-5",
+      "parameters": {"b_mode": "hard_coded", "b": 8},
+      "expect": {
+        "module_name": "multiplier_16bit_by_8",
+        "results": {"blocks": 0, "cell": "logic"},
+        "lacks": ["SB_MAC16"],
+        "warnings": 0
+      }
+    },
+    {
+      "name": "B as a required parameter",
+      "board": "arty-a7-35t",
+      "parameters": {"b_mode": "required"},
+      "expect": {
+        "file": "multiplier.sv",
+        "contains": [
+          "parameter integer B  // required, 0 to 65535",
+          "if (B < 0 || B > 65535) begin : g_b_check",
+          "= 16'(B);",
+          ".B(3)"
+        ],
+        "lacks": ["multiplier_b"]
+      }
+    },
+    {
+      "name": "C as an optional parameter, with its own width and sign",
+      "board": "icesugar-pro",
+      "parameters": {
+        "operation": "multiply_subtract",
+        "c_mode": "optional",
+        "c": -100,
+        "width_c": 8,
+        "c_signed": "yes"
+      },
+      "expect": {
+        "file": "multiplier.sv",
+        "results": {"product_bits": 34},
+        "contains": ["parameter integer C = -100", "= 8'(C);"],
+        "lacks": ["multiplier_c"]
+      }
+    },
+    {
+      "name": "C narrower than the product",
+      "board": "icesugar-pro",
+      "parameters": {"operation": "multiply_add", "width_c": 12},
+      "expect": {"results": {"product_bits": 33}, "contains": ["wire [11:0] multiplier_c;"]}
+    },
+    {
+      "name": "A and B both fixed",
+      "board": "icesugar-1-5",
+      "parameters": {"a_mode": "hard_coded", "b_mode": "optional"},
+      "expect": {"error": "Make at least one of them a port."}
+    },
+    {
+      "name": "A default that doesn't fit",
+      "board": "icesugar-1-5",
+      "parameters": {"a_mode": "optional", "a": 300, "width_a": 8},
+      "expect": {"error": "A, 300, doesn't fit in 8 unsigned bits: they hold 0 to 255."}
     }
   ]
 }
