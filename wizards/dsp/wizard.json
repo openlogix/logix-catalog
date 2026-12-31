@@ -34,17 +34,28 @@
       ]
     },
     {
-      "id": "width_a_mode",
-      "label": "A width as",
+      "id": "a_mode",
+      "label": "A as",
       "type": "choice",
-      "mode_for": "width_a",
+      "mode_for": "a",
       "choices": [
         {"value": "hard_coded", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"}
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
       ],
-      "default": "hard_coded",
-      "help": "How A's width is set. Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
+      "default": "port",
+      "help": "Port: a, an input. Hard-coded: a fixed number. Optional param: A, a parameter with this default. Required param: A, which each instantiation sets."
+    },
+    {
+      "id": "a",
+      "label": "A",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number B is multiplied by.",
+      "shown_when": {"a_mode": ["hard_coded", "optional"]}
     },
     {
       "id": "width_a",
@@ -54,8 +65,8 @@
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "The width of A. When A's or B's width is a parameter, both can be at most 18 bits (16 on iCE40).",
-      "shown_when": {"width_a_mode": ["hard_coded", "optional"]}
+      "help": "The width of A.",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
     },
     {
       "id": "a_signed",
@@ -63,20 +74,32 @@
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: A can be below 0 (two's complement)."
+      "help": "Yes: A can be below 0 (two's complement).",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
     },
     {
-      "id": "width_b_mode",
-      "label": "B width as",
+      "id": "b_mode",
+      "label": "B as",
       "type": "choice",
-      "mode_for": "width_b",
+      "mode_for": "b",
       "choices": [
         {"value": "hard_coded", "label": "Hard-coded"},
         {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"}
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
       ],
-      "default": "hard_coded",
-      "help": "How B's width is set. Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
+      "default": "port",
+      "help": "Port: b, an input. Hard-coded: a fixed number. Optional param: B, a parameter with this default. Required param: B, which each instantiation sets."
+    },
+    {
+      "id": "b",
+      "label": "B",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number A is multiplied by.",
+      "shown_when": {"b_mode": ["hard_coded", "optional"]}
     },
     {
       "id": "width_b",
@@ -86,8 +109,8 @@
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "The width of B. When A's or B's width is a parameter, both can be at most 18 bits (16 on iCE40).",
-      "shown_when": {"width_b_mode": ["hard_coded", "optional"]}
+      "help": "The width of B.",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
     },
     {
       "id": "b_signed",
@@ -95,7 +118,8 @@
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: B can be below 0 (two's complement)."
+      "help": "Yes: B can be below 0 (two's complement).",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
     },
     {
       "id": "c_mode",
@@ -109,7 +133,7 @@
         {"value": "port", "label": "Port"}
       ],
       "default": "port",
-      "help": "Port: c, an input as wide as A × B. Hard-coded: a fixed number. Optional param: C, a parameter with this default. Required param: C, which each instantiation sets.",
+      "help": "Port: c, an input. Hard-coded: a fixed number. Optional param: C, a parameter with this default. Required param: C, which each instantiation sets.",
       "shown_when": {"operation": ["multiply_add", "multiply_subtract"]}
     },
     {
@@ -123,6 +147,32 @@
       "shown_when": {
         "operation": ["multiply_add", "multiply_subtract"],
         "c_mode": ["hard_coded", "optional"]
+      }
+    },
+    {
+      "id": "width_c",
+      "label": "C width",
+      "type": "number",
+      "unit": "bits",
+      "min": 2,
+      "max": 64,
+      "default": 32,
+      "help": "The width of C.",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["port", "optional", "required"]
+      }
+    },
+    {
+      "id": "c_signed",
+      "label": "C signed",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: C can be below 0 (two's complement).",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["port", "optional", "required"]
       }
     },
     {
@@ -190,12 +240,12 @@
       "shown_when": {"enable": ["yes"], "valid": ["yes"]}
     }
   ],
-  "summary": ["{operation}", "A {width_a}", "B {width_b}", "{optimize}"],
+  "summary": ["{operation}", "A {a}", "A {width_a}", "B {b}", "B {width_b}", "{optimize}"],
   "ai_hints": [
     "Write a * b in plain code for a small or slow multiply: this Wizard is for DSP blocks.",
     "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
     "results give the delay and how often a new multiply starts: match your logic to them.",
-    "To multiply by a fixed number, connect it to a or b, such as .a(16'd10).",
+    "For a fixed number, set a_mode, b_mode or c_mode to hard_coded, and give a, b or c.",
     "A pair is taken at a clock edge with enable 1, and ready 1 if the module has ready.",
     "Optimize for blocks needs enable: one DSP block is reused, and ready says when it's free.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."

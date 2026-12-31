@@ -672,7 +672,7 @@ def more_tests(Test, Fail, Skip, expect, board):
 
     tests.append(Test("dsp_constant", "dsp",
                       {"operation": "multiply_add", "b_signed": "yes",
-                       "a_signed": "yes"}, """
+                       "a_signed": "yes", "c_signed": "yes"}, """
   wire [15:0] mul_b = 16'd0;
   wire [31:0] mul_c = 32'd0;
   wire [32:0] mul_p;
@@ -686,6 +686,30 @@ def more_tests(Test, Fail, Skip, expect, board):
   );
 """, watch=[("mul_p", "p")], drive=[("mul_b", "b"), ("mul_c", "c")],
         check=check_dsp_constant))
+
+    # ---- dsp: signed, A * B - C, with B a parameter and C hard-coded ----
+    def check_dsp_params(d, made):
+        for a in (0, 1, -1, 1234, -32768, 32767):
+            d.set("a", a & 0xFFFF)
+            time.sleep(0.002)
+            expect(f"{a} * -100 - 70000", d.get("p"), (a * -100 - 70000) & 0x1FFFFFF)
+
+    tests.append(Test("dsp_params", "dsp",
+                      {"operation": "multiply_subtract", "a_signed": "yes",
+                       "b_mode": "required", "width_b": 8, "b_signed": "yes",
+                       "c_mode": "hard_coded", "c": 70000}, """
+  wire [15:0] mul_a = 16'd0;
+  wire [24:0] mul_p;
+  multiplier #(
+      .B(-100)
+  ) multiplier_i (
+      .clk  (clk),
+      .reset(1'b0),
+      .a    (mul_a),
+      .p    (mul_p)
+  );
+""", watch=[("mul_p", "p")], drive=[("mul_a", "a")],
+        check=check_dsp_params))
 
     # ---- dsp: one block adds up signed 32 by 32 bit products ----
     def check_dsp_total(d, made):
