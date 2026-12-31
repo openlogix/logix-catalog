@@ -69,6 +69,7 @@
     {
       "id": "data_file",
       "label": "Data file",
+      "group": "Words",
       "type": "text",
       "default": "rom.hex",
       "help": "The file in the project with the ROM's words, one per line."
@@ -76,6 +77,7 @@
     {
       "id": "file_format",
       "label": "File format",
+      "group": "Words",
       "type": "choice",
       "default": "hex",
       "choices": [

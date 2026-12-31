@@ -71,6 +71,7 @@ class RomWizard extends Wizard {
     var code = memoryCode(name, s, L, p, context, params);
     // A name that says its size, such as rom_8x256 (width x depth); one
     // module with parameters is just rom.
+    code.timing = Wizard.timing([["addr", ["#1", "#2", "#3", ""]], ["data", ["", "#1", "#2", "#3"]]]);
     code.module_name = s.byParam ? "rom" : "rom_" + w + "x" + depth;
     return code;
   }

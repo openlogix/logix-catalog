@@ -212,6 +212,38 @@
       "board": "icesugar-1-5",
       "parameters": {"modulus_mode": "port", "modulus_bits": 4, "direction": "bounce", "lowest": 14},
       "expect": {"error": "Lowest must be below the top value"}
+    },
+    {
+      "name": "Timing where it wraps, with enable",
+      "board": "icesugar-1-5",
+      "parameters": {"modulus": 10, "direction": "up", "enable": true},
+      "expect": {"timing": {"enable": "1 1 0 1 1 1", "count": "8 9 0 0 1 2", "wrap": "0 1 0 0 0 0"}}
+    },
+    {
+      "name": "Timing up, then down, after a load",
+      "board": "icesugar-1-5",
+      "parameters": {"modulus": 10, "direction": "bounce", "load": true},
+      "expect": {
+        "timing": {
+          "load": "1 0 0 0 0 0",
+          "load_value": "7 - - - - -",
+          "count": "- 7 8 9 8 7",
+          "down": "- 0 0 1 1 1"
+        }
+      }
+    },
+    {
+      "name": "Timing with the modulus a port",
+      "board": "icesugar-1-5",
+      "parameters": {"modulus_mode": "port", "direction": "up_down"},
+      "expect": {
+        "timing": {
+          "modulus": "10 10 10 10 10 10",
+          "down": "0 0 1 1 1 1",
+          "count": "8 9 0 9 8 7",
+          "wrap": "0 1 1 0 0 0"
+        }
+      }
     }
   ]
 }

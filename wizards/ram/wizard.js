@@ -123,6 +123,13 @@ class RamWizard extends Wizard {
     var code = memoryCode(name, s, L, p, context, params, two ? "write_clk" : "clk");
     // A name that says its size, such as ram_8x256 (width x depth); one
     // module with parameters is just ram.
+    // A word written, then read. With a clock for each port, there's no one
+    // cycle to count in.
+    if (!two) {
+      var address = ["1", "1", ""];
+      code.timing = Wizard.timing([["write", [1, 0, 0]], [dual ? "write_addr" : "addr", dual ? ["1", "", ""] : address],
+        ["write_data", ["#1", "", ""]]].concat(dual ? [["read_addr", address]] : [], [["read_data", ["", "old", "#1"]]]));
+    }
     code.module_name = s.byParam ? "ram" : "ram_" + w + "x" + depth;
     return code;
   }

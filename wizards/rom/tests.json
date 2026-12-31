@@ -86,6 +86,12 @@
         ],
         "lacks": ["DEPTH"]
       }
+    },
+    {
+      "name": "Timing",
+      "board": "icesugar-1-5",
+      "parameters": {"data_file": "words.hex"},
+      "expect": {"timing": {"addr": "#1 #2 #3 -", "data": "- #1 #2 #3"}}
     }
   ]
 }

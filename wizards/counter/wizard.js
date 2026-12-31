@@ -216,6 +216,44 @@ function bounceUsage(params, low, top) {
   return u;
 }
 
+// The counter's timing where it wraps or turns, with a pause if it has enable
+// and a load first if it has load. A modulus from a port is 10 here, or what
+// fits.
+function counterTiming(params, s) {
+  var dir = params.direction, bounce = dir === "bounce", lo = s.exLo;
+  var port = s.mMode === "port";
+  var n = port ? Math.max(Math.min(10, Math.pow(2, params.modulus_bits) - 1), lo + 2) : s.exN;
+  var from = bounce ? Math.max(n - 3, lo) : dir === "down" ? 1 : n - 2;
+  var modulus = [], enable = [], downs = [], load = [], value = [], counts = [], wraps = [];
+  var count = params.load ? "" : from, down = 0, wrapped = 0;
+  for (var c = 0; c < 6; c++) {
+    var loads = params.load && c === 0, en = !params.enable || c !== 2;
+    if (dir === "up_down" && wrapped) down = 1;
+    var goesDown = dir === "down" || (dir === "up_down" && down);
+    var wrap = en && count === (goesDown ? 0 : n - 1);
+    modulus.push(n);
+    enable.push(en ? 1 : 0);
+    load.push(loads ? 1 : 0);
+    value.push(loads ? from : "");
+    downs.push(count === "" ? "" : down);
+    counts.push(count);
+    wraps.push(count === "" ? "" : wrap ? 1 : 0);
+    if (loads) { count = from; continue; }
+    if (!en) continue;
+    if (bounce) {
+      var was = count;
+      count += down ? -1 : 1;
+      if (down ? was === lo + 1 : was === n - 2) down = 1 - down;
+    } else {
+      if (wrap) wrapped = 1;
+      count = wrap ? (goesDown ? n - 1 : 0) : count + (goesDown ? -1 : 1);
+    }
+  }
+  return Wizard.timing([].concat(port ? [["modulus", modulus]] : [], params.enable ? [["enable", enable]] : [],
+    dir === "up_down" ? [["down", downs]] : [], params.load ? [["load", load], ["load_value", value]] : [],
+    [["count", counts]], bounce ? [["down", downs]] : [["wrap", wraps]]));
+}
+
 // The module with modulus, how many values it counts, as an input, for every
 // direction. It compares with >=, not ==, so a count already past a modulus
 // that got smaller still turns or wraps around, and wrap is worked out from
@@ -312,7 +350,7 @@ function portCounter(params, s, name) {
   return {
     text: Wizard.verible(L), file: name + (s.lParam ? ".sv" : ".v"),
     instantiation: Wizard.wiring(name, p, null, null, s.lMode === "required" ? [["LOWEST", s.exLo]] : []),
-    results: [], module_name: "counter"
+    results: [], module_name: "counter", timing: counterTiming(params, s)
   };
 }
 
@@ -381,7 +419,7 @@ class CounterWizard extends Wizard {
       return {
         text: Wizard.verible(L), file: name + (byParam ? ".sv" : ".v"),
         instantiation: Wizard.wiring(name, ex, null, null, overrides),
-        results: results,
+        results: results, timing: counterTiming(params, s),
         module_name: mParam ? "counter" :
           "counter_" + n + "_bounce" + (!lParam && lo ? "_from_" + lo : "")
       };
@@ -482,7 +520,7 @@ class CounterWizard extends Wizard {
     return {
       text: Wizard.verible(L), file: name + (byParam ? ".sv" : ".v"),
       instantiation: Wizard.wiring(name, ex, null, null, overrides),
-      results: results,
+      results: results, timing: counterTiming(params, s),
       module_name: mParam ? "counter" : "counter_" + n + "_" + dir
     };
   }
