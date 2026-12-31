@@ -405,7 +405,7 @@ function timingRows(d) {
   var bit = function (on) { return on ? "1" : "0"; };
   var ids = [d.a, d.b, d.c].filter(function (x) { return x && x.port; }).map(function (x) { return x.id; });
   var rows = [];
-  if (d.handshake) rows.push(row("enable", function (c) { return bit(offered(c)); }));
+  if (d.handshake) rows.push(row("valid", function (c) { return bit(offered(c)); }));
   if (d.reuse) {
     rows.push(row("ready", function (c) {
       return bit(!taken.some(function (t) { return c > t && c < t + every; }));
@@ -537,9 +537,9 @@ function multiplierModule(params, context, d) {
   else pts.push("A new multiply starts every cycle.");
   if (d.handshake) {
     if (d.reuse) {
-      pts.push(pair + " " + are + " taken at each clock edge where enable and ready are both 1.");
-      pts.push("While ready is 0, keep enable" + (both ? ", a and b" : " and " + pair) + " as they are.");
-    } else pts.push(pair + " " + are + " taken at each clock edge where enable is 1.");
+      pts.push(pair + " " + are + " taken at each clock edge where valid and ready are both 1.");
+      pts.push("While ready is 0, keep valid" + (both ? ", a and b" : " and " + pair) + " as they are.");
+    } else pts.push(pair + " " + are + " taken at each clock edge where valid is 1.");
   }
   if (d.handshake) pts.push("p_valid is 1 for a cycle with each result, and p keeps it until the next.");
   if (d.acc) {
@@ -561,7 +561,7 @@ function multiplierModule(params, context, d) {
   ];
   // With a handshake, the sides that give the numbers and take the results.
   if (d.handshake) ports.push("Producer");
-  if (d.handshake) ports.push(["input", "wire", 1, "enable", "1: " + pair + " " + are + " here"]);
+  if (d.handshake) ports.push(["input", "wire", 1, "valid", "1: " + pair + " " + are + " here"]);
   if (d.reuse) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
   if (d.acc) ports.push(["input", "wire", 1, "clear", "1: start a new total"]);
   if (d.a.port) ports.push(["input", sg(d.a.s), d.a.w, "a", both ? "The first number" : "The number"]);
@@ -658,7 +658,7 @@ function pipelineBody(d, inBlock) {
     "A 1 in its last bit says that p's next value is ready."
   ]));
   L.push(regDecl(N - 1, "on"));
-  var go = d.handshake ? "enable" : "1'b1";
+  var go = d.handshake ? "valid" : "1'b1";
   ctl.push("on <= " + (N > 2 ? "{" + (N > 3 ? bitsAt("on", N - 3, 0) : "on[0]") + ", " + go + "}" : go) + ";");
   var onAt = function (i) { return N === 2 ? "on" : "on[" + (i - 1) + "]"; };
   if (d.acc) {
@@ -1093,7 +1093,7 @@ function reusedBody(d) {
     L.push(wireDecl(PW, "next", "from + placed"));
     S.push("if (on_" + D + ") sum <= next;");
   }
-  S.push("if (enable && free) begin");
+  S.push("if (valid && free) begin");
   T.forEach(function (t) { S.push("  " + t); });
   S.push("end");
   add(["Each step's registers."]);
@@ -1104,7 +1104,7 @@ function reusedBody(d) {
   L.push("      p <= " + Wizard.dec(0, PW) + ";");
   if (d.handshake) L.push("      p_valid <= 1'b0;");
   L.push("    end else begin");
-  L.push("      if (free) busy <= enable;");
+  L.push("      if (free) busy <= valid;");
   L.push("      part <= " + (four ? "busy ? part + 2'd1 : 2'd0" : "busy && !part") + ";");
   L.push("      on_1 <= busy;");
   for (i = 2; i <= D; i++) L.push("      on_" + i + " <= on_" + (i - 1) + ";");
