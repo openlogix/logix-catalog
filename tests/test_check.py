@@ -357,6 +357,20 @@ class Catalog(unittest.TestCase):
             w = copy.deepcopy(fifo)
             change(w)
             self.assertIn(f"parameters/{index['width_mode']}", [p for p, _ in check.wizard_problems(w, fifo_folder, memory)], w)
+        # A group's fields come together, after those with none, a mode and
+        # its number in the same one.
+        ids = ["width_mode", "width", "depth_mode", "depth"]
+        for groups_of, allowed in (
+            ("SSDD", True), ("--DD", True), ("SSSS", True), ("SS--", False), ("SD--", False), ("SDDS", False), ("-SSS", False),
+        ):
+            w = copy.deepcopy(fifo)
+            for name, group in zip(ids, groups_of):
+                if group != "-":
+                    w["parameters"][index[name]]["group"] = group
+            for p in w["parameters"][index["depth"] + 1:]:
+                p["group"] = "Rest"
+            self.assertEqual(check.schema_errors(wizard_schema, w), [])
+            self.assertEqual(check.wizard_problems(w, fifo_folder, memory) == [], allowed, groups_of)
         # It may also offer the number as a port, after the other three.
         for port, allowed in ((["port"], True), (["port", "pin"], False), (["pin"], False), (["port", "random"], True), (["random"], False)):
             w = copy.deepcopy(fifo)

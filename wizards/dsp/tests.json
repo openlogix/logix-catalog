@@ -223,6 +223,20 @@
       "board": "icesugar-1-5",
       "parameters": {"a_mode": "optional", "a": 300, "width_a": 8},
       "expect": {"error": "A, 300, doesn't fit in 8 unsigned bits: they hold 0 to 255."}
+    },
+    {
+      "name": "A handshake groups the ports by side",
+      "board": "icesugar-1-5",
+      "parameters": {"enable": "yes", "valid": "yes", "ready": "yes"},
+      "expect": {
+        "contains": ["    // Producer\n    input  wire        enable,", "    // Consumer\n"]
+      }
+    },
+    {
+      "name": "No groups without p_valid",
+      "board": "icesugar-1-5",
+      "parameters": {"enable": "yes"},
+      "expect": {"lacks": ["// Producer", "// Consumer"]}
     }
   ]
 }
