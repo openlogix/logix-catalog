@@ -521,18 +521,21 @@ function multiplierModule(params, context, d) {
     ["input", "wire", 1, "clk", "Rising edge"],
     ["input", "wire", 1, "reset", "1: stop, p back to 0"]
   ];
+  // With a handshake, the sides that give the numbers and take the results.
+  if (d.valid) ports.push("Producer");
   if (d.enable) ports.push(["input", "wire", 1, "enable", "1: " + pair + " " + are + " here"]);
+  if (d.reuse || d.hold) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
   if (d.acc) ports.push(["input", "wire", 1, "clear", "1: start a new total"]);
   if (d.a.port) ports.push(["input", sg(d.a.s), d.a.w, "a", both ? "The first number" : "The number"]);
   if (d.b.port) ports.push(["input", sg(d.b.s), d.b.w, "b", both ? "The second number" : "The number"]);
   if (d.hasC && d.c.port) ports.push(["input", sg(d.c.s), d.c.w, "c", d.sub ? "Number to subtract" : "The number to add"]);
-  if (d.hold) ports.push(["input", "wire", 1, "p_ready", "1: p can be taken"]);
-  if (d.reuse || d.hold) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
+  if (d.valid) ports.push("Consumer");
   // On iCE40 p may be the block's own register.
   var inBlock = d.direct && !d.reuse && d.mac;
   ports.push(["output", inBlock ? sg(d.signedP) : "reg" + (d.signedP ? " signed" : ""), d.PW,
     inBlock ? "p" : "p = " + Wizard.dec(0, d.PW), d.acc ? "The total" : "The result"]);
   if (d.valid) ports.push(["output", "reg", 1, "p_valid = 1'b0", "1: p has a result"]);
+  if (d.hold) ports.push(["input", "wire", 1, "p_ready", "1: p can be taken"]);
   L = L.concat(Wizard.ports(ports));
   L.push(");");
 

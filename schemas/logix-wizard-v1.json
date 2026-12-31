@@ -229,6 +229,11 @@
           },
           "description": "The FPGA families it's for, when not all of the Wizard's: on the others, Logix Engine leaves it out of the form and the script doesn't get it."
         },
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The group of fields it's in, by its name for people, a word or two, such as \"Handshake\". A group's fields come one after the other, after the fields with none. Hosts may show the name above the group's first field; the labels make sense without it."
+        },
         "mode_for": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$",

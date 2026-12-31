@@ -34,148 +34,6 @@
       ]
     },
     {
-      "id": "a_mode",
-      "label": "A as",
-      "type": "choice",
-      "mode_for": "a",
-      "choices": [
-        {"value": "hard_coded", "label": "Hard-coded"},
-        {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"},
-        {"value": "port", "label": "Port"}
-      ],
-      "default": "port",
-      "help": "Port: a, an input. Hard-coded: a fixed number. Optional param: A, a parameter with this default. Required param: A, which each instantiation sets."
-    },
-    {
-      "id": "a",
-      "label": "A",
-      "type": "number",
-      "min": -2147483648,
-      "max": 4294967295,
-      "default": 10,
-      "help": "The fixed number B is multiplied by.",
-      "shown_when": {"a_mode": ["hard_coded", "optional"]}
-    },
-    {
-      "id": "width_a",
-      "label": "A width",
-      "type": "number",
-      "unit": "bits",
-      "min": 2,
-      "max": 32,
-      "default": 16,
-      "help": "The width of A.",
-      "shown_when": {"a_mode": ["port", "optional", "required"]}
-    },
-    {
-      "id": "a_signed",
-      "label": "A signed",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: A can be below 0 (two's complement).",
-      "shown_when": {"a_mode": ["port", "optional", "required"]}
-    },
-    {
-      "id": "b_mode",
-      "label": "B as",
-      "type": "choice",
-      "mode_for": "b",
-      "choices": [
-        {"value": "hard_coded", "label": "Hard-coded"},
-        {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"},
-        {"value": "port", "label": "Port"}
-      ],
-      "default": "port",
-      "help": "Port: b, an input. Hard-coded: a fixed number. Optional param: B, a parameter with this default. Required param: B, which each instantiation sets."
-    },
-    {
-      "id": "b",
-      "label": "B",
-      "type": "number",
-      "min": -2147483648,
-      "max": 4294967295,
-      "default": 10,
-      "help": "The fixed number A is multiplied by.",
-      "shown_when": {"b_mode": ["hard_coded", "optional"]}
-    },
-    {
-      "id": "width_b",
-      "label": "B width",
-      "type": "number",
-      "unit": "bits",
-      "min": 2,
-      "max": 32,
-      "default": 16,
-      "help": "The width of B.",
-      "shown_when": {"b_mode": ["port", "optional", "required"]}
-    },
-    {
-      "id": "b_signed",
-      "label": "B signed",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: B can be below 0 (two's complement).",
-      "shown_when": {"b_mode": ["port", "optional", "required"]}
-    },
-    {
-      "id": "c_mode",
-      "label": "C as",
-      "type": "choice",
-      "mode_for": "c",
-      "choices": [
-        {"value": "hard_coded", "label": "Hard-coded"},
-        {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"},
-        {"value": "port", "label": "Port"}
-      ],
-      "default": "port",
-      "help": "Port: c, an input. Hard-coded: a fixed number. Optional param: C, a parameter with this default. Required param: C, which each instantiation sets.",
-      "shown_when": {"operation": ["multiply_add", "multiply_subtract"]}
-    },
-    {
-      "id": "c",
-      "label": "C",
-      "type": "number",
-      "min": -9007199254740991,
-      "max": 9007199254740991,
-      "default": 100,
-      "help": "The fixed number added or subtracted.",
-      "shown_when": {
-        "operation": ["multiply_add", "multiply_subtract"],
-        "c_mode": ["hard_coded", "optional"]
-      }
-    },
-    {
-      "id": "width_c",
-      "label": "C width",
-      "type": "number",
-      "unit": "bits",
-      "min": 2,
-      "max": 64,
-      "default": 32,
-      "help": "The width of C.",
-      "shown_when": {
-        "operation": ["multiply_add", "multiply_subtract"],
-        "c_mode": ["port", "optional", "required"]
-      }
-    },
-    {
-      "id": "c_signed",
-      "label": "C signed",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: C can be below 0 (two's complement).",
-      "shown_when": {
-        "operation": ["multiply_add", "multiply_subtract"],
-        "c_mode": ["port", "optional", "required"]
-      }
-    },
-    {
       "id": "accumulator_bits",
       "label": "Accumulator bits",
       "type": "number",
@@ -214,8 +72,163 @@
       ]
     },
     {
+      "id": "a_mode",
+      "label": "A as",
+      "group": "Number A",
+      "type": "choice",
+      "mode_for": "a",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: a, an input. Hard-coded: a fixed number. Optional param: A, a parameter with this default. Required param: A, which each instantiation sets."
+    },
+    {
+      "id": "a",
+      "label": "A",
+      "group": "Number A",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number B is multiplied by.",
+      "shown_when": {"a_mode": ["hard_coded", "optional"]}
+    },
+    {
+      "id": "width_a",
+      "label": "A width",
+      "group": "Number A",
+      "type": "number",
+      "unit": "bits",
+      "min": 2,
+      "max": 32,
+      "default": 16,
+      "help": "The width of A.",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
+    },
+    {
+      "id": "a_signed",
+      "label": "A signed",
+      "group": "Number A",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: A can be below 0 (two's complement).",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
+    },
+    {
+      "id": "b_mode",
+      "label": "B as",
+      "group": "Number B",
+      "type": "choice",
+      "mode_for": "b",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: b, an input. Hard-coded: a fixed number. Optional param: B, a parameter with this default. Required param: B, which each instantiation sets."
+    },
+    {
+      "id": "b",
+      "label": "B",
+      "group": "Number B",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number A is multiplied by.",
+      "shown_when": {"b_mode": ["hard_coded", "optional"]}
+    },
+    {
+      "id": "width_b",
+      "label": "B width",
+      "group": "Number B",
+      "type": "number",
+      "unit": "bits",
+      "min": 2,
+      "max": 32,
+      "default": 16,
+      "help": "The width of B.",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
+    },
+    {
+      "id": "b_signed",
+      "label": "B signed",
+      "group": "Number B",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: B can be below 0 (two's complement).",
+      "shown_when": {"b_mode": ["port", "optional", "required"]}
+    },
+    {
+      "id": "c_mode",
+      "label": "C as",
+      "group": "Number C",
+      "type": "choice",
+      "mode_for": "c",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: c, an input. Hard-coded: a fixed number. Optional param: C, a parameter with this default. Required param: C, which each instantiation sets.",
+      "shown_when": {"operation": ["multiply_add", "multiply_subtract"]}
+    },
+    {
+      "id": "c",
+      "label": "C",
+      "group": "Number C",
+      "type": "number",
+      "min": -9007199254740991,
+      "max": 9007199254740991,
+      "default": 100,
+      "help": "The fixed number added or subtracted.",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["hard_coded", "optional"]
+      }
+    },
+    {
+      "id": "width_c",
+      "label": "C width",
+      "group": "Number C",
+      "type": "number",
+      "unit": "bits",
+      "min": 2,
+      "max": 64,
+      "default": 32,
+      "help": "The width of C.",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["port", "optional", "required"]
+      }
+    },
+    {
+      "id": "c_signed",
+      "label": "C signed",
+      "group": "Number C",
+      "type": "choice",
+      "default": "no",
+      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
+      "help": "Yes: C can be below 0 (two's complement).",
+      "shown_when": {
+        "operation": ["multiply_add", "multiply_subtract"],
+        "c_mode": ["port", "optional", "required"]
+      }
+    },
+    {
       "id": "enable",
       "label": "Enable input",
+      "group": "Handshake",
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
@@ -224,6 +237,7 @@
     {
       "id": "valid",
       "label": "Valid output",
+      "group": "Handshake",
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
@@ -232,11 +246,12 @@
     },
     {
       "id": "ready",
-      "label": "Ready input",
+      "label": "Ready signals",
+      "group": "Handshake",
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: a result waits until p_ready is 1, for a design that can't always take it.",
+      "help": "Yes: a ready signal on each side. The consumer sets p_ready to 1 when it can take a result, and ready tells the producer when its numbers are taken. With Fewest DSP blocks, ready is always there.",
       "shown_when": {"enable": ["yes"], "valid": ["yes"]}
     }
   ],

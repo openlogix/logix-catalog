@@ -95,6 +95,13 @@ shown for, such as `{"simulation": ["exact"]}`. Hosts hide the parameter
 otherwise, and the engine leaves its value out of what the script gets
 and of the code's marks, so the script uses a value of its own.
 
+A form with many parameters may have them in groups: `group` is the
+group's name for people, a word or two, such as the Multiplier's "Number A"
+and "Handshake" (the user's request, 2026-12-30). A group's parameters come
+one after the other, after those with none, and Logix IDE shows the name
+above the first one in the form. Other hosts may not, so each label makes
+sense without it ("A width", not "Width").
+
 A number that may also be a parameter of the module it makes, such as a
 FIFO's width or depth, comes right after its *mode*: a `choice` with
 `mode_for`, naming the number, whose choices are, in this order, `hard_coded`

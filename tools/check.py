@@ -244,6 +244,12 @@ def wizard_problems(wizard, folder, groups):
                     out.append((where, f"The suggestion {v!r} isn't a power of 2, which power_of_2 needs."))
         elif p.get("suggestions") == "board_clocks" and p.get("unit") != "MHz":
             out.append((where, "board_clocks gives clocks in MHz: its unit must be MHz."))
+        # A group's fields come together, after the fields with none.
+        before = [q.get("group") for q in params[:i]]
+        if before and p.get("group") != before[-1] and (p.get("group") is None or p["group"] in before):
+            out.append((where, "A group's fields come one after the other, after the fields with none."))
+        if "mode_for" in p and i + 1 < len(params) and params[i + 1].get("group") != p.get("group"):
+            out.append((where, "A mode is in its number's group."))
         if "mode_for" in p:
             number = params[i + 1] if i + 1 < len(params) else None
             problems = mode_problems(p, number)
