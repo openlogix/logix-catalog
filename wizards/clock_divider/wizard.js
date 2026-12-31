@@ -104,8 +104,24 @@ function portDivider(name, bits, enable) {
   L.push("endmodule");
   return {
     text: Wizard.verible(L), file: name + ".v", instantiation: Wizard.wiring(name, p),
-    results: [], module_name: "clock_divider"
+    results: [], module_name: "clock_divider",
+    // With an example divisor: 10, or what fits.
+    timing: dividerTiming(Math.min(10, Math.pow(2, bits) - 1), enable, [["divisor", function () {
+      return Math.min(10, Math.pow(2, bits) - 1);
+    }]])
   };
+}
+
+// Its timing from power-up, for dividing by n: the first two ticks, or a
+// cycle of clk_out and the next one's first half. rows go first.
+function dividerTiming(n, enable, rows) {
+  var low = n - Math.floor(n / 2);
+  var cycles = enable ? [1, 2, n - 1, n, n + 1, 2 * n - 1, 2 * n, 2 * n + 1] :
+    [1, low, low + 1, n, n + 1, n + low, n + low + 1];
+  return Wizard.longTiming(cycles, rows.concat([[enable ? "tick" : "clk_out", function (c) {
+    var count = (c - 1) % n;
+    return (enable ? count === n - 1 : count >= low) ? 1 : 0;
+  }]]));
 }
 
 class ClockDividerWizard extends Wizard {
@@ -364,7 +380,8 @@ class ClockDividerWizard extends Wizard {
       text: Wizard.verible(L), file: name + (sym ? ".sv" : ".v"),
       instantiation: Wizard.wiring(name, p, null, null, overrides),
       results: [],
-      module_name: suggestedName(params)
+      module_name: suggestedName(params),
+      timing: dividerTiming(divide, enable, [])
     };
     if (!byNumber && !unknown) {
       var as = freqParam ? ", as instantiated" : "";

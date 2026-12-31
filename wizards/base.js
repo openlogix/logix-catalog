@@ -277,6 +277,25 @@ class Wizard {
     return rows.map(function (r) { return { signal: r[0], values: r[1].map(String) }; });
   }
 
+  // The timing of a module that takes many cycles, from power-up (cycle 1):
+  // only the cycles given, in order, with a column of "…" where some are
+  // skipped, and their numbers in a first row, clock. rows is a list of
+  // [signal, function of the cycle].
+  static longTiming(cycles, rows) {
+    var shown = [];
+    cycles.forEach(function (c) {
+      var last = shown.length ? shown[shown.length - 1] : 0;
+      if (c <= last) return;
+      // One cycle alone isn't worth skipping.
+      if (c === last + 2) shown.push(c - 1);
+      else if (c > last + 2) shown.push(null);
+      shown.push(c);
+    });
+    return Wizard.timing([["clock", function (c) { return c; }]].concat(rows).map(function (r) {
+      return [r[0], shown.map(function (c) { return c === null ? "\u2026" : r[1](c); })];
+    }));
+  }
+
   // Checks names given in the form: the first problem, or null.
   static badName(label, value) {
     return NET.test(value) ? null : "The " + label + ", " + value + ", isn't a Verilog name.";
