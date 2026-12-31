@@ -27,7 +27,7 @@ class DspWizard extends Wizard {
       p.operation = "multiply";
       p.a_signed = p.b_signed = p.numbers === "signed" ? "yes" : "no";
       p.optimize = "balanced";
-      p.enable = p.valid = p.ready = "no";
+      p.handshake = false;
     }
     return p;
   }
@@ -180,7 +180,8 @@ class DspWizard extends Wizard {
       instantiation: Wizard.wiring(name, p),
       // The name suggested says its sizes: multiplier_16x16_signed.
       module_name: "multiplier_" + wa + "x" + wb + (signed ? "_signed" : ""),
-      results: d.results
+      results: d.results,
+      timing: timingRows(d)
     };
     if (d.warnings.length) out.warnings = d.warnings;
     return out;
@@ -322,14 +323,10 @@ function multiplierDesign(params, context) {
   d.parts = d.partsA * d.partsB;
   d.reuse = params.optimize === "blocks" && d.parts > 1;
   d.level = { delay: 0, balanced: 1, speed: 2 }[params.optimize === "blocks" ? "balanced" : params.optimize];
-  d.enable = params.enable === "yes";
-  d.valid = d.enable && params.valid === "yes";
-  d.hold = d.valid && params.ready === "yes";
-  if (d.reuse && !d.enable) {
-    return { error: "With Fewest DSP blocks, one block does this multiply in " + d.parts +
-      " steps, so the module must know when to start. Set Enable input to Yes." };
-  }
-  d.classic = d.op === "multiply" && d.a.port && d.b.port && !d.enable && d.parts === 1 && d.level < 2 && d.a.s === d.b.s && !d.guard;
+  // Fewest DSP blocks always has the handshake, and its form no switch for it:
+  // a block used in steps must know when to start.
+  d.handshake = params.optimize === "blocks" || params.handshake === true;
+  d.classic = d.op === "multiply" && d.a.port && d.b.port && !d.handshake && d.parts === 1 && d.level < 2 && d.a.s === d.b.s && !d.guard;
   timing(d);
   d.blocks = !d.cell ? 0 : d.reuse ? 1 : d.parts;
   var have = mac ? MAC16_COUNT[context.fpga.nextpnr_device] : null;
@@ -377,6 +374,50 @@ function timing(d) {
   d.latency = n + (d.split ? 1 : 0);
 }
 
+// The module's timing, for people: a row per signal, a value per clock cycle.
+// #1 is the first multiply's numbers or result. Inputs are taken at the clock
+// edge that ends their cycle.
+function timingRows(d) {
+  var every = d.reuse ? d.parts : 1, n, i, k;
+  // When each multiply's numbers are taken: with the handshake, two as soon as
+  // they can be, and, when it's always free, a third after a pause.
+  var taken = [];
+  if (!d.handshake) for (i = 0; i < d.latency + 3; i++) taken.push(i);
+  else taken = d.reuse ? [0, every] : [0, 1, 3];
+  n = d.handshake ? taken[taken.length - 1] + d.latency + 2 : taken.length;
+  var row = function (signal, f) {
+    var values = [];
+    for (i = 0; i < n; i++) values.push(f(i));
+    return { signal: signal, values: values };
+  };
+  // The multiply offered at a cycle, from 1, or 0: the producer keeps its
+  // numbers until they're taken.
+  var offered = function (c) {
+    for (k = 0; k < taken.length; k++) if (c <= taken[k]) return c === taken[k] || (d.reuse && c > taken[k - 1]) ? k + 1 : 0;
+    return 0;
+  };
+  // The last result out by a cycle.
+  var out = function (c) {
+    var last = 0;
+    for (k = 0; k < taken.length; k++) if (c >= taken[k] + d.latency) last = k + 1;
+    return last;
+  };
+  var bit = function (on) { return on ? "1" : "0"; };
+  var ids = [d.a, d.b, d.c].filter(function (x) { return x && x.port; }).map(function (x) { return x.id; });
+  var rows = [];
+  if (d.handshake) rows.push(row("enable", function (c) { return bit(offered(c)); }));
+  if (d.reuse) {
+    rows.push(row("ready", function (c) {
+      return bit(!taken.some(function (t) { return c > t && c < t + every; }));
+    }));
+  }
+  if (d.acc) rows.push(row("clear", function (c) { return bit(offered(c) === 1); }));
+  rows.push(row(ids.join(", "), function (c) { return offered(c) ? "#" + offered(c) : ""; }));
+  rows.push(row("p", function (c) { return out(c) ? (d.acc ? "\u03a3" : "#") + out(c) : ""; }));
+  if (d.handshake) rows.push(row("p_valid", function (c) { return bit(taken.indexOf(c - d.latency) >= 0); }));
+  return rows;
+}
+
 // ---------- The module ----------
 
 // The iCE40's DSP block, `n` of them when n > 1, each multiplying 16 bits of x
@@ -393,7 +434,7 @@ function mac16(d, n, o) {
   if (o.ySigned) sel.push(["B_SIGNED", o.ySigned]);
   var hold = o.hold || "1'b0", clear = o.clear || "1'b0";
   var con = [
-    ["CLK", "clk"], ["CE", o.ce || "1'b1"], ["A", at(o.x, 16)], ["B", at(o.y, 16)], ["C", "16'd0"],
+    ["CLK", "clk"], ["CE", "1'b1"], ["A", at(o.x, 16)], ["B", at(o.y, 16)], ["C", "16'd0"],
     ["D", "16'd0"], ["AHOLD", "1'b0"], ["BHOLD", "1'b0"], ["CHOLD", "1'b0"], ["DHOLD", "1'b0"],
     ["IRSTTOP", "1'b0"], ["IRSTBOT", "1'b0"], ["ORSTTOP", "1'b0"], ["ORSTBOT", "1'b0"],
     ["OLOADTOP", clear], ["OLOADBOT", clear], ["ADDSUBTOP", "1'b0"], ["ADDSUBBOT", "1'b0"],
@@ -414,9 +455,8 @@ function wireDecl(w, name, value, signed) {
 }
 
 // "always @(posedge clk)" with its lines, which run only when `when` holds.
-function clocked(lines, when) {
+function clocked(lines) {
   if (!lines.length) return [];
-  if (when) lines = ["if (" + when + ") begin"].concat(lines.map(function (l) { return "  " + l; }), ["end"]);
   return ["  always @(posedge clk) begin"].concat(lines.map(function (l) { return "    " + l; }), ["  end"]);
 }
 
@@ -493,17 +533,15 @@ function multiplierModule(params, context, d) {
   if (d.signedP && !inputs.some(function (n) { return n.s; })) pts.push("p is signed: a result can be below 0.");
   pts.push("p comes " + d.latency + " clock cycles after its " + pair + ".");
   if (d.reuse) pts.push("One DSP block does it in " + d.parts + " steps, so a multiply can start every " + d.parts + " cycles.");
-  else if (d.enable) pts.push("A new multiply can start every cycle.");
+  else if (d.handshake) pts.push("A new multiply can start every cycle.");
   else pts.push("A new multiply starts every cycle.");
-  if (d.enable) {
-    if (d.reuse || d.hold) {
+  if (d.handshake) {
+    if (d.reuse) {
       pts.push(pair + " " + are + " taken at each clock edge where enable and ready are both 1.");
       pts.push("While ready is 0, keep enable" + (both ? ", a and b" : " and " + pair) + " as they are.");
     } else pts.push(pair + " " + are + " taken at each clock edge where enable is 1.");
   }
-  if (d.valid && !d.hold) pts.push("p_valid is 1 for a cycle with each result, and p keeps it until the next.");
-  else if (d.hold) pts.push("A result is taken at each clock edge where p_valid and p_ready are both 1.", "Until then, p and p_valid stay as they are.");
-  else if (d.enable) pts.push("p keeps each result until the next one.");
+  if (d.handshake) pts.push("p_valid is 1 for a cycle with each result, and p keeps it until the next.");
   if (d.acc) {
     pts.push("clear, 1 with " + pair + ", starts a new total: p is then this product alone.");
     pts.push("A total too large for p's " + d.PW + " bits goes around, as a counter does.");
@@ -522,20 +560,19 @@ function multiplierModule(params, context, d) {
     ["input", "wire", 1, "reset", "1: stop, p back to 0"]
   ];
   // With a handshake, the sides that give the numbers and take the results.
-  if (d.valid) ports.push("Producer");
-  if (d.enable) ports.push(["input", "wire", 1, "enable", "1: " + pair + " " + are + " here"]);
-  if (d.reuse || d.hold) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
+  if (d.handshake) ports.push("Producer");
+  if (d.handshake) ports.push(["input", "wire", 1, "enable", "1: " + pair + " " + are + " here"]);
+  if (d.reuse) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
   if (d.acc) ports.push(["input", "wire", 1, "clear", "1: start a new total"]);
   if (d.a.port) ports.push(["input", sg(d.a.s), d.a.w, "a", both ? "The first number" : "The number"]);
   if (d.b.port) ports.push(["input", sg(d.b.s), d.b.w, "b", both ? "The second number" : "The number"]);
   if (d.hasC && d.c.port) ports.push(["input", sg(d.c.s), d.c.w, "c", d.sub ? "Number to subtract" : "The number to add"]);
-  if (d.valid) ports.push("Consumer");
+  if (d.handshake) ports.push("Consumer");
   // On iCE40 p may be the block's own register.
   var inBlock = d.direct && !d.reuse && d.mac;
   ports.push(["output", inBlock ? sg(d.signedP) : "reg" + (d.signedP ? " signed" : ""), d.PW,
     inBlock ? "p" : "p = " + Wizard.dec(0, d.PW), d.acc ? "The total" : "The result"]);
-  if (d.valid) ports.push(["output", "reg", 1, "p_valid = 1'b0", "1: p has a result"]);
-  if (d.hold) ports.push(["input", "wire", 1, "p_ready", "1: p can be taken"]);
+  if (d.handshake) ports.push(["output", "reg", 1, "p_valid = 1'b0", "1: p has a result"]);
   L = L.concat(Wizard.ports(ports));
   L.push(");");
 
@@ -567,7 +604,8 @@ function multiplierModule(params, context, d) {
     text: layout(L), file: name + (byParam ? ".sv" : ".v"),
     instantiation: Wizard.wiring(name, ports, null, null, paramOverrides(list)),
     module_name: verb + size + (d.any ? "_signed" : ""),
-    results: d.results
+    results: d.results,
+      timing: timingRows(d)
   };
   if (d.warnings.length) out.warnings = d.warnings;
   return out;
@@ -584,7 +622,7 @@ function addend(d, net, w) {
 // The registers after a Xilinx module's products (see d.guard), one per bit:
 // yosys leaves these out of the DSP block. `list` has each one's name, width
 // and product; one with `when` is 0 at a reset and takes a product only then.
-function bitRegisters(list, signed, step) {
+function bitRegisters(list, signed) {
   var L = Wizard.comment("  ", [
     "A register per bit keeps these out of the DSP block.",
     "Some versions of yosys lose a product's high bits when they move them there."
@@ -601,7 +639,7 @@ function bitRegisters(list, signed, step) {
       return;
     }
     L.push("  for (n = 0; n < " + q.w + "; n = n + 1) begin : g_" + q.n,
-      "    always @(posedge clk) " + (step ? "if (" + step + ") " : "") + q.n + "[n] <= " + q.n + "_0[n];", "  end");
+      "    always @(posedge clk) " + q.n + "[n] <= " + q.n + "_0[n];", "  end");
   });
   return L;
 }
@@ -610,22 +648,17 @@ function bitRegisters(list, signed, step) {
 // step's results in the next step's registers.
 function pipelineBody(d, inBlock) {
   var L = [], pre = [], S = [], ctl = [], fin = [], k = d.k, any = d.any, PW = d.PW;
-  var N = d.latency, step = d.hold ? "step" : "";
+  var N = d.latency;
   // p's register is written on its own, not with what reset clears.
   var ownP = inBlock || (d.guard && d.direct && !d.fast);
   var note = function (list, ind) { S = S.concat(Wizard.comment(ind || "", list)); };
-  if (d.hold) {
-    L = L.concat(Wizard.comment("  ", ["step is 1 when the results can move on: no result waits to be taken."]));
-    L.push(wireDecl(1, "step", "!p_valid || p_ready"));
-    L.push("  assign ready = step;");
-  }
   // on[i]: the numbers taken i + 1 cycles ago are here.
   L = L.concat(Wizard.comment("  ", [
     "on follows the numbers through the steps, a bit per step.",
     "A 1 in its last bit says that p's next value is ready."
   ]));
   L.push(regDecl(N - 1, "on"));
-  var go = d.enable ? "enable" : "1'b1";
+  var go = d.handshake ? "enable" : "1'b1";
   ctl.push("on <= " + (N > 2 ? "{" + (N > 3 ? bitsAt("on", N - 3, 0) : "on[0]") + ", " + go + "}" : go) + ";");
   var onAt = function (i) { return N === 2 ? "on" : "on[" + (i - 1) + "]"; };
   if (d.acc) {
@@ -684,7 +717,7 @@ function pipelineBody(d, inBlock) {
     var val = d.fast ? "m_1" : times(from);
     if (inBlock) pdecl.push("  reg " + (any ? "signed " : "") + rangeOf(PW) + "rp = " + zeroOf(PW) + ";");
     // p itself may be the register kept out of a Xilinx block.
-    if (ownP && !inBlock) bitRegs.push({ n: "p", w: PW, text: val, when: (step ? "step && " : "") + onAt(N - 1) });
+    if (ownP && !inBlock) bitRegs.push({ n: "p", w: PW, text: val, when: onAt(N - 1) });
     else fin.push((inBlock ? "rp" : "p") + " <= " + val + ";");
   } else {
     prods.forEach(function (q) {
@@ -850,7 +883,7 @@ function pipelineBody(d, inBlock) {
 
   // ----- Put together -----
   var products = [];
-  var plainCode = pdecl.concat(clocked(data, step), d.guard ? bitRegisters(bitRegs, any, step) : []);
+  var plainCode = pdecl.concat(clocked(data), d.guard ? bitRegisters(bitRegs, any) : []);
   if (!d.direct) prods.forEach(function (q) { plainCode.push("  assign " + q.n + " = r" + q.n + ";"); });
   var blockDecl = [];
   if (d.wide) {
@@ -893,7 +926,6 @@ function pipelineBody(d, inBlock) {
     }
     var opt = { x: one ? cat("x")[0] : "in_a", y: one ? cat("y")[0] : "in_b", out: "o", fast: d.fast,
       xSigned: signOf(xs), ySigned: signOf(ys) };
-    if (step) opt.ce = "step";
     if (d.direct) {
       // The block's output register is p: it takes a product only when one is
       // there, and 0 at a reset.
@@ -901,7 +933,6 @@ function pipelineBody(d, inBlock) {
         "The block's last register is p.",
         "It takes 0 while reset is 1, and keeps its value when no new product comes."
       ]));
-      if (step) opt.ce = "step || reset";
       opt.clear = "reset";
       opt.hold = "!(" + onAt(N - 1) + " || reset)";
     }
@@ -917,26 +948,26 @@ function pipelineBody(d, inBlock) {
   }
   // The registers p and its signals come from, with their reset.
   function finish(regs, lines, zero) {
-    var when = (step ? "step && " : "") + onAt(N - 1);
+    var when = onAt(N - 1);
     return ["  always @(posedge clk) begin", "    if (reset) " + zero, "    else if (" + when + ") " +
       (lines.length > 1 ? "begin" : lines[0])].concat(lines.length > 1 ? lines.map(function (l) { return "      " + l; }).concat(["    end"]) : [], ["  end"]);
   }
   L = L.concat(products);
   if (S.length) {
     L = L.concat(Wizard.comment("  ", ["Each step's registers, whose values count only when their bit of on is 1."]));
-    L = L.concat(clocked(S, step));
+    L = L.concat(clocked(S));
   }
-  if (d.valid) ctl.push("p_valid <= " + onAt(N - 1) + ";");
+  if (d.handshake) ctl.push("p_valid <= " + onAt(N - 1) + ";");
   if (!ownP) {
     if (fin.length > 1) ctl = ctl.concat(["if (" + onAt(N - 1) + ") begin"], fin.map(function (l) { return "  " + l; }), ["end"]);
     else ctl.push("if (" + onAt(N - 1) + ") " + fin[0]);
   }
-  L = L.concat(Wizard.comment("  ", ["What reset clears: on" + (ownP ? "" : ", p") + (d.valid ? ", p_valid" : "") + (d.split && d.acc ? ", total_lo" : "") + "."]));
+  L = L.concat(Wizard.comment("  ", ["What reset clears: on" + (ownP ? "" : ", p") + (d.handshake ? ", p_valid" : "") + (d.split && d.acc ? ", total_lo" : "") + "."]));
   L.push("  always @(posedge clk) begin", "    if (reset) begin", "      on <= " + zeroOf(N - 1) + ";");
   if (!ownP) L.push("      p <= " + zeroOf(PW) + ";");
-  if (d.valid) L.push("      p_valid <= 1'b0;");
+  if (d.handshake) L.push("      p_valid <= 1'b0;");
   if (d.split && d.acc) L.push("      total_lo <= " + zeroOf(d.lowBits + 1) + ";");
-  L.push("    end else " + (step ? "if (step) " : "") + "begin");
+  L.push("    end else begin");
   ctl.forEach(function (l) { L.push("      " + l); });
   L.push("    end", "  end");
   return L;
@@ -948,17 +979,12 @@ function reusedBody(d) {
   var L = [], k = d.k, n = d.parts, four = n === 4, PW = d.PW, last = n - 1;
   var add = function (parts) { L = L.concat(Wizard.comment("  ", parts)); };
   var ew = 2 * k;
-  var step = d.hold ? "step" : "";
   var pw = four ? 2 : 1, P = function (v) { return pw + "'d" + v; };
-  if (d.hold) {
-    add(["step is 1 when the work can go on: no result waits to be taken."]);
-    L.push(wireDecl(1, "step", "!p_valid || p_ready"));
-  }
   add(["part is the step of the multiply under way, 0 to " + last + ", while busy is 1.",
     "New numbers are taken when nothing is under way, or in its last step."]);
   L.push(regDecl(1, "busy"), regDecl(pw, "part"));
   L.push(wireDecl(1, "free", "!busy || part == " + P(last)));
-  L.push("  assign ready = " + (step ? "step && " : "") + "free;");
+  L.push("  assign ready = free;");
   add(["The numbers taken" + (d.hasC && d.c.port ? ", c included." : ".")]);
   if (d.a.port) L.push(regDecl(d.a.w, "ra"));
   if (d.b.port) L.push(regDecl(d.b.w, "rb"));
@@ -990,10 +1016,10 @@ function reusedBody(d) {
     L.push("  wire [31:0] m;");
     add(["A build defines SYNTHESIZE and uses the DSP block.", "A simulation takes the plain code after `else."]);
     L.push("`ifdef SYNTHESIZE");
-    L = L.concat(mac16(d, 1, { x: "x", y: "y", out: "m", ce: step || undefined }));
+    L = L.concat(mac16(d, 1, { x: "x", y: "y", out: "m" }));
     L.push("`else");
     L.push(regDecl(16, "rx"), regDecl(16, "ry"), regDecl(32, "rm"));
-    L = L.concat(clocked(["rx <= x;", "ry <= y;", "rm <= rx * ry;"], step));
+    L = L.concat(clocked(["rx <= x;", "ry <= y;", "rm <= rx * ry;"]));
     L.push("  assign m = rm;", "`endif");
     if (d.any) {
       add(["The block multiplies the parts as unsigned.",
@@ -1015,7 +1041,7 @@ function reusedBody(d) {
     L.push(regDecl(kw, "rx", s), regDecl(kw, "ry", s), regDecl(fw, "m", s));
     S.push("rx <= " + (s ? "{x_minus, x}" : "x") + ";", "ry <= " + (s ? "{y_minus, y}" : "y") + ";", d.guard ? "" : "m <= rx * ry;");
     S = S.filter(Boolean);
-    if (d.guard) L = L.concat(bitRegisters([{ n: "m", w: fw, text: "rx * ry" }], s, step));
+    if (d.guard) L = L.concat(bitRegisters([{ n: "m", w: fw, text: "rx * ry" }], s));
   }
   if (d.mac && !d.any) fw = 32;
   // ----- The sum -----
@@ -1071,18 +1097,18 @@ function reusedBody(d) {
   T.forEach(function (t) { S.push("  " + t); });
   S.push("end");
   add(["Each step's registers."]);
-  L = L.concat(clocked(S, step));
+  L = L.concat(clocked(S));
   add(["What reset clears."]);
   L.push("  always @(posedge clk) begin", "    if (reset) begin", "      busy <= 1'b0;", "      part <= " + P(0) + ";");
   for (i = 1; i <= D; i++) L.push("      on_" + i + " <= 1'b0;");
   L.push("      p <= " + Wizard.dec(0, PW) + ";");
-  if (d.valid) L.push("      p_valid <= 1'b0;");
-  L.push("    end else " + (step ? "if (step) " : "") + "begin");
+  if (d.handshake) L.push("      p_valid <= 1'b0;");
+  L.push("    end else begin");
   L.push("      if (free) busy <= enable;");
   L.push("      part <= " + (four ? "busy ? part + 2'd1 : 2'd0" : "busy && !part") + ";");
   L.push("      on_1 <= busy;");
   for (i = 2; i <= D; i++) L.push("      on_" + i + " <= on_" + (i - 1) + ";");
-  if (d.valid) L.push("      p_valid <= " + end + ";");
+  if (d.handshake) L.push("      p_valid <= " + end + ";");
   L.push("      if (" + end + ") p <= next;");
   L.push("    end", "  end");
   return L;

@@ -731,8 +731,7 @@ def more_tests(Test, Fail, Skip, expect, board):
     tests.append(Test("dsp_total", "dsp",
                       {"operation": "accumulate", "width_a": 32,
                        "width_b": 32, "a_signed": "yes", "b_signed": "yes",
-                       "accumulator_bits": 64, "optimize": "blocks",
-                       "enable": "yes", "valid": "yes"}, """
+                       "accumulator_bits": 64, "optimize": "blocks"}, """
   wire [31:0] mul_a = 32'd0;
   wire [31:0] mul_b = 32'd0;
   wire mul_clear = 1'b0;

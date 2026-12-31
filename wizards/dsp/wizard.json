@@ -67,9 +67,17 @@
         {
           "value": "blocks",
           "label": "Fewest DSP blocks",
-          "help": "Uses one block several times, so a new multiply starts only every few clock cycles."
+          "help": "Uses one block several times, so a new multiply may start only every few clock cycles. It always has the handshake."
         }
       ]
+    },
+    {
+      "id": "handshake",
+      "label": "Handshake",
+      "type": "boolean",
+      "default": false,
+      "help": "Adds enable, which is 1 when the module's inputs are to be taken, and p_valid, which is 1 when their result is out. Off: a new multiply starts at every clock cycle. Always on with Fewest DSP blocks, where ready also says when the module can take inputs.",
+      "shown_when": {"optimize": ["delay", "balanced", "speed"]}
     },
     {
       "id": "a_mode",
@@ -224,35 +232,6 @@
         "operation": ["multiply_add", "multiply_subtract"],
         "c_mode": ["port", "optional", "required"]
       }
-    },
-    {
-      "id": "enable",
-      "label": "Enable input",
-      "group": "Handshake",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: the numbers are taken only when enable is 1. No: at every clock cycle."
-    },
-    {
-      "id": "valid",
-      "label": "Valid output",
-      "group": "Handshake",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: p_valid is 1 when p has a new result.",
-      "shown_when": {"enable": ["yes"]}
-    },
-    {
-      "id": "ready",
-      "label": "Ready signals",
-      "group": "Handshake",
-      "type": "choice",
-      "default": "no",
-      "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: a ready signal on each side. The consumer sets p_ready to 1 when it can take a result, and ready tells the producer when its numbers are taken. With Fewest DSP blocks, ready is always there.",
-      "shown_when": {"enable": ["yes"], "valid": ["yes"]}
     }
   ],
   "summary": ["{operation}", "A {a}", "A {width_a}", "B {b}", "B {width_b}", "{optimize}"],
@@ -261,8 +240,8 @@
     "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
     "results give the delay and how often a new multiply starts: match your logic to them.",
     "For a fixed number, set a_mode, b_mode or c_mode to hard_coded, and give a, b or c.",
-    "A pair is taken at a clock edge with enable 1, and ready 1 if the module has ready.",
-    "Optimize for blocks needs enable: one DSP block is reused, and ready says when it's free.",
+    "With handshake, a pair is taken at an edge where enable, and ready if any, are 1.",
+    "Optimize for blocks always has the handshake; ready says when the reused block is free.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]
 }
