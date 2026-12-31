@@ -84,6 +84,18 @@
       "board": "icesugar-1-5",
       "parameters": {"period_mode": "optional", "period": 100000001},
       "expect": {"error": "The reset lasts 1 to 100000000 cycles of the clock."}
+    },
+    {
+      "name": "The timing skips the middle of the reset",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {"timing": {"clock": "1 2 3 … 16 17 18 19", "reset": "0 1 1 … 1 1 0 0"}}
+    },
+    {
+      "name": "The timing of a short reset skips nothing",
+      "board": "icesugar-1-5",
+      "parameters": {"period": 2},
+      "expect": {"timing": {"clock": "1 2 3 4 5", "reset": "0 1 1 0 0"}}
     }
   ]
 }

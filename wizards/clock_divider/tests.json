@@ -246,6 +246,43 @@
       "expect": {
         "contains": ["input  wire [3:0] divisor,", "low = divisor - {1'b0, divisor[3:1]};"]
       }
+    },
+    {
+      "name": "The timing shows two ticks and skips the cycles between",
+      "board": "icesugar-1-5",
+      "parameters": {},
+      "expect": {
+        "timing": {
+          "clock": "1 2 … 11999 12000 12001 … 23999 24000 24001",
+          "tick": "0 0 … 0 1 0 … 0 1 0"
+        }
+      }
+    },
+    {
+      "name": "The timing of a divided clock, both halves",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 1000, "output": "clock"},
+      "expect": {
+        "timing": {"clock": "1 … 500 501 … 1000 1001 … 1500 1501", "clk_out": "0 … 0 1 … 1 0 … 0 1"}
+      }
+    },
+    {
+      "name": "The timing of a clock divided by 3 skips nothing",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor": 3, "output": "clock"},
+      "expect": {"timing": {"clock": "1 2 3 4 5 6", "clk_out": "0 0 1 0 0 1"}}
+    },
+    {
+      "name": "The timing of a divisor from a port, with 10 as the example",
+      "board": "icesugar-1-5",
+      "parameters": {"divide_by": "number", "divisor_mode": "port"},
+      "expect": {
+        "timing": {
+          "clock": "1 2 … 9 10 11 … 19 20 21",
+          "divisor": "10 10 … 10 10 10 … 10 10 10",
+          "tick": "0 0 … 0 1 0 … 0 1 0"
+        }
+      }
     }
   ]
 }

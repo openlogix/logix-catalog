@@ -80,6 +80,10 @@ class ResetGenWizard extends Wizard {
       // A period without a default has no value here (the instantiation's is
       // only an example), so it isn't given as a result.
       results: mode === "required" ? [] : [{ id: "cycles", label: byParam ? "Reset, as instantiated" : "Reset", value: n, unit: "cycles" }],
+      // From power-up to just after the reset.
+      timing: Wizard.longTiming([1, 2, 3, n, n + 1, n + 2, n + 3], [["reset", function (c) {
+        return c >= 2 && c <= n + 1 ? 1 : 0;
+      }]]),
       // A name that says its period, such as reset_gen_16.
       module_name: byParam ? "reset_gen" : "reset_gen_" + n
     };
