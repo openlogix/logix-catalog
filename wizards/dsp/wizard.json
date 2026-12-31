@@ -76,7 +76,7 @@
       "label": "Handshake",
       "type": "boolean",
       "default": false,
-      "help": "Adds enable, which is 1 when the module's inputs are to be taken, and p_valid, which is 1 when their result is out. Off: a new multiply starts at every clock cycle. Always on with Optimize for Utilization, where ready also says when the module can take inputs.",
+      "help": "Adds the input valid, which is 1 when the module's other inputs are to be taken, and the output p_valid, which is 1 when their result is out. Off: a new multiply starts at every clock cycle. Always on with Optimize for Utilization, where ready also says when the module can take inputs.",
       "shown_when": {"optimize": ["latency", "balanced", "clock_speed"]}
     },
     {
@@ -247,7 +247,7 @@
     "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
     "results give the latency and how often a new multiply starts: match your logic to them.",
     "For a fixed number, set a_mode, b_mode or c_mode to hard_coded, and give a, b or c.",
-    "With handshake, a pair is taken at an edge where enable, and ready if any, are 1.",
+    "With handshake, a pair is taken at an edge where valid (and ready, if any) is 1.",
     "Optimize for utilization always has the handshake; ready says when the block is free.",
     "Add text to the Wizards file (edit_wizards_file); paste instantiation where it's used."
   ]

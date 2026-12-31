@@ -53,7 +53,7 @@
           "cell": "SB_MAC16"
         },
         "contains": ["for (i = 0; i < 4; i = i + 1) begin : g_mac"],
-        "lacks": ["enable", "p_valid", "p_ready"],
+        "lacks": [" valid,", "p_valid", "p_ready"],
         "warnings": 0
       }
     },
@@ -217,23 +217,23 @@
       "board": "icesugar-1-5",
       "parameters": {"handshake": true},
       "expect": {
-        "contains": ["    // Producer\n    input  wire        enable,", "    // Consumer\n"]
+        "contains": ["    // Producer\n    input  wire        valid,", "    // Consumer\n"]
       }
     },
     {
       "name": "No groups without the handshake",
       "board": "icesugar-1-5",
       "parameters": {},
-      "expect": {"lacks": ["// Producer", "// Consumer", "enable"]}
+      "expect": {"lacks": ["// Producer", "// Consumer", "valid"]}
     },
     {
-      "name": "Timing with the handshake: p_valid is enable, delayed",
+      "name": "Timing with the handshake: p_valid is valid, delayed",
       "board": "icesugar-1-5",
       "parameters": {"handshake": true},
       "expect": {
         "lacks": ["output wire        ready"],
         "timing": {
-          "enable": "1 1 0 1 0 0 0",
+          "valid": "1 1 0 1 0 0 0",
           "a, b": "#1 #2 - #3 - - -",
           "p": "- - #1 #2 #2 #3 #3",
           "p_valid": "0 0 1 1 0 1 0"
@@ -247,7 +247,7 @@
       "expect": {
         "results": {"interval": 2, "latency": 6},
         "timing": {
-          "enable": "1 1 1 0 0 0 0 0 0 0",
+          "valid": "1 1 1 0 0 0 0 0 0 0",
           "ready": "1 0 1 0 1 1 1 1 1 1",
           "a, b": "#1 #2 #2 - - - - - - -",
           "p": "- - - - - - #1 #1 #2 #2",
@@ -261,7 +261,7 @@
       "parameters": {"optimize": "utilization"},
       "expect": {
         "results": {"interval": 1},
-        "contains": ["enable", "p_valid"],
+        "contains": [" valid,", "p_valid"],
         "lacks": ["// 1: can take"]
       }
     }

@@ -744,7 +744,7 @@ def more_tests(Test, Fail, Skip, expect, board):
   multiplier multiplier_i (
       .clk    (clk),
       .reset  (1'b0),
-      .enable (mul_go),
+      .valid  (mul_go),
       .a      (mul_a),
       .b      (mul_b),
       .clear  (mul_clear),
