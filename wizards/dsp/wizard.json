@@ -34,6 +34,30 @@
       ]
     },
     {
+      "id": "a_mode",
+      "label": "A as",
+      "type": "choice",
+      "mode_for": "a",
+      "choices": [
+        {"value": "hard_coded", "label": "Hard-coded"},
+        {"value": "optional", "label": "Optional param"},
+        {"value": "required", "label": "Required param"},
+        {"value": "port", "label": "Port"}
+      ],
+      "default": "port",
+      "help": "Port: a, an input. Hard-coded: a fixed number. Optional param: A, a parameter with this default. Required param: A, which each instantiation sets."
+    },
+    {
+      "id": "a",
+      "label": "A",
+      "type": "number",
+      "min": -2147483648,
+      "max": 4294967295,
+      "default": 10,
+      "help": "The fixed number B is multiplied by.",
+      "shown_when": {"a_mode": ["hard_coded", "optional"]}
+    },
+    {
       "id": "width_a_mode",
       "label": "Width A as",
       "type": "choice",
@@ -44,7 +68,8 @@
         {"value": "required", "label": "Required param"}
       ],
       "default": "hard_coded",
-      "help": "Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets."
+      "help": "Hard-coded: built into the module. Optional param: WIDTH_A, a parameter with this default. Required param: WIDTH_A, which each instantiation sets.",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
     },
     {
       "id": "width_a",
@@ -53,8 +78,11 @@
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "Bits of the first number. As a parameter, up to 18 (16 on iCE40).",
-      "shown_when": {"width_a_mode": ["hard_coded", "optional"]}
+      "help": "Bits of the first number. When Width A or Width B is a parameter, both can be at most 18 (16 on iCE40).",
+      "shown_when": {
+        "a_mode": ["port", "optional", "required"],
+        "width_a_mode": ["hard_coded", "optional"]
+      }
     },
     {
       "id": "a_signed",
@@ -62,31 +90,8 @@
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: A can be below 0 (two's complement)."
-    },
-    {
-      "id": "b_mode",
-      "label": "B as",
-      "type": "choice",
-      "mode_for": "b",
-      "choices": [
-        {"value": "hard_coded", "label": "Hard-coded"},
-        {"value": "optional", "label": "Optional param"},
-        {"value": "required", "label": "Required param"},
-        {"value": "port", "label": "Port"}
-      ],
-      "default": "port",
-      "help": "Port: b, an input. Hard-coded: a fixed number. Optional param: B, a parameter with this default. Required param: B, which each instantiation sets."
-    },
-    {
-      "id": "b",
-      "label": "B",
-      "type": "number",
-      "min": -2147483648,
-      "max": 4294967295,
-      "default": 10,
-      "help": "The fixed number A is multiplied by.",
-      "shown_when": {"b_mode": ["hard_coded", "optional"]}
+      "help": "Yes: A can be below 0 (two's complement).",
+      "shown_when": {"a_mode": ["port", "optional", "required"]}
     },
     {
       "id": "width_b_mode",
@@ -99,8 +104,7 @@
         {"value": "required", "label": "Required param"}
       ],
       "default": "hard_coded",
-      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets.",
-      "shown_when": {"b_mode": ["port", "optional", "required"]}
+      "help": "Hard-coded: built into the module. Optional param: WIDTH_B, a parameter with this default. Required param: WIDTH_B, which each instantiation sets."
     },
     {
       "id": "width_b",
@@ -109,11 +113,8 @@
       "min": 2,
       "max": 32,
       "default": 16,
-      "help": "Bits of the second number. As a parameter, up to 18 (16 on iCE40).",
-      "shown_when": {
-        "b_mode": ["port", "optional", "required"],
-        "width_b_mode": ["hard_coded", "optional"]
-      }
+      "help": "Bits of the second number. When Width A or Width B is a parameter, both can be at most 18 (16 on iCE40).",
+      "shown_when": {"width_b_mode": ["hard_coded", "optional"]}
     },
     {
       "id": "b_signed",
@@ -121,8 +122,7 @@
       "type": "choice",
       "default": "no",
       "choices": [{"value": "no", "label": "No"}, {"value": "yes", "label": "Yes"}],
-      "help": "Yes: B can be below 0 (two's complement).",
-      "shown_when": {"b_mode": ["port", "optional", "required"]}
+      "help": "Yes: B can be below 0 (two's complement)."
     },
     {
       "id": "c_mode",
@@ -217,7 +217,7 @@
       "shown_when": {"enable": ["yes"], "valid": ["yes"]}
     }
   ],
-  "summary": ["{operation}", "A {width_a}", "B {b}", "B {width_b}", "{optimize}"],
+  "summary": ["{operation}", "A {a}", "A {width_a}", "B {width_b}", "{optimize}"],
   "ai_hints": [
     "Write a * b in plain code for a small or slow multiply: this Wizard is for DSP blocks.",
     "On iCE40 it places the DSP blocks itself, whatever the project's DSP setting.",
