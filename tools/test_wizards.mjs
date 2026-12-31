@@ -27,9 +27,9 @@ const PRINT = process.argv.includes("--print");
 // clear, and the Reset Generator, the reset's source, whose input is a field.
 const NO_RESET = ["ram", "rom", "reset_gen"];
 // Results that a Wizard works out from other parameters when the number is
-// Required or Port: the Multiplier's A then has its own width, and a width
-// that's a parameter works with one DSP block whatever it is.
-const FROM_OTHERS = { dsp: { a: ["product_bits", "latency", "blocks"], width_a: ["latency", "blocks"], width_b: ["latency", "blocks"] } };
+// Required or Port: the Multiplier's width that's a parameter works with one
+// DSP block whatever it is.
+const FROM_OTHERS = { dsp: { width_a: ["latency", "blocks"], width_b: ["latency", "blocks"] } };
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), "utf8"));
 
 // Every FPGA, by id, with its family (its file's name).

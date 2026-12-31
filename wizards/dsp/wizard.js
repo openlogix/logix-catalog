@@ -19,7 +19,6 @@ class DspWizard extends Wizard {
   upgrade(p, version, context) {
     if (version < 4) {
       p.operation = "multiply";
-      p.a_mode = "port";
       p.a_signed = p.b_signed = p.numbers === "signed" ? "yes" : "no";
       p.optimize = "balanced";
       p.enable = p.valid = p.ready = "no";
@@ -250,19 +249,6 @@ function plus(a, b) {
   return b === 0 ? a : a === 0 ? b : a + "+" + b;
 }
 
-// The fewest bits that hold a whole number, with a sign bit when it's below 0.
-function bitsOf(v) {
-  var bits = 1;
-  if (v < 0) while (-Math.pow(2, bits - 1) > v) bits++;
-  else while (Math.pow(2, bits) <= v) bits++;
-  return bits;
-}
-
-// A whole number as a sized constant: 8'd10 or -8'sd10.
-function constant(v, bits) {
-  return v < 0 ? "-" + bits + "'sd" + (-v) : bits + "'d" + v;
-}
-
 // Bits hi to lo of a net.
 function bitsAt(net, hi, lo) { return net + "[" + hi + (hi === lo ? "" : ":" + lo) + "]"; }
 
@@ -295,25 +281,13 @@ function multiplierDesign(params, context) {
   d.op = params.operation;
   d.hasC = d.op === "multiply_add" || d.op === "multiply_subtract";
   d.acc = d.op === "accumulate";
-  d.aMode = params.a_mode;
   d.cMode = d.hasC ? params.c_mode : null;
-  d.aWidthMode = d.aMode === "hard_coded" ? "hard_coded" : params.width_a_mode || "hard_coded";
+  d.aWidthMode = params.width_a_mode || "hard_coded";
   d.bWidthMode = params.width_b_mode || "hard_coded";
+  d.exA = d.aWidthMode === "required" ? 16 : params.width_a;
   d.exB = d.bWidthMode === "required" ? 16 : params.width_b;
-  d.a = params.a;
   d.c = params.c;
-  if (d.aMode === "hard_coded" || d.aMode === "optional") {
-    if (d.a !== Math.floor(d.a)) return { error: "A must be a whole number." };
-    if (d.a === 0) return { error: "A is 0, so A times B is always 0. Choose another number." };
-  }
-  if (d.aMode === "hard_coded") {
-    // A fixed number has the bits it needs, and its sign.
-    d.exA = Math.max(bitsOf(d.a), 2);
-    d.sa = d.a < 0;
-  } else {
-    d.exA = d.aWidthMode === "required" ? 16 : params.width_a;
-    d.sa = params.a_signed === "yes";
-  }
+  d.sa = params.a_signed === "yes";
   d.sb = params.b_signed === "yes";
   d.any = d.sa || d.sb;
   var sizes = [["A", d.exA, d.aWidthMode], ["B", d.exB, d.bWidthMode]];
@@ -322,9 +296,6 @@ function multiplierDesign(params, context) {
     if (!(w >= 2 && w <= 32 && w === Math.floor(w))) return { error: "Width " + sizes[i][0] + " must be 2 to 32 bits." };
   }
   d.byWidth = d.aWidthMode !== "hard_coded" || d.bWidthMode !== "hard_coded";
-  if (d.aWidthMode !== "hard_coded" && d.aMode !== "port") {
-    return { error: "When A is a parameter, its width can't be one too. Make Width A hard-coded." };
-  }
   // An unsigned number needs one bit more next to a signed one, which the
   // iCE40's blocks have and the others take from their 18.
   var fits = function (w, s) { return w <= (!mac && d.any && !s ? 17 : most); };
@@ -334,19 +305,11 @@ function multiplierDesign(params, context) {
     // signed one.
     var limit = function (s) { return !mac && d.any && !s ? 17 : most; };
     var la = limit(d.sa), lb = limit(d.sb), here = " on this board";
-    var fixedA = d.aMode === "hard_coded";
     var byA = d.aWidthMode !== "hard_coded", byB = d.bWidthMode !== "hard_coded";
     return { error: (byA && byB ? "Width A and Width B are parameters" : (byA ? "Width A" : "Width B") + " is a parameter") + ", so " +
-      (fixedA ? "it can be at most " + lb + " bits" + here + ", and A must fit in " + la + " bits" :
-        la === lb ? "both widths can be at most " + la + " bits" + here :
-          "Width A can be at most " + la + " bits, and Width B " + lb + "," + here) +
-      ". For wider numbers, make " + (fixedA ? "Width B" : "both widths") + " hard-coded." };
-  }
-  if (d.aMode === "optional") {
-    var lo = d.sa ? -Math.pow(2, d.exA - 1) : 0, hi = Math.pow(2, d.sa ? d.exA - 1 : d.exA) - 1;
-    if (d.a < lo || d.a > hi) return { error: "A, " + d.a + ", doesn't fit in " + d.exA + (d.sa ? " signed" : " unsigned") +
-      " bits: they hold " + lo + " to " + hi + "." };
-    if (d.a > 2147483647) return { error: "A as a parameter can be up to 2147483647. Choose a smaller number, or make it hard-coded." };
+      (la === lb ? "both widths can be at most " + la + " bits" + here :
+        "Width A can be at most " + la + " bits, and Width B " + lb + "," + here) +
+      ". For wider numbers, make both widths hard-coded." };
   }
   // The product's bits, and p's.
   d.W = d.exA + d.exB;
@@ -375,15 +338,15 @@ function multiplierDesign(params, context) {
   d.signedP = d.any || d.op === "multiply_subtract";
   // yosys before YosysHQ/yosys#6685 loses the high bits of a signed product
   // when it moves its register into a Xilinx DSP block, if the product needs
-  // fewer bits than its register has, as with a constant.
+  // fewer bits than its register has. That takes a fixed number at a or b,
+  // which the design that uses the module may connect: any signed module here
+  // keeps the product's register out of the block.
   d.guard = d.cell === "DSP48E1" && d.any;
-  // A fixed power of 2 is only a shift.
-  d.shift = d.aMode === "hard_coded" && !d.byWidth && d.a > 0 && Math.log2(d.a) % 1 === 0 ? Math.log2(d.a) : null;
   // The bits a multiply is split at, when one block isn't enough.
   d.k = mac ? 16 : 17;
   d.partsA = one || d.exA <= d.k ? 1 : 2;
   d.partsB = one || d.exB <= d.k ? 1 : 2;
-  d.parts = d.shift !== null ? 1 : d.partsA * d.partsB;
+  d.parts = d.partsA * d.partsB;
   d.reuse = params.optimize === "blocks" && d.parts > 1;
   d.level = { delay: 0, balanced: 1, speed: 2 }[params.optimize === "blocks" ? "balanced" : params.optimize];
   d.enable = params.enable === "yes";
@@ -393,12 +356,11 @@ function multiplierDesign(params, context) {
     return { error: "With Fewest DSP blocks, one block does this multiply in " + d.parts +
       " steps, so the module must know when to start. Set Enable input to Yes." };
   }
-  d.guard = d.guard && d.shift === null && (d.aMode !== "port" || d.parts > 1);
-  d.classic = d.op === "multiply" && d.aMode === "port" && !d.enable && d.parts === 1 && d.level < 2 && d.sa === d.sb;
+  d.classic = d.op === "multiply" && !d.enable && d.parts === 1 && d.level < 2 && d.sa === d.sb && !d.guard;
   timing(d);
-  d.blocks = !d.cell || d.shift !== null ? 0 : d.reuse ? 1 : d.parts;
+  d.blocks = !d.cell ? 0 : d.reuse ? 1 : d.parts;
   var have = mac ? MAC16_COUNT[context.fpga.nextpnr_device] : null;
-  if (!d.cell && d.shift === null) {
+  if (!d.cell) {
     d.warnings.push(family === "gw5a" ?
       "The open source tools don't put a multiply in the GW5A's DSP blocks yet: it's built " +
         "in logic, which takes many LUTs." :
@@ -416,7 +378,7 @@ function multiplierDesign(params, context) {
   d.results.push({ id: "latency", label: "Delay", value: d.latency, unit: "clock cycles" });
   d.results.push({ id: "interval", label: "New multiply every", value: d.reuse ? d.parts : 1, unit: d.reuse ? "clock cycles" : "clock cycle" });
   if (d.cell) d.results.push({ id: "blocks", label: "DSP blocks", value: d.blocks, unit: have ? "of " + have : undefined });
-  d.results.push({ id: "cell", label: "Built in", value: d.shift !== null || !d.cell ? "logic" : d.cell, emphasize: !d.cell && d.shift === null });
+  d.results.push({ id: "cell", label: "Built in", value: d.cell || "logic", emphasize: !d.cell });
   return d;
 }
 
@@ -430,7 +392,7 @@ function timing(d) {
     d.latency = d.parts + (d.fix ? 5 : 4);
     return;
   }
-  d.fast = d.level === 2 && d.shift === null;
+  d.fast = d.level === 2;
   d.product = d.fast ? 3 : 2;
   d.wide = d.parts > 1;
   // A step of its own before the sum: the middle parts together, and C.
@@ -439,10 +401,10 @@ function timing(d) {
   // The fastest clock adds more than 32 bits in two steps, low half first.
   d.split = d.level === 2 && !d.byWidth && longest > 32;
   // The product straight in p, with no sum after it.
-  d.direct = !d.wide && d.op === "multiply" && !d.guard;
+  d.direct = !d.wide && d.op === "multiply";
   var n = d.product + (d.mid ? 1 : 0);
   if (d.level === 0 && !d.direct) n += 1;
-  else n += (d.wide ? 1 : 0) + (d.acc ? 1 : 0) + (!d.wide && (d.hasC || (d.guard && !d.acc)) ? 1 : 0);
+  else n += (d.wide ? 1 : 0) + (d.acc ? 1 : 0) + (!d.wide && d.hasC ? 1 : 0);
   d.latency = n + (d.split ? 1 : 0);
 }
 
@@ -538,53 +500,46 @@ function multiplierModule(params, context, d) {
   d.wb = d.bWidthMode === "hard_coded" ? d.exB : "WIDTH_B";
   d.w = plus(d.wa, d.wb);
   d.pw = d.acc ? d.PW : plus(d.w, d.hasC ? 1 : 0);
-  var aParam = d.aMode === "optional" || d.aMode === "required";
   var cParam = d.cMode === "optional" || d.cMode === "required";
-  var byParam = d.byWidth || aParam || cParam;
-  // The instantiation's example for a required A or C: small, so it fits.
-  var exampleA = d.exA === 2 && d.sa ? 1 : 3, exampleC = 3;
+  var byParam = d.byWidth || cParam;
+  // The instantiation's example for a required C: small, so it fits.
+  var exampleC = 3;
   var list = [
     param(d.aWidthMode, "WIDTH_A", d.exA, d.exA, "A's bits", "2 to " + most),
     param(d.bWidthMode, "WIDTH_B", d.exB, d.exB, "B's bits", "2 to " + most),
-    param(aParam ? d.aMode : "hard_coded", "A", d.a, exampleA, "which multiplies B", "a number of " + d.exA + " bits"),
     param(cParam ? d.cMode : "hard_coded", "C", d.c, exampleC, "the number " + (d.op === "multiply_add" ? "added" : "subtracted"),
       d.any ? "a whole number" : "0 or more")
   ];
   var formula = { multiply: "a * b", multiply_add: "a * b + c", multiply_subtract: "a * b - c", accumulate: "a * b" }[d.op];
-  if (d.aMode === "hard_coded") formula = formula.replace("a", String(d.a));
-  if (aParam) formula = formula.replace("a", "A");
   if (d.cMode === "hard_coded") formula = d.c < 0 ? formula.replace("+ c", "- " + -d.c).replace("- c", "+ " + -d.c) : formula.replace(/c$/, String(d.c));
   if (cParam) formula = formula.replace(/c$/, "C");
-  var numbers = d.aMode === "port" && !d.byWidth ? d.wa + " by " + d.wb + " bits" : null;
+  var numbers = !d.byWidth ? d.wa + " by " + d.wb + " bits" : null;
   var first = d.acc ? "Multiply-accumulator: p is the running total of " + formula + "." : "Multiplier: p = " + formula + (numbers ? ", " + numbers : "") + ".";
 
   // ----- Its description -----
   var pts = [];
-  var who = d.aMode === "port" ? "a and b are" : "b is";
-  if (d.aMode === "port" && d.sa !== d.sb) pts.push("a is " + (d.sa ? "signed" : "unsigned") + ", and b is " + (d.sb ? "signed" : "unsigned") + ".");
-  else pts.push(who + " " + (d.sb ? "signed" : "unsigned") + ".");
+  if (d.sa !== d.sb) pts.push("a is " + (d.sa ? "signed" : "unsigned") + ", and b is " + (d.sb ? "signed" : "unsigned") + ".");
+  else pts.push("a and b are " + (d.sb ? "signed" : "unsigned") + ".");
   if (d.signedP && !d.sa && !d.sb) pts.push("p is signed: it's below 0 when c is more than the product.".replace("c is", d.cMode === "port" ? "c is" : "C is"));
-  pts.push("p comes " + d.latency + " clock cycles after " + (d.aMode === "port" ? "its a and b" : "its b") + ".");
-  var pair = d.aMode === "port" ? "a and b" : "b", take = d.aMode === "port" ? "are" : "is";
+  pts.push("p comes " + d.latency + " clock cycles after " + "its a and b.");
   if (d.reuse) pts.push("One DSP block does it in " + d.parts + " steps, so a multiply can start every " + d.parts + " cycles.");
   else if (d.enable) pts.push("A new multiply can start every cycle.");
   else pts.push("A new multiply starts every cycle.");
   if (d.enable) {
     if (d.reuse || d.hold) {
-      pts.push(pair + " " + take + " taken at each clock edge where enable and ready are both 1.");
-      pts.push("While ready is 0, keep enable and " + pair + " as they are.");
-    } else pts.push(pair + " " + take + " taken at each clock edge where enable is 1.");
+      pts.push("a and b are taken at each clock edge where enable and ready are both 1.");
+      pts.push("While ready is 0, keep enable, a and b as they are.");
+    } else pts.push("a and b are taken at each clock edge where enable is 1.");
   }
   if (d.valid && !d.hold) pts.push("p_valid is 1 for a cycle with each result, and p keeps it until the next.");
   else if (d.hold) pts.push("A result is taken at each clock edge where p_valid and p_ready are both 1.", "Until then, p and p_valid stay as they are.");
   else if (d.enable) pts.push("p keeps each result until the next one.");
   if (d.acc) {
-    pts.push("clear, 1 with " + pair + ", starts a new total: p is then this product alone.");
+    pts.push("clear, 1 with a and b, starts a new total: p is then this product alone.");
     pts.push("A total too large for p's " + d.PW + " bits goes around, as a counter does.");
   }
   pts.push("reset drops the multiplies under way, and p is 0 until the next result.");
-  if (d.shift !== null) pts.push("Multiplying by " + d.a + " is only a shift, so it needs no DSP block.");
-  else if (!d.cell) pts.push("This FPGA has no DSP blocks the open source tools use: it's built in logic.");
+  if (!d.cell) pts.push("This FPGA has no DSP blocks the open source tools use: it's built in logic.");
   var L = Wizard.describe(first, pts.concat(paramPoints(list)));
 
   // ----- Its ports -----
@@ -595,15 +550,15 @@ function multiplierModule(params, context, d) {
     ["input", "wire", 1, "clk", "Rising edge"],
     ["input", "wire", 1, "reset", "1: stop, p back to 0"]
   ];
-  if (d.enable) ports.push(["input", "wire", 1, "enable", "1: " + pair + " " + (d.aMode === "port" ? "are here" : "is here")]);
+  if (d.enable) ports.push(["input", "wire", 1, "enable", "1: a and b are here"]);
   if (d.acc) ports.push(["input", "wire", 1, "clear", "1: start a new total"]);
-  if (d.aMode === "port") ports.push(["input", sg(d.sa), d.wa, "a", "The first number"]);
-  ports.push(["input", sg(d.sb), d.wb, "b", d.aMode === "port" ? "The second number" : "The number"]);
+  ports.push(["input", sg(d.sa), d.wa, "a", "The first number"]);
+  ports.push(["input", sg(d.sb), d.wb, "b", "The second number"]);
   if (d.cMode === "port") ports.push(["input", sg(d.any), d.w, "c", d.op === "multiply_add" ? "The number to add" : "Number to subtract"]);
   if (d.hold) ports.push(["input", "wire", 1, "p_ready", "1: p can be taken"]);
-  if (d.reuse || d.hold) ports.push(["output", "wire", 1, "ready", "1: can take " + pair]);
+  if (d.reuse || d.hold) ports.push(["output", "wire", 1, "ready", "1: can take a and b"]);
   // On iCE40 p may be the block's own register.
-  var inBlock = d.direct && !d.reuse && d.mac && d.shift === null;
+  var inBlock = d.direct && !d.reuse && d.mac;
   ports.push(["output", inBlock ? sg(d.signedP) : "reg" + (d.signedP ? " signed" : ""), d.pw,
     inBlock || d.byWidth ? "p" : "p = " + (isNum(d.pw) ? Wizard.dec(0, d.pw) : "'0"), d.acc ? "The total" : "The result"]);
   if (d.valid) ports.push(["output", "reg", 1, d.byWidth ? "p_valid" : "p_valid = 1'b0", "1: p has a result"]);
@@ -621,16 +576,6 @@ function multiplierModule(params, context, d) {
     L.push("  // A " + x[0] + " outside 2 to " + hi + " stops the build.");
     L = L.concat(buildCheck(x[0].toLowerCase(), x[0] + " < 2 || " + x[0] + " > " + hi, x[0] + " must be 2 to " + hi + "."));
   });
-  if (aParam) {
-    var al = d.sa ? -Math.pow(2, d.exA - 1) : 0, ah = Math.pow(2, d.sa ? d.exA - 1 : d.exA) - 1;
-    var cond = [];
-    if (!d.sa || d.exA < 32) cond.push("A < " + al);
-    if (ah < 2147483647) cond.push("A > " + ah);
-    if (cond.length) {
-      L.push("  // An A that doesn't fit in its " + d.exA + " bits stops the build.");
-      L = L.concat(buildCheck("a", cond.join(" || "), "A doesn't fit in " + d.exA + " bits."));
-    }
-  }
   if (cParam && !d.any) {
     L.push("  // A C below 0 stops the build.");
     L = L.concat(buildCheck("c", "C < 0", "C must be 0 or more."));
@@ -639,9 +584,6 @@ function multiplierModule(params, context, d) {
     L.push("  // An accumulator narrower than the product stops the build.");
     L = L.concat(buildCheck("accumulator", d.w + " > " + d.PW, "The product must have " + d.PW + " bits or less."));
   }
-  if (d.aMode === "hard_coded" && d.shift === null) L.push("  wire " + (d.sa ? "signed " : "") + rangeOf(d.wa) + "a = " + constant(d.a, d.exA) + ";");
-  if (aParam) L.push("  wire " + (d.sa ? "signed " : "") + rangeOf(d.wa) + "a = A[" + (d.exA - 1) + ":0];");
-
   L = L.concat(d.reuse ? reusedBody(d) : pipelineBody(d, inBlock));
   L.push("endmodule");
 
@@ -652,10 +594,7 @@ function multiplierModule(params, context, d) {
     return [q[0], q[1], w, q[3], q[4]];
   });
   var verb = { multiply: "multiplier", multiply_add: "multiply_add", multiply_subtract: "multiply_subtract", accumulate: "accumulator" }[d.op];
-  var size = "";
-  if (!d.byWidth && !aParam) {
-    size = d.aMode === "hard_coded" ? "_" + (d.a < 0 ? "minus_" : "") + Math.abs(d.a) + "_by_" + d.exB + "bit" : "_" + d.exA + "x" + d.exB;
-  }
+  var size = d.byWidth ? "" : "_" + d.exA + "x" + d.exB;
   var out = {
     text: layout(L), file: name + (byParam ? ".sv" : ".v"),
     instantiation: Wizard.wiring(name, shown, null, null, paramOverrides(list)),
@@ -679,7 +618,7 @@ function addend(d, net, w) {
 
 // The registers after a Xilinx module's products (see d.guard), one per bit:
 // yosys leaves these out of the DSP block. `list` has each one's name, width
-// and product.
+// and product; one with `when` is 0 at a reset and takes a product only then.
 function bitRegisters(list, signed, step) {
   var L = Wizard.comment("  ", [
     "A register per bit keeps these out of the DSP block.",
@@ -690,6 +629,12 @@ function bitRegisters(list, signed, step) {
   });
   L.push("  genvar n;");
   list.forEach(function (q) {
+    if (q.when) {
+      L.push("  for (n = 0; n < " + q.w + "; n = n + 1) begin : g_" + q.n,
+        "    always @(posedge clk)", "      if (reset) " + q.n + "[n] <= 1'b0;",
+        "      else if (" + q.when + ") " + q.n + "[n] <= " + q.n + "_0[n];", "  end");
+      return;
+    }
     L.push("  for (n = 0; n < " + q.w + "; n = n + 1) begin : g_" + q.n,
       "    always @(posedge clk) " + (step ? "if (" + step + ") " : "") + q.n + "[n] <= " + q.n + "_0[n];", "  end");
   });
@@ -700,8 +645,9 @@ function bitRegisters(list, signed, step) {
 // step's results in the next step's registers.
 function pipelineBody(d, inBlock) {
   var L = [], pre = [], S = [], ctl = [], fin = [], k = d.k, any = d.any, PW = d.pw;
-  var fixed = d.aMode !== "port";
   var N = d.latency, step = d.hold ? "step" : "";
+  // p's register is written on its own, not with what reset clears.
+  var ownP = inBlock || (d.guard && d.direct && !d.fast);
   var note = function (list, ind) { S = S.concat(Wizard.comment(ind || "", list)); };
   if (d.hold) {
     L = L.concat(Wizard.comment("  ", ["step is 1 when the results can move on: no result waits to be taken."]));
@@ -731,7 +677,7 @@ function pipelineBody(d, inBlock) {
     if (parts === 1) return [{ n: net, src: net, w: w, s: s }];
     return [{ n: net + "_lo", src: bitsAt(net, k - 1, 0), w: k, s: false }, { n: net + "_hi", src: bitsAt(net, w - 1, k), w: w - k, s: s }];
   };
-  var A = d.shift !== null ? [] : split("a", d.wa, d.partsA, d.sa), B = split("b", d.wb, d.partsB, d.sb);
+  var A = split("a", d.wa, d.partsA, d.sa), B = split("b", d.wb, d.partsB, d.sb);
   var prods = [];
   B.forEach(function (y, j) {
     A.forEach(function (x, i) {
@@ -743,7 +689,7 @@ function pipelineBody(d, inBlock) {
   // signed multiply takes an unsigned one with a 0 in front.
   var regW = function (f) { return plus(f.w, any && !f.s ? 1 : 0); };
   var plain = [], data = [], pdecl = [];
-  (fixed ? [] : A).concat(B).forEach(function (f) {
+  A.concat(B).forEach(function (f) {
     pdecl.push(regDecl(regW(f), "r" + f.n, any));
     data.push("r" + f.n + " <= " + widen(f.src, f.w, regW(f), f.s) + ";");
   });
@@ -755,37 +701,21 @@ function pipelineBody(d, inBlock) {
     if (d.guard) bitRegs.push({ n: net, w: q.pw, text: times(q) });
     else data.push(net + " <= " + times(q) + ";");
   };
-  if (fixed) A.forEach(function (f) { pdecl.push("  wire " + (any ? "signed " : "") + rangeOf(regW(f)) + "r" + f.n + " = " + widen(f.src, f.w, regW(f), f.s) + ";"); });
   // A product in plain code has the bits its registers can give.
   prods.forEach(function (q) { q.pw = q.w; });
-  if (d.shift !== null) prods = [{ n: "m", w: d.W, pw: d.W, s: d.sb, at: 0 }];
   var pre1 = d.fast ? "_1" : "";
   if (d.direct) {
     // p is the product's register.
-    var from = d.shift !== null ? null : prods[0];
-    if (d.shift !== null) {
-      L.push(regDecl(d.wb, "rb", d.sb));
-      S.push("rb <= b;");
-      fin.push("p <= " + widen(d.shift ? "{rb, " + Wizard.dec(0, d.shift) + "}" : "rb", d.wb + d.shift, d.W, false) + ";");
-      if (d.sb && d.wb + d.shift < d.W) {
-        fin.pop();
-        fin.push("p <= {{" + (d.W - d.wb - d.shift) + "{rb[" + (d.wb - 1) + "]}}, rb" + (d.shift ? ", " + Wizard.dec(0, d.shift) : "") + "};");
-      }
-    } else {
-      if (d.fast) {
-        pdecl.push(regDecl(from.pw, "m_1", any));
-        store("m_1", from);
-      }
-      var val = d.fast ? "m_1" : times(from);
-      if (inBlock) pdecl.push("  reg " + (any ? "signed " : "") + rangeOf(PW) + "rp = " + zeroOf(PW) + ";");
-      fin.push((inBlock ? "rp" : "p") + " <= " + val + ";");
+    var from = prods[0];
+    if (d.fast) {
+      pdecl.push(regDecl(from.pw, "m_1", any));
+      store("m_1", from);
     }
-  } else if (d.shift !== null) {
-    L.push(regDecl(d.wb, "rb", d.sb));
-    L.push(regDecl(d.W, "m"));
-    S.push("rb <= b;");
-    var sh = d.shift ? "{rb, " + Wizard.dec(0, d.shift) + "}" : "rb";
-    S.push("m <= " + (d.wb + d.shift === d.W ? sh : d.sb ? "{{" + (d.W - d.wb - d.shift) + "{rb[" + (d.wb - 1) + "]}}, " + sh.replace(/^\{|\}$/g, "") + "}" : widen(sh, d.wb + d.shift, d.W, false)) + ";");
+    var val = d.fast ? "m_1" : times(from);
+    if (inBlock) pdecl.push("  reg " + (any ? "signed " : "") + rangeOf(PW) + "rp = " + zeroOf(PW) + ";");
+    // p itself may be the register kept out of a Xilinx block.
+    if (ownP && !inBlock) bitRegs.push({ n: "p", w: PW, text: val, when: (step ? "step && " : "") + onAt(N - 1) });
+    else fin.push((inBlock ? "rp" : "p") + " <= " + val + ";");
   } else {
     prods.forEach(function (q) {
       if (d.fast) {
@@ -950,72 +880,70 @@ function pipelineBody(d, inBlock) {
 
   // ----- Put together -----
   var products = [];
-  if (d.shift === null) {
-    var plainCode = pdecl.concat(clocked(data, step), d.guard ? bitRegisters(bitRegs, any, step) : []);
-    if (!d.direct) prods.forEach(function (q) { plainCode.push("  assign " + q.n + " = r" + q.n + ";"); });
-    var blockDecl = [];
-    if (d.wide) {
-      products = products.concat(Wizard.comment("  ", [
-        "One DSP block multiplies up to " + k + " by " + k + " bits, so the numbers are in parts.",
-        "_lo is the low " + k + " bits, and _hi the rest."
-      ].concat(d.parts === 4 ? ["ll, hl, lh and hh are the products of the parts.", "The first letter is a's part, and the second b's: l for low, h for high."] :
-        [d.partsA > 1 ? "ll and hl are the products of a's two parts and b." : "ll and lh are the products of a and b's two parts."])));
-    }
-    if (d.mac) {
-      var one = prods.length === 1;
-      var cat = function (key) {
-        return prods.slice().reverse().map(function (q) { var f = q[key]; return widen(f.src, f.w, 16, f.s); });
-      };
-      var signs = function (key) {
-        if (!prods.some(function (q) { return q[key].s; })) return "";
-        return one ? "1'b1" : prods.map(function (q) { return q[key].s ? "1" : "0"; }).reverse().join("");
-      };
-      // Which blocks have a signed part: all of them, or those with a high part.
-      var signOf = function (bits) {
-        return bits === "" || one ? bits : !/0/.test(bits) ? "1'b1" : bits === "1010" ? "i % 2 == 1" : bits === "1100" ? "i >= 2" : "i == 1";
-      };
-      var xs = signs("x"), ys = signs("y"), rows = [];
-      if (one) {
-        rows.push("  wire [31:0] o;");
-        if (d.direct) rows.push("  assign p = " + (d.pw === 32 ? "o" : "o[" + (isNum(PW) ? PW - 1 : PW + "-1") + ":0]") + ";");
-        else rows.push("  assign m = " + widen("o", 32, prods[0].pw, false) + ";");
-      } else {
-        var bus = function (nm, key) {
-          var items = cat(key), head = "  wire [" + (16 * items.length - 1) + ":0] " + nm + " = {";
-          if ((head + items.join(", ") + "};").length <= 80) { rows.push(head + items.join(", ") + "};"); return; }
-          rows.push(head);
-          items.forEach(function (t, i) { rows.push("    " + t + (i < items.length - 1 ? "," : "")); });
-          rows.push("  };");
-        };
-        rows = rows.concat(Wizard.comment("  ", ["in_a and in_b are the parts, 16 bits per block, and o their products."]));
-        bus("in_a", "x"); bus("in_b", "y");
-        rows.push("  wire [" + (32 * prods.length - 1) + ":0] o;");
-        prods.forEach(function (q, i) { rows.push("  assign " + q.n + " = o[" + (32 * i + q.pw - 1) + ":" + 32 * i + "];"); });
-      }
-      var opt = { x: one ? cat("x")[0] : "in_a", y: one ? cat("y")[0] : "in_b", out: "o", fast: d.fast,
-        xSigned: signOf(xs), ySigned: signOf(ys) };
-      if (step) opt.ce = "step";
-      if (d.direct) {
-        // The block's output register is p: it takes a product only when one is
-        // there, and 0 at a reset.
-        rows = rows.concat(Wizard.comment("  ", [
-          "The block's last register is p.",
-          "It takes 0 while reset is 1, and keeps its value when no new product comes."
-        ]));
-        if (step) opt.ce = "step || reset";
-        opt.clear = "reset";
-        opt.hold = "!(" + onAt(N - 1) + " || reset)";
-      }
-      products = products.concat(Wizard.comment("  ", [
-        "A build defines SYNTHESIZE and uses the DSP block" + (one ? "." : "s."),
-        "A simulation takes the plain code after `else."
-      ]), ["`ifdef SYNTHESIZE"], rows, mac16(d, prods.length, opt), ["`else"]);
-      products = products.concat(plainCode);
-      if (d.direct) products = products.concat(finish(["rp"], fin, "rp <= " + zeroOf(PW) + ";"), ["  assign p = rp;"]);
-      products.push("`endif");
+  var plainCode = pdecl.concat(clocked(data, step), d.guard ? bitRegisters(bitRegs, any, step) : []);
+  if (!d.direct) prods.forEach(function (q) { plainCode.push("  assign " + q.n + " = r" + q.n + ";"); });
+  var blockDecl = [];
+  if (d.wide) {
+    products = products.concat(Wizard.comment("  ", [
+      "One DSP block multiplies up to " + k + " by " + k + " bits, so the numbers are in parts.",
+      "_lo is the low " + k + " bits, and _hi the rest."
+    ].concat(d.parts === 4 ? ["ll, hl, lh and hh are the products of the parts.", "The first letter is a's part, and the second b's: l for low, h for high."] :
+      [d.partsA > 1 ? "ll and hl are the products of a's two parts and b." : "ll and lh are the products of a and b's two parts."])));
+  }
+  if (d.mac) {
+    var one = prods.length === 1;
+    var cat = function (key) {
+      return prods.slice().reverse().map(function (q) { var f = q[key]; return widen(f.src, f.w, 16, f.s); });
+    };
+    var signs = function (key) {
+      if (!prods.some(function (q) { return q[key].s; })) return "";
+      return one ? "1'b1" : prods.map(function (q) { return q[key].s ? "1" : "0"; }).reverse().join("");
+    };
+    // Which blocks have a signed part: all of them, or those with a high part.
+    var signOf = function (bits) {
+      return bits === "" || one ? bits : !/0/.test(bits) ? "1'b1" : bits === "1010" ? "i % 2 == 1" : bits === "1100" ? "i >= 2" : "i == 1";
+    };
+    var xs = signs("x"), ys = signs("y"), rows = [];
+    if (one) {
+      rows.push("  wire [31:0] o;");
+      if (d.direct) rows.push("  assign p = " + (d.pw === 32 ? "o" : "o[" + (isNum(PW) ? PW - 1 : PW + "-1") + ":0]") + ";");
+      else rows.push("  assign m = " + widen("o", 32, prods[0].pw, false) + ";");
     } else {
-      products = products.concat(plainCode);
+      var bus = function (nm, key) {
+        var items = cat(key), head = "  wire [" + (16 * items.length - 1) + ":0] " + nm + " = {";
+        if ((head + items.join(", ") + "};").length <= 80) { rows.push(head + items.join(", ") + "};"); return; }
+        rows.push(head);
+        items.forEach(function (t, i) { rows.push("    " + t + (i < items.length - 1 ? "," : "")); });
+        rows.push("  };");
+      };
+      rows = rows.concat(Wizard.comment("  ", ["in_a and in_b are the parts, 16 bits per block, and o their products."]));
+      bus("in_a", "x"); bus("in_b", "y");
+      rows.push("  wire [" + (32 * prods.length - 1) + ":0] o;");
+      prods.forEach(function (q, i) { rows.push("  assign " + q.n + " = o[" + (32 * i + q.pw - 1) + ":" + 32 * i + "];"); });
     }
+    var opt = { x: one ? cat("x")[0] : "in_a", y: one ? cat("y")[0] : "in_b", out: "o", fast: d.fast,
+      xSigned: signOf(xs), ySigned: signOf(ys) };
+    if (step) opt.ce = "step";
+    if (d.direct) {
+      // The block's output register is p: it takes a product only when one is
+      // there, and 0 at a reset.
+      rows = rows.concat(Wizard.comment("  ", [
+        "The block's last register is p.",
+        "It takes 0 while reset is 1, and keeps its value when no new product comes."
+      ]));
+      if (step) opt.ce = "step || reset";
+      opt.clear = "reset";
+      opt.hold = "!(" + onAt(N - 1) + " || reset)";
+    }
+    products = products.concat(Wizard.comment("  ", [
+      "A build defines SYNTHESIZE and uses the DSP block" + (one ? "." : "s."),
+      "A simulation takes the plain code after `else."
+    ]), ["`ifdef SYNTHESIZE"], rows, mac16(d, prods.length, opt), ["`else"]);
+    products = products.concat(plainCode);
+    if (d.direct) products = products.concat(finish(["rp"], fin, "rp <= " + zeroOf(PW) + ";"), ["  assign p = rp;"]);
+    products.push("`endif");
+  } else {
+    products = products.concat(plainCode);
   }
   // The registers p and its signals come from, with their reset.
   function finish(regs, lines, zero) {
@@ -1029,13 +957,13 @@ function pipelineBody(d, inBlock) {
     L = L.concat(clocked(S, step));
   }
   if (d.valid) ctl.push("p_valid <= " + onAt(N - 1) + ";");
-  if (!inBlock) {
+  if (!ownP) {
     if (fin.length > 1) ctl = ctl.concat(["if (" + onAt(N - 1) + ") begin"], fin.map(function (l) { return "  " + l; }), ["end"]);
     else ctl.push("if (" + onAt(N - 1) + ") " + fin[0]);
   }
-  L = L.concat(Wizard.comment("  ", ["What reset clears: on" + (inBlock ? "" : ", p") + (d.valid ? ", p_valid" : "") + (d.split && d.acc ? ", total_lo" : "") + "."]));
+  L = L.concat(Wizard.comment("  ", ["What reset clears: on" + (ownP ? "" : ", p") + (d.valid ? ", p_valid" : "") + (d.split && d.acc ? ", total_lo" : "") + "."]));
   L.push("  always @(posedge clk) begin", "    if (reset) begin", "      on <= " + zeroOf(N - 1) + ";");
-  if (!inBlock) L.push("      p <= " + zeroOf(PW) + ";");
+  if (!ownP) L.push("      p <= " + zeroOf(PW) + ";");
   if (d.valid) L.push("      p_valid <= 1'b0;");
   if (d.split && d.acc) L.push("      total_lo <= " + zeroOf(d.lowBits + 1) + ";");
   L.push("    end else " + (step ? "if (step) " : "") + "begin");
@@ -1050,7 +978,7 @@ function reusedBody(d) {
   var L = [], k = d.k, n = d.parts, four = n === 4, PW = d.PW, last = n - 1;
   var add = function (parts) { L = L.concat(Wizard.comment("  ", parts)); };
   var ew = 2 * k;
-  var port = d.aMode === "port", step = d.hold ? "step" : "";
+  var step = d.hold ? "step" : "";
   var pw = four ? 2 : 1, P = function (v) { return pw + "'d" + v; };
   if (d.hold) {
     add(["step is 1 when the work can go on: no result waits to be taken."]);
@@ -1062,10 +990,10 @@ function reusedBody(d) {
   L.push(wireDecl(1, "free", "!busy || part == " + P(last)));
   L.push("  assign ready = " + (step ? "step && " : "") + "free;");
   add(["The numbers taken" + (d.hasC && d.cMode === "port" ? ", c included." : ".")]);
-  if (port) L.push(regDecl(d.wa, "ra"));
+  L.push(regDecl(d.wa, "ra"));
   L.push(regDecl(d.wb, "rb"));
   var S = [], T = [];
-  if (port) T.push("ra <= a;");
+  T.push("ra <= a;");
   T.push("rb <= b;");
   if (d.cMode === "port") { L.push(regDecl(d.W, "rc")); T.push("rc <= c;"); }
   if (d.acc) { L.push(regDecl(1, "rclear")); T.push("rclear <= clear;"); }
@@ -1077,7 +1005,7 @@ function reusedBody(d) {
     L.push(wireDecl(ew, net + "_x", bits(net, w, 2, s)));
     L.push(wireDecl(k, nm, bit + " ? " + bitsAt(net + "_x", ew - 1, k) + " : " + bitsAt(net + "_x", k - 1, 0)));
   };
-  sel("x", port ? "ra" : "a", d.wa, d.partsA, d.sa, four ? "part[0]" : "part");
+  sel("x", "ra", d.wa, d.partsA, d.sa, four ? "part[0]" : "part");
   sel("y", "rb", d.wb, d.partsB, d.sb, four ? "part[1]" : "part");
   // Signed when it's the high part of a signed number.
   var hiA = !d.sa ? "1'b0" : d.partsA === 1 ? "x[" + (k - 1) + "]" : (four ? "part[0]" : "part") + " && x[" + (k - 1) + "]";
