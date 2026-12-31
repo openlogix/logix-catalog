@@ -92,18 +92,6 @@
       "expect": {"error": "Set Enable input to Yes."}
     },
     {
-      "name": "A times B plus C, with a hard-coded A",
-      "board": "icesugar-1-5",
-      "parameters": {"operation": "multiply_add", "a_mode": "hard_coded", "a": 10},
-      "expect": {"contains": [" c,"], "lacks": ["multiplier_a"]}
-    },
-    {
-      "name": "A hard-coded power of 2 is a shift",
-      "board": "icesugar-1-5",
-      "parameters": {"a_mode": "hard_coded", "a": 8},
-      "expect": {"results": {"blocks": 0, "cell": "logic"}, "lacks": ["SB_MAC16"], "warnings": 0}
-    },
-    {
       "name": "An accumulator that's too small",
       "board": "icesugar-1-5",
       "parameters": {
@@ -113,15 +101,6 @@
         "accumulator_bits": 48
       },
       "expect": {"error": "The accumulator must have 64 to 80 bits"}
-    },
-    {
-      "name": "Arty A7-35T, a signed product by a constant",
-      "board": "arty-a7-35t",
-      "parameters": {"b_signed": "yes", "a_mode": "hard_coded", "a": 10},
-      "expect": {
-        "results": {"cell": "DSP48E1"},
-        "contains": ["A register per bit keeps these out of the DSP block."]
-      }
     },
     {
       "name": "Alhambra II, no DSP blocks",
@@ -202,6 +181,21 @@
       "parameters": {"width_a_mode": "optional", "width_a": 17},
       "expect": {
         "error": "Width A is a parameter, so both widths can be at most 16 bits on this board. For wider numbers, make both widths hard-coded."
+      }
+    },
+    {
+      "name": "A times B plus C, with a hard-coded C",
+      "board": "icesugar-1-5",
+      "parameters": {"operation": "multiply_add", "c_mode": "hard_coded", "c": 100},
+      "expect": {"contains": ["p = a * b + 100"], "lacks": ["multiplier_c"]}
+    },
+    {
+      "name": "Arty A7-35T, a signed product, which a fixed number may be part of",
+      "board": "arty-a7-35t",
+      "parameters": {"a_signed": "yes", "b_signed": "yes"},
+      "expect": {
+        "results": {"cell": "DSP48E1", "latency": 2},
+        "contains": ["A register per bit keeps these out of the DSP block.", "p[n] <= p_0[n];"]
       }
     }
   ]

@@ -662,7 +662,7 @@ def more_tests(Test, Fail, Skip, expect, board):
 """, watch=[("mul_p", "p")], drive=[("mul_a", "a"), ("mul_b", "b")],
         check=check_dsp_wide))
 
-    # ---- dsp: signed, -3 * B + C, with a fixed A ----
+    # ---- dsp: signed, -3 * B + C, with -3 connected to a ----
     def check_dsp_constant(d, made):
         for b, c in [(5, 100), (-5, 0), (-32768, -1), (32767, 7), (0, -9)]:
             d.set("b", b & 0xFFFF)
@@ -672,13 +672,14 @@ def more_tests(Test, Fail, Skip, expect, board):
 
     tests.append(Test("dsp_constant", "dsp",
                       {"operation": "multiply_add", "b_signed": "yes",
-                       "a_mode": "hard_coded", "a": -3}, """
+                       "a_signed": "yes"}, """
   wire [15:0] mul_b = 16'd0;
   wire [31:0] mul_c = 32'd0;
   wire [32:0] mul_p;
   multiplier multiplier_i (
       .clk  (clk),
       .reset(1'b0),
+      .a    (-16'sd3),
       .b    (mul_b),
       .c    (mul_c),
       .p    (mul_p)
