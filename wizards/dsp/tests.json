@@ -97,6 +97,12 @@
       "expect": {"results": {"cell": "logic"}, "lacks": ["SB_MAC16"], "warnings": 1}
     },
     {
+      "name": "Tang Nano (GW1N-1), no DSP blocks",
+      "board": "sipeed-tang-nano",
+      "parameters": {},
+      "expect": {"results": {"cell": "logic"}, "lacks": ["DSP block of the FPGA"], "warnings": 1}
+    },
+    {
       "name": "iCESugar-Pro, MULT18X18D",
       "board": "icesugar-pro",
       "parameters": {"width_a": 18, "width_b": 18},

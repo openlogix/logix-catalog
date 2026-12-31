@@ -9,6 +9,12 @@ var DSP_CELLS = {
   ecp5: "MULT18X18D", gw1n: "MULT18X18", gw2a: "MULT18X18", artix7: "DSP48E1",
   spartan7: "DSP48E1", zynq7000: "DSP48E1"
 };
+// The smallest GW1N FPGAs have no DSP blocks.
+var NO_DSP_DEVICES = ["GW1N-1", "GW1NZ-1"];
+
+function dspCell(fpga) {
+  return NO_DSP_DEVICES.indexOf(fpga.packer_device) >= 0 ? undefined : DSP_CELLS[fpga.family];
+}
 
 function hasMac16(context) {
   return context.fpga.family === "ice40" && MAC16_DEVICES.indexOf(context.fpga.nextpnr_device) >= 0;
@@ -257,7 +263,7 @@ function multiplierDesign(params, context) {
   if (bad) return { error: bad };
   var family = context.fpga.family, part = context.fpga.part_number;
   var mac = hasMac16(context);
-  var d = { mac: mac, cell: mac ? "SB_MAC16" : DSP_CELLS[family], warnings: [] };
+  var d = { mac: mac, cell: mac ? "SB_MAC16" : dspCell(context.fpga), warnings: [] };
   // The widest numbers one block multiplies.
   var most = mac ? 16 : 18;
   d.op = params.operation;
